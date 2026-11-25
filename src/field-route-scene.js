@@ -17,9 +17,15 @@ export function createFieldRouteScene({scene,hero,interactives,blocked,floor,fin
     const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,roughness:.8}));
     mesh.position.set(x,y,z);mesh.castShadow=true;parent.add(mesh);return mesh;
   };
+  function restoreResident(){
+    if(!active?.represented)return;
+    const {root,visible}=active.represented;
+    root.visible=visible;
+    active.represented=null;
+  }
   function reset(){
     for(let i=interactives.length-1;i>=0;i--)if(interactives[i].kind===kind)interactives.splice(i,1);
-    if(active?.represented)active.represented.root.visible=active.represented.visible;
+    restoreResident();
     if(active?.actor){active.actor.dispose();active.actor.root.removeFromParent();}
     for(const child of [...root.children]){dispose(child);child.removeFromParent();}
     active=key=null;elapsed=0;started=finished=false;
@@ -43,7 +49,15 @@ export function createFieldRouteScene({scene,hero,interactives,blocked,floor,fin
   }
   function escortTrail(from,anchor,site){
     if(!site)return null;
-    const [x,z]=site.point||[anchor.x+site.offset[0],anchor.z+site.offset[1]];
+    const target=site.target?scene.getObjectByName(site.target)?.getWorldPosition(new T.Vector3()):null;
+    if(site.target&&!target)return null;
+    const [x,z]=site.point||[(target||anchor).x+site.offset[0],(target||anchor).z+site.offset[1]];
+    if(target&&site.approach){
+      const front=[target.x+site.approach[0],target.z+site.approach[1]];
+      const route=findPath([from.x,from.z],front,blocked),inside=findPath(front,[x,z],blocked);
+      if(!route.length||!inside.length)return null;
+      return {path:[...route,...inside],destination:{x,y:floor(x,z),z,label:site.label,kind:'escort-destination'}};
+    }
     // Search the footprint of the named site for a clear spot. Keep reroutes
     // inside this same site instead of picking an unrelated stopping point.
     for(const radius of [0,1.2,2.4,3.2])for(let i=0;i<(radius?12:1);i++){
@@ -156,7 +170,7 @@ export function createFieldRouteScene({scene,hero,interactives,blocked,floor,fin
     const path=escort?.path||(task.mode==='chase'?chaseTrail(point,anchor,task):[]);
     const end=path.at(-1),destination=escort?.destination;
     const obstacle=destination&&task.destination.obstacle?{...task.destination.obstacle,phase:'ahead',remaining:Math.max(1,Math.floor(path.length*.55)),progress:0}:null;
-    if(destination)escortSite(destination,task.destination);
+    if(destination){if(task.destination.prop)escortSite(destination,task.destination);}
     else if(end){const post=createQuestItem({model:'lantern'});post.name='field-destination';post.position.set(end[0],floor(...end),end[1]);root.add(post);}
     interactives.push(entry);active={entry,mission,task,group,actor,represented,path,end,destination,obstacle,ring};
   }
@@ -193,7 +207,7 @@ export function createFieldRouteScene({scene,hero,interactives,blocked,floor,fin
       else{
         const chase=task.mode==='chase';
         if(path.length&&(chase||distance()<5.5)&&!stopForObstacle(active)){
-          let budget=dt*(chase?4.2:2.05);
+          let budget=dt*(task.speed??(chase?4.2:2.05));
           while(budget>0&&path.length){
             const [x,z]=path[0],dx=x-position.x,dz=z-position.z,d=Math.hypot(dx,dz),step=Math.min(d,budget);
             if(d>.001){position.x+=dx/d*step;position.z+=dz/d*step;position.y=floor(position.x,position.z,position.y+.45);group.rotation.y=Math.atan2(dx,dz);moving=true;}
@@ -208,6 +222,7 @@ export function createFieldRouteScene({scene,hero,interactives,blocked,floor,fin
     }
     actor?.update(time,moving,null,dt);
     if(!complete)return null;
+    restoreResident();
     finished=true;return {key:mission.key,step:mission.step,point:[position.x,position.z],arrival:task.destination?.arrival};
   }
   function state(){

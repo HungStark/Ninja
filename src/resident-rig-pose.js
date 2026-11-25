@@ -19,6 +19,8 @@ export function residentActivityPose(profile,time,moving){
     return {...pose,type:'kneeling-offering',hipsDrop:.84,spine:.12+reach*.05,chest:.04,kneeling:true,hands:[[-.16,.98-reach*.09,.43+reach*.33],[.24,.86,.31]],reach};
   }
   switch(type){
+    case 'meditating':
+      return {...pose,hipsDrop:1.04,spine:.08,chest:.015,knee:1.92,seated:true,hands:[[-.47,.64,.47],[.47,.64,.47]]};
     case 'steering':
       return {...pose,spine:.08,chest:.02,knee:.08,hands:[[-.13,1.46,.35],[.18,1.46,.38]],toolPitch:0};
     case 'mourning':case 'offering':

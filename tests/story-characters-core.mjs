@@ -44,4 +44,13 @@ for(const key of ['ice:2','wood:2','fire:4','dark:8','nameless:1']){
 }
 const before=world.storyState().cast.length,speakers=campaignSpeakers(fixtures['nameless:1'],'nameless');world.stageDialogue([speakers.mage]);assert.ok(world.storyState().cast.some(a=>a.id===speakers.mage.id));world.endDialogue();assert.equal(world.storyState().cast.length,before,'Temporary scene actors are removed after dialogue');
 const bad=structuredClone(fixtures['nameless:1']);Object.assign(bad.story.companion,{sacrificed:true,hp:0});assert.ok(!campaignSceneCast(bad).some(s=>s.id==='ha-ly'));
+world.load('water',fixtures['water:report']);
+const dragon=world.boss.root,post=dragon.position.clone();
+world.hero.root.position.set(post.x,post.y,post.z+20);
+const waterGuardian={id:'scene-guardian-water',sceneCharacter:true,appearance:{kind:'creature',id:'water'}};
+world.stageDialogue([waterGuardian,{...waterGuardian,id:'second-water-guardian-role'}]);
+assert.equal(world.scene.getObjectByName('cutscene-guardian-water'),undefined,'the distant map dragon is reused');
+assert.equal(dragon.userData.storyCharacterId,waterGuardian.id);assert.ok(dragon.visible);
+assert.ok(dragon.position.distanceTo(post)>1,'the live dragon moves into shot instead of spawning a double');
+world.endDialogue();assert.deepEqual(dragon.position.toArray(),post.toArray());assert.equal(dragon.userData.storyCharacterId,undefined);
 console.log('PASS: '+checked+' dialogue appearances share exact actor/portrait profiles, all story scripts have their physical cast, inner thoughts use the hero portrait, named NPC identities, five rendered scene plans and private/bad-ending exclusions.');

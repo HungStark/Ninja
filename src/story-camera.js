@@ -6,8 +6,16 @@ export function createStoryCamera({camera,hero,resolveActor,occluded,onFrame}){
   const purpose=new T.PerspectiveCamera();
   let scene=null;
   const actor=speaker=>speaker&&!speaker.thought?resolveActor(speaker.id)||hero.root:hero.root;
-  const eye=root=>root.getWorldPosition(new T.Vector3()).addScaledVector(UP,
-    root.userData.storyEyeHeight??(root===hero.root?2.4:2.35)-(root.userData.storyPose==='wounded'||root.userData.storyPose==='captive'?.65:0));
+  function eye(root){
+    const dragon=root.userData.storyEyeHeight>5&&root.getObjectByName('dragon-skull');
+    if(dragon){
+      const eyes=dragon.parent.getObjectByName('head-eyes');
+      if(eyes)return new T.Box3().setFromObject(eyes).getCenter(new T.Vector3());
+      return dragon.getWorldPosition(new T.Vector3());
+    }
+    return root.getWorldPosition(new T.Vector3()).addScaledVector(UP,
+      root.userData.storyEyeHeight??(root===hero.root?2.4:2.35)-(root.userData.storyPose==='wounded'||root.userData.storyPose==='captive'?.65:0));
+  }
 
   function begin(speakers){
     const roots=speakers.map(actor);
@@ -121,7 +129,7 @@ export function createStoryCamera({camera,hero,resolveActor,occluded,onFrame}){
       if(scene.mode!==mode)visual(mode,target);
       return;
     }
-    if(index===0){
+    if(index===0&&!(scene.mode==='reaction'&&scene.subject===subject)){
       cutTo('wide',hero.root,scene.partner);
       scene.cues.push({at:Math.min(1,duration*.43),mode,subject,other});
     }else if(previous!==subject||line.cue?.shot){

@@ -88,11 +88,13 @@ for(const key of Object.keys(FIELD_ROUTE.events)){
     assert.equal(campaignObjective(save).targetId,'fire-ha-ly-mother');
     assert.ok(completeFieldTask(save,key,1));world.syncVillageEvents(save);
     assert.equal(world.fieldRoute.state().mode,'escort');
-    assert.equal(world.fieldRoute.state().destination.label,'Cửa nhà lao của Hạ Ly');
+    const jail=world.scene.getObjectByName('fire-prison').position,escort=world.fieldRoute.state();
+    assert.equal(escort.destination.label,'Lồng giam của Hạ Ly');
+    assert.deepEqual(escort.end,[jail.x,jail.z+1.25]);
     playTask(save);
     assert.ok(!save.story.questItems.includes('fire:lotus-medicine'));
     assert.ok(completeFieldTask(save,key,3));world.syncSidequests(save);
-    assert.equal(campaignObjective(save).targetId,'fire:hong-lien');
+    assert.equal(campaignObjective(save).targetId,'fire-resident-summit-lotus');
     assert.ok(world.scene.getObjectByName('quest-item-lotus'));
     const keeper=lotusKeeperEncounter(save,'Cụ Liên');
     const phase=configureOpponent({...encounterProfile(save,'boss','fire'),kind:'boss',village:'fire'});

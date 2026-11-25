@@ -8,7 +8,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{spawn
   await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);server.once('exit',code=>reject(Error('Test server exited: '+code)));});
   browser=await chromium.launch({executablePath:process.env.BROWSER_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   const restartOnly=process.argv.includes('--restart-only');
-  for(const test of restartOnly?[]:[{id:'water'},{id:'fire'},{id:'lightning'},{id:'fire',mobile:true},{id:'water',resume:true}]){
+  const waterCutsceneOnly=process.argv.includes('--water-cutscene');
+  for(const test of restartOnly?[]:waterCutsceneOnly?[{id:'water'}]:[{id:'water'},{id:'fire'},{id:'lightning'},{id:'fire',mobile:true},{id:'water',resume:true}]){
    checkpoint=test.id+(test.mobile?'-mobile':test.resume?'-resume':'');console.log('CHECK: '+checkpoint);
    page=await browser.newPage({viewport:{width:test.mobile?915:1100,height:test.mobile?412:720},hasTouch:!!test.mobile,isMobile:!!test.mobile});page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/game.js',r=>r.fulfill({contentType:'text/javascript',body:bundle.outputFiles[0].text}));
@@ -19,7 +20,21 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{spawn
    const finish=async()=>{const lines=new Map();for(let i=0;i<20;i++){const s=await journey();assert.equal(s.phase,'dialog');lines.set(s.dialogue.index,await page.locator('#dialogBody').getAttribute('aria-label'));if(s.dialogue.complete)return [...lines.values()];await page.locator('#dialogNext').click();}throw Error('Dialogue did not finish');};
    await page.goto('http://127.0.0.1:4394/?test=1&adventure=1');await page.waitForFunction(()=>document.body.dataset.ready==='true');await page.locator('#continueJourney').click();await page.waitForFunction(()=>!__AN_HOA__.adventure().loading);
    await page.evaluate(()=>{__AN_HOA__.audio.configure({muted:true,readDialogue:false});__AN_HOA__.explore.setRandom(false);const w=__guardianWorld;w.advanceGuards=()=>[];w.caughtGuard=()=>null;window.__villageLoads=0;window.__originalHero=w.hero;const load=w.load;w.load=(...args)=>{__villageLoads++;return load(...args);};const c=w.civic.campuses.hall,z=c.d/2-1;w.hero.root.position.set(c.x+Math.sin(c.yaw)*z,c.base,c.z+Math.cos(c.yaw)*z);});
+   const guardianBefore=waterCutsceneOnly?await page.evaluate(()=>__guardianWorld.boss.root.position.toArray()):null;
    await advance(.01);
+   if(waterCutsceneOnly){
+    assert.equal((await journey()).phase,'dialog');
+    const dragon=await page.evaluate(()=>{const w=__guardianWorld;return {visible:w.boss.root.visible,clones:w.scene.getObjectsByProperty('name','cutscene-guardian-water').length,actor:w.boss.root.userData.storyCharacterId};});
+    assert.equal(dragon.visible,true);assert.equal(dragon.clones,0);assert.match(dragon.actor,/water/);
+    assert.match(await page.locator('#storySubtitle').textContent(),/Thủy Long/);
+    await advance(1.2);
+    const head=await page.evaluate(()=>{const w=__guardianWorld,p=w.boss.root.getObjectByName('dragon-skull');return p.getWorldPosition(p.position.clone()).project(w.camera).toArray();});
+    assert.ok(Math.abs(head[0])<1&&Math.abs(head[1])<1,'the speaking dragon’s head is in frame');
+    await page.screenshot({path:out+'/water-single-dragon.png'});
+    await page.locator('#adventure > .cutscene-controls').getByRole('button',{name:'Bỏ qua',exact:true}).click();
+    assert.deepEqual(await page.evaluate(()=>__guardianWorld.boss.root.position.toArray()),guardianBefore);
+    assert.deepEqual(errors,[]);console.log('PASS: Thuy Long uses one live model in the courtyard cutscene and returns to its original position.');return;
+   }
    if(!test.resume){
     assert.equal((await journey()).phase,'dialog');assert.match(await page.locator('#dialogKicker').innerText(),/LINH THÚ CHẶN CỔNG/);assert.equal(await primary().isDisabled(),true);
     await page.evaluate(()=>document.querySelector('#dialogActions button').onclick());assert.ok(!(await journey()).save.story.guardianOrders.includes(test.id),'unread guardian speech cannot be bypassed');

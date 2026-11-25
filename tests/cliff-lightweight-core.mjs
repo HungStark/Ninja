@@ -24,13 +24,13 @@ const overlap=(subject,clip)=>{let result=subject;const sign=Math.sign(area(clip
 const position=cliff.children[0].geometry.attributes.position,tops=[];
 for(let k=0;k<position.count;k+=3){const y=position.getY(k);if(y<35.9||Math.abs(y-position.getY(k+1))>.0001||Math.abs(y-position.getY(k+2))>.0001)continue;tops.push({y,points:[0,1,2].map(j=>[position.getX(k+j),position.getZ(k+j)])});}
 for(let i=0;i<tops.length;i++)for(let j=i+1;j<tops.length;j++)if(Math.abs(tops[i].y-tops[j].y)<.001)assert.ok(overlap(tops[i].points,tops[j].points)<.0001,'summit top faces never overlap at the same depth');
-assert.equal(cliff.userData.carved,true);assert.equal(cliff.userData.stepCount,124);
-assert.equal(world.solids.filter(s=>s.name==='fire-cliff-ledge').length,0,'the route uses cuts in the mountain, not separately attached rocks');
-assert.ok(world.routes[0].carved.rise<.4,'each carved riser is a walkable height');
-assert.equal(world.solids.filter(s=>s.name==='fire-cliff-mass').length,1,'the whole staircase shares one indexed mountain collider');
-const middle=world.routes[0].carved.path[70],resume=newJourney();resume.village='fire';resume.position=[middle.x,middle.z];resume.elevation=middle.y;world.load('fire',resume);
-assert.ok(Math.abs(world.hero.root.position.y-middle.y)<.05,'a save halfway up the carved staircase restores the correct step');
+const route=world.routes[0];
+assert.equal(route.carved,undefined);assert.ok(route.climbPath.path.length>10);
+const mountain=world.solids.filter(s=>s.name==='fire-cliff-mass');assert.equal(mountain.length,1);assert.equal(mountain[0].stepable,false);
+const resume=newJourney();resume.village='fire';resume.position=[...route.to];resume.surface=route.platform.id;resume.elevation=route.toY;world.load('fire',resume);
+assert.ok(Math.abs(world.hero.root.position.y-route.toY)<.05,'loading the summit preserves its elevation');
+assert.equal(world.surface,route.platform.id);
 world.load('nameless',newJourney());
 const houses=world.scene.getObjectsByProperty('name','village-house'),bodies=world.solids.filter(s=>s.name==='closed-house-body');assert.equal(bodies.length,houses.length);
 for(const house of houses){assert.equal(house.userData.closedBuilding,true);assert.equal(house.getObjectByName('closed-house-body').visible,false,'collision volumes never become visible during scenery batching');const body=bodies.find(s=>Math.hypot(s.x-house.position.x,s.z-house.position.z)<.01);assert.ok(body);assert.equal(body.stepable,false);assert.ok(!body.topAt,'each house uses a simple solid volume');const f=house.userData.footprint;for(const x of [-.4,0,.4])assert.ok(!world.canHeroMove(f.x+x,f.z+f.d/2),'the entire doorway blocks entry');}
-console.log(`PASS: exact bucketed slope samples, one ${cliff.userData.renderTriangles}-triangle cliff, 124 carved steps sharing one mountain collider and ${houses.length} closed cottages with invisible solid collision bodies.`);
+console.log(`PASS: exact bucketed slope samples, one ${cliff.userData.renderTriangles}-triangle climbable cliff with one mountain collider, stable summit loading and ${houses.length} closed cottages.`);

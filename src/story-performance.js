@@ -30,6 +30,7 @@ export function createStoryPerformance({hero,resolveActor,walkPoint}){
   function line(line,duration,target){
     if(!scene)return;
     const root=line.speaker.thought?hero.root:resolveActor(line.speaker.id)||hero.root;
+    if(scene.waking?.root===root)scene.waking.root.userData.meditationOpening=1;
     const attention=target||(root===hero.root?scene.lastNpc||scene.partner:hero.root);
     if(root!==hero.root)scene.lastNpc=root;
     Object.assign(scene,{speaker:root,attention,age:0,duration,gesture:delivery(line),thought:line.speaker.thought,kneel:line.cue?.kneel});
@@ -49,6 +50,13 @@ export function createStoryPerformance({hero,resolveActor,walkPoint}){
   function update(dt,time){
     if(!scene)return;
     scene.age+=dt;
+    if(scene.waking){
+      const {root,model}=scene.waking;
+      scene.waking.age+=dt;
+      const opening=T.MathUtils.smoothstep(scene.waking.age,.25,.95);
+      root.userData.meditationOpening=Math.max(root.userData.meditationOpening||0,opening);
+      if(!scene.speaker)model?.update(time,false,null,dt);
+    }
     const {speaker,attention,actors,duration,gesture}=scene;
     if(!speaker)return;
     const step=scene.step;
@@ -87,6 +95,7 @@ export function createStoryPerformance({hero,resolveActor,walkPoint}){
 
   function end(){
     if(!scene)return;
+    if(scene.waking)scene.waking.root.userData.meditationOpening=1;
     for(const {root,position,rotation,model} of scene.actors){
       root.position.copy(position);
       root.rotation.copy(rotation);
@@ -96,5 +105,8 @@ export function createStoryPerformance({hero,resolveActor,walkPoint}){
     scene=null;
   }
 
-  return {begin,line,lookAt(target){line({speaker:{id:'hero',thought:true},text:''},1.5,target);},update,end};
+  return {begin,line,wake(speaker){
+    const actor=scene?.actors.find(a=>a.root===resolveActor(speaker.id));
+    if(actor)scene.waking={...actor,age:0};
+  },lookAt(target){line({speaker:{id:'hero',thought:true},text:''},1.5,target);},update,end};
 }

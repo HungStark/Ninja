@@ -94,17 +94,31 @@ export function createVillageStoryActors({scene,hero,blocked,floor,canFollow=p=>
   }
   function stageDialogue(speakers,live=false){
     clearDialogue();const people=[...new Map(speakers.filter(s=>s?.sceneCharacter&&(live||s.appearance?.kind!=='creature')).map(s=>[s.id,s])).values()],p=hero.root.position;
+    const beasts=new Map();
     for(const [i,speaker] of people.entries()){
       const angle=hero.root.rotation.y+(i-(people.length-1)/2)*.65,creature=speaker.appearance?.kind==='creature',distance=creature?7:3.4;
       const point=safePoint({x:p.x+Math.sin(angle)*distance,y:p.y,z:p.z+Math.cos(angle)*distance});
       if(creature){
-        let beast=localGuardian(speaker.appearance.id);
-        if(!beast||beast.getWorldPosition(new T.Vector3()).distanceTo(p)>16){
+        const id=speaker.appearance.id,existing=beasts.get(id);
+        if(existing){dialogueRecords.push({id:speaker.id,root:existing,appearance:speaker.appearance});continue;}
+        let beast=localGuardian(id);
+        if(beast?.parent){
+          dialogueBorrowed.push({root:beast,position:beast.position.clone(),rotation:beast.rotation.clone(),visible:beast.visible,identity:beast.userData.storyCharacterId});
+          if(!beast.visible||beast.getWorldPosition(new T.Vector3()).distanceTo(p)>16){
+            beast.position.copy(beast.parent.worldToLocal(new T.Vector3(point.x,point.y,point.z)));
+            beast.rotation.y=Math.atan2(p.x-point.x,p.z-point.z);
+          }else if(id==='water'){
+            const position=beast.getWorldPosition(new T.Vector3());
+            beast.rotation.y=Math.atan2(p.x-position.x,p.z-position.z);
+          }
+          beast.visible=true;
+        }else{
           beast=buildGuardianBeast({id:speaker.appearance.id,M:color=>new T.MeshStandardMaterial({color,roughness:.82,flatShading:true}),mesh:(g,m,parent,x=0,y=0,z=0)=>{const part=new T.Mesh(g,m);part.position.set(x,y,z);parent.add(part);return part;}});
           beast.name='cutscene-guardian-'+speaker.appearance.id;beast.scale.setScalar(1.35);beast.position.set(point.x,point.y,point.z);beast.rotation.y=Math.atan2(p.x-point.x,p.z-point.z);root.add(beast);
           dialogueModels.push({root:beast,update:()=>{}});
         }
         const size=new T.Box3().setFromObject(beast).getSize(new T.Vector3());beast.userData.storyEyeHeight=Math.max(2.5,size.y*.6);
+        beasts.set(id,beast);beast.userData.storyCharacterId=speaker.id;
         dialogueRecords.push({id:speaker.id,root:beast,appearance:speaker.appearance});invalidate();
       }else ensureSpeaker(speaker,point,{dialogue:true,live});
     }
@@ -134,6 +148,10 @@ export function createVillageStoryActors({scene,hero,blocked,floor,canFollow=p=>
       const military=planVillageCivic('fire').military,corpse=createNinja({village:'fire'}),corner={x:military.x-military.w/2+5,z:military.z+military.d/2-6};corpse.root.name='fallen-fire-jailer';corpse.root.position.set(corner.x,floor(corner.x,corner.z)+.35,corner.z);corpse.root.rotation.z=-Math.PI/2;corpse.setStoryPose('unconscious');root.add(corpse.root);stationary.push(corpse);
       prison=createFirePrison(root,p,step>=2,addSolid);
       const rescue=fireRescueMission(save)?.task?.action;
+      if(['examine','duel','grant','treat'].includes(rescue)){
+        const nurse=campaignSpeakers(save,id).nurse;
+        ensureSpeaker(nurse,safePoint({x:p.x+.8,y:p.y,z:p.z+1.25}));
+      }
       const caring=rescue&&!['wounded','mother'].includes(rescue);
       const mp=safePoint(rescue?{x:p.x+(caring ? -.95 : .35),y:p.y,z:p.z+(caring ? .54 : 4.65)}:eventSpot(id,{spot:'entrance'}));
       motherPath=[];

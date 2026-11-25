@@ -116,7 +116,7 @@ export function readJourney(storage,{includeCheckpoint=true}={}) {
     clean.elevation=s.worldRevision>=2&&Number.isFinite(s.elevation)&&s.elevation>=-100&&s.elevation<=200?s.elevation:null;
     clean.expeditions={};if([1,2,3].includes(s.expeditions?.fire))clean.expeditions.fire=s.expeditions.fire;
     clean.arena=readTournament(s.arena);
-    clean.surface=(s.village==='wind'&&['sky-west','sky-east','sky-north'].includes(s.surface)||s.village==='earth'&&s.surface==='earth-cave'||s.village==='wood'&&s.surface==='heart-tree')?s.surface:null;
+    clean.surface=(s.village==='wind'&&['sky-west','sky-east','sky-north'].includes(s.surface)||s.village==='earth'&&s.surface==='earth-cave'||s.village==='wood'&&s.surface==='heart-tree'||s.village==='fire'&&s.surface==='fire-summit')?s.surface:null;
     clean.interior=readInterior(s.interior,s.village);
     if(s.village==='wood'&&s.interior?.id==='wood-tournament'){const school=planVillageCivic('wood').campuses.school,p=civicPoint(school,0,14);clean.interior=null;clean.position=[p.x,p.z];clean.surface=null;clean.elevation=school.base+.1;}
     if(clean.interior){clean.surface=null;clean.elevation=0;}

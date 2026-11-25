@@ -405,7 +405,12 @@ export function createAdventure({canvas,onBattle,onDuel,onReturn,onLearn=()=>{},
   function routeTo(point,item=null){const p=world.hero.root.position;if(world.interior){const path=findPath([p.x,p.z],point,world.blocked);return path.length?[{kind:'walk',path}]:Math.hypot(p.x-point[0],p.z-point[1])<.1?[]:null;}return planExpedition([p.x,p.z],point,{id:save.village,surface:world.surface,targetSurface:world.interior?null:item?.platform,routes:world.routes,walk:(a,b,key)=>findPath(a,b,world.navigationBlocked(key))});}
   function nextJourneyLeg(){if(path.length||world.riding||!world.physicsState().grounded)return;if(journeyLegs.length){const leg=journeyLegs.shift();if(leg.kind==='walk')path=leg.path;else if(!world.startTraversal(leg.id,leg.side)){journeyLegs=[];automaticJourney=false;action=null;}return;}if(automaticJourney){automaticJourney=false;world.destination.visible=false;const pending=action;action=null;if(pending&&itemDistance(pending)<2.3)interact(pending);else persist();}}
   function moveTo(point,item=null){if(phase!=='explore'||world.riding)return false;const legs=routeTo(point,item);if(!legs){toast('Địa hình chắn lối. Hãy tìm bến bè hoặc đường leo.');return false;}journeyLegs=legs;path=[];automaticJourney=true;action=item;nextJourneyLeg();world.destination.position.set(point[0],item?.y??world.heightAt(point[0],point[1])+.12,point[1]);world.destination.visible=true;return true;}
-  function markWaypoint(item,source='manual'){waypoint=item;waypointSource=source;waypointVia=null;const plan=routeTo([item.x,item.z],item),ride=plan?.find(l=>l.kind==='traverse');if(ride)waypointVia=world.interactives.find(i=>i.kind==='traversal'&&i.routeId===ride.id&&i.side===ride.side);}
+  function markWaypoint(item,source='manual'){
+    if(save.village==='fire'){setObjectiveMarker(item,source);return;}
+    waypoint=item;waypointSource=source;waypointVia=null;
+    const plan=routeTo([item.x,item.z],item),ride=plan?.find(l=>l.kind==='traverse');
+    if(ride)waypointVia=world.interactives.find(i=>i.kind==='traversal'&&i.routeId===ride.id&&i.side===ride.side);
+  }
   function itemDistance(item){if(item.platform&&item.platform!==world.surface||!item.platform&&world.surface)return Infinity;const p=world.hero.root.position;if(item.kind==='shop'&&item.area){const a=item.area,x=Math.max(a.x1,Math.min(a.x2,p.x)),z=Math.max(a.z1,Math.min(a.z2,p.z));return Math.hypot(p.x-x,p.z-z,p.y-a.y);}return Math.hypot(p.x-item.x,p.z-item.z,p.y-(item.y??world.heightAt(item.x,item.z)));}
   function moveToItem(item,walk=false,source='manual'){if(phase!=='explore'||!item||world.riding)return;if(!['landmark','gate'].includes(item.kind)&&itemDistance(item)<2){interact(item);return;}if(walk){moveTo([item.x,item.z],item);return;}path=[];journeyLegs=[];automaticJourney=false;action=null;markWaypoint(item,source);const target=waypointVia||item;world.destination.position.set(target.x,(target.y??world.heightAt(target.x,target.z))+.12,target.z);world.destination.visible=true;toast('Đã đánh dấu · '+item.label+(waypointVia?' · Tới '+waypointVia.label:item.kind==='landmark'?'':' · Dùng WASD để tới gần rồi nhấn E'));}
   function dialog(kicker,title,body,buttons,options={}){
@@ -512,12 +517,23 @@ export function createAdventure({canvas,onBattle,onDuel,onReturn,onLearn=()=>{},
       wounded:{2:{shot:'wide',patientDown:true}},
       mother:{2:{shot:'wide',motherCare:true}},
       examine:{0:{shot:'insert'}},
+      duel:{0:{before:[{shot:'reaction',speaker:script[0].speaker,seconds:1.2,wake:true}]},2:{gesture:'warn'}},
       grant:{4:{shot:'reaction',gesture:'reflect',before:[{shot:'reaction',speaker:script[4]?.speaker,seconds:.65}]}},
       treat:{2:{shot:'insert'}}
     }[task.action];
     const patient=['examine','treat'].includes(task.action);
     dialog(mission.title,task.label,'',[],{script,cinematic:true,handoff:next,direction,
       ...(patient?{reveal:'ha-ly-wounded',silentCast:campaignLines([['haly','']],save,'fire').map(line=>line.speaker)}:{})});
+    return true;
+  }
+  const summitKeeperId='fire-resident-summit-lotus';
+  function speakToSummitKeeper(item){
+    greeted.add(summitKeeperId);
+    if(['duel','grant'].includes(fireRescueMission(save)?.task?.action))return fireRescueScene();
+    const person=REGIONS.fire.npcs.find(npc=>npc.id===summitKeeperId);
+    const script=campaignLines([['lotusKeeper',person.dialogue]],save,'fire');
+    dialog(person.role,item.label,'',[],{script,cinematic:true,
+      direction:{0:{before:[{shot:'reaction',speaker:script[0].speaker,seconds:1.2,wake:true}]}}});
     return true;
   }
   function startFieldAction(item){
@@ -566,13 +582,13 @@ export function createAdventure({canvas,onBattle,onDuel,onReturn,onLearn=()=>{},
     }
   }
   function approachStory(){
-    if(admin.active||world.riding||world.surface||companionUnconscious(save))return false;
+    if(admin.active||world.riding||world.surface&&world.surface!=='fire-summit'||companionUnconscious(save))return false;
     const field=world.fieldRoute.state();
     if((field?.started&&!field.entry.bridgeQuest)||world.sideRoute.state()?.started)return false;
     const objective=campaignMarker();
     const greeting=objective&&`${save.village}:${save.story.stage}:${objective.kind}:${objective.id||objective.label}`;
     if(objective&&itemDistance(objective)<=2.8&&!greeted.has(greeting)){
-      if(['village-event','npc','story-witness'].includes(objective.kind)||objective.id===MOTHER_ID){
+      if(['village-event','npc','story-witness'].includes(objective.kind)||[MOTHER_ID,summitKeeperId].includes(objective.id)){
         greeted.add(greeting);
         approachingStory=true;try{interact(objective);}finally{approachingStory=false;}
         return phase!=='explore';
@@ -589,6 +605,10 @@ export function createAdventure({canvas,onBattle,onDuel,onReturn,onLearn=()=>{},
           }
         }
       }
+    }
+    if(world.surface==='fire-summit'&&!greeted.has(summitKeeperId)){
+      const keeper=findJourneyItem('lore',summitKeeperId);
+      if(keeper&&itemDistance(keeper)<=2.8)return speakToSummitKeeper(keeper);
     }
     const story=!world.interior&&villageSideStory(save);
     if(story?.step!==-1||greeted.has(story.key))return false;
@@ -695,7 +715,7 @@ export function createAdventure({canvas,onBattle,onDuel,onReturn,onLearn=()=>{},
     const v=village(save.village);
     if(item.bridgeQuest){interactBridgeQuest(item);return;}
     if(['field-task','side-story-task'].includes(item.kind)){startFieldAction(item);return;}
-    if(item.id==='fire-resident-summit-lotus'&&['duel','grant'].includes(fireRescueMission(save)?.task?.action)){fireRescueScene();return;}
+    if(item.id===summitKeeperId&&world.surface==='fire-summit'){speakToSummitKeeper(item);return;}
     if(item.kind==='village-patrol'){
       if(!item.occupation)dialog(CINEMATIC_ROUTE.ui.patrol,item.label,CINEMATIC_ROUTE.ui.patrolLine,[[CINEMATIC_ROUTE.ui.continue,closeDialog]]);
       return;
@@ -764,7 +784,7 @@ export function createAdventure({canvas,onBattle,onDuel,onReturn,onLearn=()=>{},
       const claim=()=>{if(!brewHongLienMedicine(save))return;save.gold+=80;save.xp+=100;awardExperience('fire',100);if(villageEventStep(save,'fire')===2)advanceVillageEvent(save,'fire',2);refreshStory();dialog('VIỆC LÀNG · HOÀN THÀNH','Hồng liên cứu thương','Y nữ Đan đã điều chế thuốc Hồng Liên. Hãy mang thuốc về nhà lao để chữa thương cho Hạ Ly. Bạn nhận 80 xu và 100 kinh nghiệm.',[['Tiếp tục',closeDialog]]);};
       if(stage===3)dialog('Y NỮ ĐAN','Ngọn lửa biết cứu người','Hoa Hồng Liên đã được điều chế thành thuốc cứu Hạ Ly. Nếu chưa chữa thương cho nàng, hãy mang thuốc về nhà lao.',[['Tạm biệt',closeDialog]]);
       else if(stage===2||hasFlower){const cast=dialogueCast(item,save,REGIONS[save.village],village(save.village));dialog('NHIỆM VỤ LEO NÚI','Hồng liên trên Vách Tro','Hãy mang Hồng Liên trên đỉnh Vách Tro Hồng về để điều chế thuốc chữa thương cho Hạ Ly trong ngục.',[['Nhận thưởng',()=>{const body='Đúng là Hồng Liên ta cần. Cảm ơn bạn đã mang thuốc cứu người về!';dialog('HỒNG LIÊN · NHẬN THƯỞNG','Hồng liên cứu thương',body,[['Nhận 80 xu và 100 kinh nghiệm',claim]],{script:cast?[{speaker:cast.hero,text:stage===2?'Tôi đã mang Hồng Liên về.':'Tôi đã vô tình hái được Hồng Liên khi khám phá đỉnh núi.'},{speaker:cast.npc,text:body}]:null});}]]);}
-      else dialog('NHIỆM VỤ LEO NÚI','Hồng liên trên Vách Tro','Hãy tới chân Vách Tro Hồng, nhấn E rồi giữ W đi theo các bậc thang khắc vào sườn núi. Space để nhảy và tự di chuyển. Hái hoa trên đỉnh và mang về cho Y nữ Đan điều chế thuốc cứu Hạ Ly trong ngục.',[[stage===1?'Đánh dấu chân vách':'Nhận nhiệm vụ',()=>{save.expeditions.fire=1;persist();closeDialog();moveToItem(world.interactives.find(i=>i.routeId==='red-cliff'&&i.side===0));}],['Để sau',closeDialog,true]]);return;
+      else dialog('NHIỆM VỤ LEO NÚI','Hồng liên trên Vách Tro','Tới chân Vách Tro Hồng, nhấn E để bám đá rồi giữ W để trèo. Hái hoa trên đỉnh và mang về cho Y nữ Đan điều chế thuốc cứu Hạ Ly trong ngục.',[[stage===1?'Đánh dấu chân vách':'Nhận nhiệm vụ',()=>{save.expeditions.fire=1;persist();closeDialog();moveToItem(world.interactives.find(i=>i.routeId==='red-cliff'&&i.side===0));}],['Để sau',closeDialog,true]]);return;
     }
     if(item.kind==='expedition-goal'){
       if(['duel','grant'].includes(fireRescueMission(save)?.task?.action)){fireRescueScene();return;}

@@ -14,6 +14,6 @@ globalThis.innerWidth=1440;globalThis.innerHeight=960;
 const world=createAdventureScene(),save=newJourney();save.village='fire';save.position=[88,-70];world.load('fire',save);assert.ok(world.startTraversal('red-cliff'));
 let maxAnchorStep=0,last=world.cameraState().anchorHeight,maxFootStep=0,lastFoot=world.hero.root.position.y;
 for(let k=0;k<300;k++){world.advanceTraversal(1/60,1);world.update(1/60,false);const current=world.cameraState().anchorHeight;maxAnchorStep=Math.max(maxAnchorStep,Math.abs(current-last));maxFootStep=Math.max(maxFootStep,Math.abs(world.hero.root.position.y-lastFoot));last=current;lastFoot=world.hero.root.position.y;}
-assert.ok(maxFootStep>.24,'character feet still land exactly on real treads');assert.ok(maxAnchorStep<.08,'the actual game camera filters tread height changes');
+assert.ok(maxFootStep>0&&maxFootStep<.09,'feet follow the climbing line continuously');assert.ok(maxAnchorStep<.08,'the camera follows ascent smoothly');
 world.recoverHero();assert.ok(Math.abs(world.cameraState().anchorHeight-world.hero.root.position.y)<.001,'teleports snap the anchor without a long camera catch-up');
-console.log('PASS: physical IME keys, smooth camera height without oscillation, exact stair contacts and snapped recovery camera.');
+console.log('PASS: physical IME keys, smooth camera height without oscillation, continuous rock climbing and snapped recovery camera.');

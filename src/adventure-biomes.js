@@ -5,7 +5,7 @@ import * as T from 'three';
 import {REGIONS,riverAt,waterSector,waterwayAt,regionMetrics} from './adventure-world.js';
 import {buildHouse} from './adventure-landmarks.js';
 import {buildTreeHouse} from './adventure-treehouse.js';
-import {buildFireCliff} from './adventure-cliff.js';
+import {buildFireCliff,FIRE_SUMMIT,FIRE_SUMMIT_HEIGHT} from './adventure-cliff.js';
 
 export function traversalDefinitions(id){
   if(id==='water'){
@@ -13,13 +13,13 @@ export function traversalDefinitions(id){
     const main=riverAt(id,36);routes.push({id:'west-ferry',name:'Bè sang Xóm Sen',kind:'raft',from:[main.x+main.width+1.5,36],to:[main.x-main.width-1.5,36]});
     return routes;
   }
-  if(id==='fire')return [{id:'red-cliff',name:'Bậc đá Vách Tro Hồng',kind:'stairs',from:[88,-70],to:[88,-87],top:36,speed:4}];
+  if(id==='fire')return [{id:'red-cliff',name:'Bám vách Tro Hồng',kind:'climb',from:[88,-70],to:[88,-90],top:FIRE_SUMMIT_HEIGHT,speed:3.5,platform:FIRE_SUMMIT}];
   if(id==='earth')return [];
   if(id==='wood')return [{id:'heart-tree',name:'Thang dây Cổ Thụ Linh Thiêng',kind:'ladder',automatic:true,from:[9.3,7.8],to:[9.3,5],rise:17,speed:3.5,platform:{id:'heart-tree',x:5,z:0,width:12,depth:12}}];
   if(id==='wind')return REGIONS.wind.zones.filter(z=>z.platform).map((z,i)=>({id:z.platform,name:`Thang dây · ${z.name}`,kind:'ladder',from:[z.x,z.z+4.4],to:[z.x,z.z+4.4],rise:20+i*3,platform:{id:z.platform,x:z.x,z:z.z,width:10,depth:10}}));
   return [];
 }
-export function traversalComponent(id,x,z,surface=null){if(id==='water')return waterSector(x,z);if(surface)return surface;if(id==='fire'&&Math.hypot(x-88,z+96)<12)return 'summit';return 'ground';}
+export function traversalComponent(id,x,z,surface=null){if(id==='water')return waterSector(x,z);return surface||'ground';}
 
 // Marker hints use only the small traversal graph. Full A* is reserved for
 // an explicit movement command, never quest rewards or HUD refreshes.
@@ -61,10 +61,6 @@ export function buildBiome(c,routes){
       const heading=Math.atan2(r.to[0]-r.from[0],r.to[1]-r.from[1]);r.boat.rotation.y=heading;
       for(const [side,p]of [r.from,r.to].entries()){const w=waterwayAt(...p),y=w.y+.35,dock=new T.Group();dock.name='ferry-landing';dock.userData.routeId=r.id;dock.position.set(p[0],y,p[1]);dock.rotation.y=heading;land.add(dock);for(let j=-2;j<=2;j++)box(dock,M('#877457'),j*.45,-.1,0,.42,.2,3.3);for(const sx of [-1,1])cyl(dock,M('#554c3c'),sx*1.25,.1,0,.1,2.3,6);const idle=raft(),direction=side?-1:1;idle.position.set(p[0]+Math.sin(heading)*direction*1.5,w.y+.18,p[1]+Math.cos(heading)*direction*1.5);idle.rotation.y=heading+(side?Math.PI:0);r.idleBoats??=[];r.idleBoats.push(idle);}
     }else if(r.id==='red-cliff'){
-      for(let k=0;k<9;k++){const a=k*2.4,p=mesh(new T.OctahedronGeometry(.28),M('#e09861',.3),land,88+Math.sin(a)*3,36.5,-96+Math.cos(a)*3);p.scale.y=.5;}
-    }else if(r.kind==='climb'){
-      const rock=M('#6c5650'),rope=M('#a89974');
-      for(let k=0;k<30;k++){const t=k/29,x=r.from[0]+(r.to[0]-r.from[0])*t,y=r.fromY+(r.toY-r.fromY)*t,z=r.from[1]+(r.to[1]-r.from[1])*t;for(const side of [-1,1]){const grip=mesh(new T.DodecahedronGeometry(.42,0),rock,land,x+side*.65,y,z+.2);grip.scale.set(1.1,.5,.8);grip.userData.noCollision=true;}if(k%5===0)cyl(land,rope,x,y,z+.4,.065,1.5,5);}
       for(let k=0;k<9;k++){const a=k*2.4,p=mesh(new T.OctahedronGeometry(.28),M('#e09861',.3),land,88+Math.sin(a)*3,36.5,-96+Math.cos(a)*3);p.scale.y=.5;}
     }else{
       if(id==='wood'){const tree=buildTreeHouse(c,r);c.setSacredTree?.(tree.userData.sacredTree);fixtures.push({kind:'interior-enter',id:'wood-arena',x:1,z:2.25,y:r.toY,platform:'heart-tree',label:'Vào phòng tụ họp trên cổ thụ'});continue;}

@@ -88,17 +88,18 @@ export function attachNpcModel(root,profile){
   const update=(time,moving,{body,head,arms,forearms,legs})=>{
     if(!visual)return;
     const {visualRoot,bones,rest,restHipsY,held,fingers,mouths,scale}=visual,acting=root.userData.storyActing;
-    const pose=acting?null:residentActivityPose(profile,time,moving);
+    const pose=acting&&profile.activity!=='meditating'?null:residentActivityPose(profile,time,moving);
     for(const {mesh,index} of mouths)mesh.morphTargetInfluences[index]=acting?.mouth||0;
     const standing=pose?null:residentStandingPose(profile,moving),hipsDrop=pose?.hipsDrop??standing?.hipsDrop??0;
     visual.elderFace?.update(root.userData.expression?.blink||0);
-    visualRoot.position.copy(body.position);if(pose?.kneeling)visualRoot.position.y=0;
+    visualRoot.position.copy(body.position);if(pose?.kneeling||pose?.seated)visualRoot.position.y=0;
     visualRoot.rotation.set(0,0,body.rotation.z*.4);
     const apply=(key,rotation)=>{
       const bone=bones[key];if(!bone||!rest[key])return;
       bone.quaternion.copy(rest[key]).premultiply(new T.Quaternion().setFromEuler(rotation));
     };
-    apply('head',new T.Euler(head.rotation.x+(standing?.head||0),head.rotation.y,head.rotation.z));
+    const lowered=pose?.seated ? .22*(1-(root.userData.meditationOpening||0)) : 0;
+    apply('head',new T.Euler(head.rotation.x+(standing?.head||0)+lowered,head.rotation.y,head.rotation.z));
     if(bones.hips)bones.hips.position.y=restHipsY-hipsDrop/scale;
     apply('spine',new T.Euler(acting?body.rotation.x:pose?.spine??standing?.spine??body.rotation.x,0,0));apply('chest',new T.Euler(pose?.chest??standing?.chest??0,0,0));
     const channels=[{upper:'rightArm',lower:'rightForearm',hand:'rightHand',leg:'rightLeg',knee:'rightKnee',foot:'rightFoot',side:-1},{upper:'leftArm',lower:'leftForearm',hand:'leftHand',leg:'leftLeg',knee:'leftKnee',foot:'leftFoot',side:1}];
@@ -107,8 +108,8 @@ export function attachNpcModel(root,profile){
       if(bones[channel.hand])bones[channel.hand].quaternion.copy(rest[channel.hand]);
       if(upper)upper.quaternion.copy(rest[channel.upper]).premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-side*1.55)).premultiply(new T.Quaternion().setFromEuler(new T.Euler(arms[i].rotation.x,0,arms[i].rotation.z*.5+side*REST_ARM_OPEN)));
       if(lower)lower.quaternion.copy(rest[channel.lower]).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-side*Math.max(.10,-forearms[i].rotation.x)));
-      const knee=pose?.kneeling?2.1:pose?.knee??standing?.knee??.08,hip=pose?.kneeling?-.5:legs[i].rotation.x-knee*.5;
-      apply(channel.leg,new T.Euler(hip,0,0));apply(channel.knee,new T.Euler(knee,0,0));apply(channel.foot,new T.Euler(-hip-knee,0,0));
+      const knee=pose?.kneeling?2.1:pose?.knee??standing?.knee??.08,hip=pose?.seated?-1.53:pose?.kneeling?-.5:legs[i].rotation.x-knee*.5;
+      apply(channel.leg,new T.Euler(hip,0,pose?.seated?side*.69:0));apply(channel.knee,new T.Euler(knee,pose?.seated?side*.5:0,0));apply(channel.foot,new T.Euler(-hip-knee,0,0));
       if(pose?.hands)reachResidentHand(root,upper,lower,bones[channel.hand],pose.hands[i],side);
     });
     root.updateWorldMatrix(true,true);

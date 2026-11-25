@@ -135,6 +135,7 @@ export function createVillager(profile,{procedural=typeof document==='undefined'
   }
   if(!procedural){if(['elder','sage'].includes(profile.job))arms[1].rotation.x=-.16;if(['elder','sage','boatman','farmer'].includes(profile.job))arms[1].rotation.z=-.12;}
   root.scale.setScalar(profile.height/3);
+  if(profile.activity==='meditating')root.userData.storyEyeHeight=1.53*root.scale.y;
   if(procedural&&profile.activity){
     // Batch static pieces per joint, preserving the articulated head and limbs.
     const obsolete=new Set();root.traverse(parent=>{if(parent.isMesh)return;const batches=new Map();for(const child of [...parent.children])if(child.isMesh){child.updateMatrix();const geo=(child.geometry.index?child.geometry.toNonIndexed():child.geometry.clone()).applyMatrix4(child.matrix);if(!batches.has(child.material))batches.set(child.material,[]);batches.get(child.material).push(geo);obsolete.add(child.geometry);parent.remove(child);}for(const [mat,geos] of batches){const geo=mergeGeometries(geos);geos.forEach(g=>g.dispose());const o=new T.Mesh(geo,mat);o.castShadow=o.receiveShadow=true;parent.add(o);}});obsolete.forEach(g=>g.dispose());
@@ -158,7 +159,14 @@ export function createVillager(profile,{procedural=typeof document==='undefined'
     if(!moving&&profile.job==='smith')arms[1].rotation.x=-.35+Math.sin(time*1.5)*.16;
     if(!root.userData.storyActing)activity?.update(time,moving);
     forearms.forEach((elbow,i)=>{const work=!moving&&profile.activity,flex=work?Math.min(.38,Math.abs(arms[i].rotation.x)*.24):.08;elbow.rotation.x=profile.memorialOffering?(i===0?-.12-.5*(root.userData.activity?.reach||0):0):-flex-Math.sin(time*1.05+profile.variant+i)*.025;});
-    const cycle=3.4+(profile.variant%5)*.37,blinkPhase=((time+profile.variant*.71)%cycle+cycle)%cycle,blink=blinkPhase<.16?Math.sin(blinkPhase/.16*Math.PI):0;
+    const cycle=3.4+(profile.variant%5)*.37,blinkPhase=((time+profile.variant*.71)%cycle+cycle)%cycle,normalBlink=blinkPhase<.16?Math.sin(blinkPhase/.16*Math.PI):0;
+    const opening=profile.activity==='meditating'?root.userData.meditationOpening||0:1;
+    const blink=1-opening*(1-normalBlink);
+    if(procedural&&profile.activity==='meditating'){
+      body.position.y-=.89;head.rotation.x+=.22*(1-opening);
+      legs.forEach((leg,i)=>leg.rotation.set(-1.35,0,(i?1:-1)*.66));
+      arms.forEach((arm,i)=>{arm.rotation.x=-.72;forearms[i].rotation.x=-.36;});
+    }
     eyes.scale.y=1-blink*.94;
     let targetYaw=0,targetPitch=0;
     if(attention&&!moving){const dx=attention.x-root.position.x,dz=attention.z-root.position.z,distance=Math.hypot(dx,dz),angle=Math.atan2(dx,dz)-root.rotation.y,yaw=Math.atan2(Math.sin(angle),Math.cos(angle));

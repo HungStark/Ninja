@@ -102,7 +102,7 @@ export function createAdventureScene(){
   const bridgeHeight=(b,x,z)=>{const t=Math.max(0,Math.min(1,((x-b.x)*b.dx+(z-b.z)*b.dz+b.half)/(2*b.half)));return b.start+(b.end-b.start)*t+Math.sin(t*Math.PI)*.4+.035;};
   const heightAt=(x,z)=>{const deck=harborPlans.find(h=>harborDeckAt(h,x,z));if(deck)return deck.deckY;const bridge=bridgeAt(x,z);if(bridge)return bridgeHeight(bridge,x,z);if(current==='water'&&groundHeight(x,z)<.1&&routes.some(r=>[r.from,r.to].some(p=>Math.abs(x-p[0])<1.3&&Math.abs(z-p[1])<1.65)))return -.35;if(current==='ice'){const river=riverAt(current,z);if(Math.abs(x-river.x)<=river.width)return river.y+.025;}return groundHeight(x,z);};
   const platformFor=key=>routes.find(r=>r.platform?.id===key);
-  const standingHeightAt=(x,z)=>{const b=bridgeAt(x,z,.25);return b?bridgeHeight(b,x,z):current==='fire'&&Math.hypot(x-88,z+96)<10?36:stairFloor(x,z,heightAt(x,z));};
+  const standingHeightAt=(x,z)=>{const b=bridgeAt(x,z,.25);return b?bridgeHeight(b,x,z):stairFloor(x,z,heightAt(x,z));};
   const heroHeightAt=(x,z)=>surface?platformFor(surface)?.toY??standingHeightAt(x,z):standingHeightAt(x,z);
   const physics=createCharacterPhysics({position:hero.root.position,baseFloor:(x,z)=>surface?platformFor(surface)?.toY??groundHeight(x,z):current==='ice'?heightAt(x,z):groundHeight(x,z),staticBlocked:(x,z)=>surface?platformBlocked(surface,x,z):boundaryBlocked(x,z)||current==='water'&&isDeepWater(x,z)&&!waterDeckAt(x,z,hero.root.position.y+.4)});
   const storyActors=createVillageStoryActors({scene,hero,blocked,localGuardian:id=>id===current?boss?.root:null,addSolid:physics.addBox,removeSolid:physics.removeBox,floor:(x,z,ceiling)=>physics.floorAt(x,z,ceiling??standingHeightAt(x,z)+.55,current==='ice'?heightAt(x,z):groundHeight(x,z)),canFollow:p=>!(p.riding?false:p.surface?platformBlocked(p.surface,p.x,p.z):boundaryBlocked(p.x,p.z)||!p.riding&&current==='water'&&isDeepWater(p.x,p.z)&&!waterDeckAt(p.x,p.z,p.y+.4))&&!physics.overlaps(p.x,p.z,p.y,2.85,.32,true)});
@@ -146,7 +146,23 @@ export function createAdventureScene(){
     const a=r.ladderPath[index],b=r.ladderPath[index+1],t=(distance-r.ladderDistances[index])/Math.max(.001,r.ladderDistances[index+1]-r.ladderDistances[index]);hero.root.position.copy(a).lerp(b,t);hero.root.rotation.y=Math.PI;ride.mode=index===1?'climbing':'stepping';
     if(ride.progress===0||ride.progress===1){const side=ride.progress;surface=side?r.platform.id:null;ride=null;physics.reset(hero.root.position.y);previousHeroPosition.copy(hero.root.position);return {id:r.id,side,surface};}return null;
   }
-  function advanceTraversal(dt,axis=0,automatic=false){if(!ride)return null;if(ride.route.ladderPath)return advanceTreeLadder(dt);if(ride.route.carved)return advanceCarved(dt,axis,automatic);if(ride.rock)return advanceRock(dt,axis,automatic);const r=ride.route,direction=ride.side?-1:1,length=Math.max(1,Math.hypot(r.spiral?r.spiral.radius*r.spiral.turns*Math.PI*2:r.to[0]-r.from[0],r.spiral?0:r.to[1]-r.from[1],r.toY-r.fromY)),amount=dt*(r.kind==='raft'?7:r.speed||3.5)/length*(['raft','cave'].includes(r.kind)||automatic?direction:axis*direction);ride.progress=Math.max(0,Math.min(1,ride.progress+amount));if(amount)ride.moved=true;ride.walking=!!amount;const t=ride.progress,p=hero.root.position;p.x=r.from[0]+(r.to[0]-r.from[0])*t;p.z=r.from[1]+(r.to[1]-r.from[1])*t;p.y=r.kind==='raft'?-.28:r.fromY+(r.toY-r.fromY)*t;if(r.boat)r.boat.position.set(p.x,p.y-.28,p.z);
+  function advanceWallClimb(dt,axis,automatic){
+    const {route,side}=ride,{path,distances,length}=route.climbPath,direction=side?-1:1;
+    const amount=dt*route.speed/length*direction*(automatic?1:axis);
+    if(!amount)return null;
+    ride.climbTime=(ride.climbTime||0)+dt;
+    ride.progress=T.MathUtils.clamp(ride.progress+amount,0,1);
+    const distance=length*ride.progress;
+    let i=0;while(i<path.length-2&&distances[i+1]<distance)i++;
+    hero.root.position.copy(path[i]).lerp(path[i+1],(distance-distances[i])/(distances[i+1]-distances[i]));
+    hero.root.rotation.y=Math.PI;
+    orbitYaw-=Math.atan2(Math.sin(orbitYaw),Math.cos(orbitYaw))*(1-Math.exp(-dt*5));
+    if(ride.progress>0&&ride.progress<1)return null;
+    const end=ride.progress;ride=null;surface=end?route.platform.id:null;
+    physics.reset(hero.root.position.y);previousHeroPosition.copy(hero.root.position);
+    return {id:route.id,side:end,surface};
+  }
+  function advanceTraversal(dt,axis=0,automatic=false){if(!ride)return null;if(ride.route.ladderPath)return advanceTreeLadder(dt);if(ride.route.climbPath)return advanceWallClimb(dt,axis,automatic);if(ride.route.carved)return advanceCarved(dt,axis,automatic);if(ride.rock)return advanceRock(dt,axis,automatic);const r=ride.route,direction=ride.side?-1:1,length=Math.max(1,Math.hypot(r.spiral?r.spiral.radius*r.spiral.turns*Math.PI*2:r.to[0]-r.from[0],r.spiral?0:r.to[1]-r.from[1],r.toY-r.fromY)),amount=dt*(r.kind==='raft'?7:r.speed||3.5)/length*(['raft','cave'].includes(r.kind)||automatic?direction:axis*direction);ride.progress=Math.max(0,Math.min(1,ride.progress+amount));if(amount)ride.moved=true;ride.walking=!!amount;const t=ride.progress,p=hero.root.position;p.x=r.from[0]+(r.to[0]-r.from[0])*t;p.z=r.from[1]+(r.to[1]-r.from[1])*t;p.y=r.kind==='raft'?-.28:r.fromY+(r.toY-r.fromY)*t;if(r.boat)r.boat.position.set(p.x,p.y-.28,p.z);
     if(r.spiral){const a=r.spiral.angle+t*r.spiral.turns*Math.PI*2;p.x=r.spiral.x+Math.sin(a)*r.spiral.radius;p.z=r.spiral.z+Math.cos(a)*r.spiral.radius;if(amount){hero.root.rotation.y=Math.atan2(Math.cos(a)*Math.sign(amount),-Math.sin(a)*Math.sign(amount));const target=hero.root.rotation.y-Math.PI,delta=Math.atan2(Math.sin(target-orbitYaw),Math.cos(target-orbitYaw));orbitYaw+=delta*(1-Math.exp(-dt*8));}}
     if(r.boat)r.boat.position.set(p.x,p.y-.28,p.z);
     if(ride.moved&&(t===0||t===1)){surface=t===1?r.platform?.id||null:null;if(r.boat){r.boat.visible=false;for(const boat of r.idleBoats||[])boat.visible=true;}ride=null;physics.reset(heroHeightAt(p.x,p.z));previousHeroPosition.copy(p);return {id:r.id,side:t,surface};}return null;
@@ -185,8 +201,8 @@ export function createAdventureScene(){
     storyCamera.begin(speakers);
     storyPerformance.begin(speakers,[hero,...citizens,...storyActors.actors()]);
   }
-  function playDialogueBeat({shot,speaker}){
-    if(shot==='reaction'&&speaker){storyCamera.reactTo(speaker);return;}
+  function playDialogueBeat({shot,speaker,wake}){
+    if(shot==='reaction'&&speaker){storyCamera.reactTo(speaker);if(wake)storyPerformance.wake(speaker);return;}
     storyPerformance.lookAt(storyTarget);
     storyCamera.visual(shot,storyTarget);
   }
@@ -319,7 +335,7 @@ export function createAdventureScene(){
   }
   function addSidequestActor(entry){
     const chosen=questPositions.get(entry.id);
-    if(entry.kind==='expedition-goal')entry.y=36;else if(chosen)Object.assign(entry,chosen);
+    if(chosen)Object.assign(entry,chosen);
     let root,char=null;
     if(entry.questType==='combat'){char=createNinja(encounterAppearance({kind:entry.kind,village:current}));root=char.root;root.position.set(entry.x,entry.y,entry.z);root.rotation.y=Math.atan2(-entry.x,-entry.z);citizens.push(char);}
     else{root=createQuestItem({model:entry.targetModel,name:entry.label});root.position.set(entry.x,entry.y+.04,entry.z);}
@@ -332,13 +348,14 @@ export function createAdventureScene(){
     if(current==='fire'&&(save.expeditions.fire||0)<2&&!save.story.questItems?.includes('fire:hong-lien')){
       const rescue=fireRescueMission(save)?.task;
       if(['duel','grant'].includes(rescue?.action)||save.story.fieldRouteRevision!==FIELD_ROUTE_REVISION){
-        active.set('fire:hong-lien',{id:'fire:hong-lien',kind:'expedition-goal',type:rescue?'dialogue':'retrieve',targetModel:'lotus',x:88,z:-96,y:36,targetName:rescue?.label||'Hái Hồng Liên trên đỉnh núi'});
+        const summit=platformFor('fire-summit');
+        if(summit)active.set('fire:hong-lien',{id:'fire:hong-lien',kind:'expedition-goal',type:rescue?'dialogue':'retrieve',targetModel:'lotus',x:88,z:-96,y:summit.toY,platform:summit.platform.id,targetName:rescue?.label||'Hái Hồng Liên trên đỉnh núi'});
       }
     }
     for(let i=interactives.length-1;i>=0;i--){const entry=interactives[i];if(!['sidequest-target','expedition-goal'].includes(entry.kind)||active.has(entry.id))continue;
       const actor=questActors.get(entry.id);if(actor){actor.root.removeFromParent();if(actor.char){const index=citizens.indexOf(actor.char);if(index>=0)citizens.splice(index,1);actor.char.dispose();}else disposeObject(actor.root);questActors.delete(entry.id);}interactives.splice(i,1);
     }
-    for(const q of active.values())if(!questActors.has(q.id)){let entry=interactives.find(i=>i.id===q.id);if(!entry){entry={kind:q.kind||'sidequest-target',id:q.id,questType:q.type,targetModel:q.targetModel,x:q.x,z:q.z,label:q.targetName};interactives.push(entry);}addSidequestActor(entry);}
+    for(const q of active.values())if(!questActors.has(q.id)){let entry=interactives.find(i=>i.id===q.id);if(!entry){entry={kind:q.kind||'sidequest-target',id:q.id,questType:q.type,targetModel:q.targetModel,x:q.x,z:q.z,y:q.y,platform:q.platform,label:q.targetName};interactives.push(entry);}addSidequestActor(entry);}
     const lotus=interactives.find(i=>i.id==='fire:hong-lien');
     if(lotus&&active.has(lotus.id))lotus.label=active.get(lotus.id).targetName;
   }
@@ -398,8 +415,8 @@ export function createAdventureScene(){
     const store=buildVillageShop(c,shopPlot);const merchant=createVillager(villagerAppearance(id,{kind:'envoy',id:'shopkeeper'}));merchant.root.position.set(store.merchant.x,store.merchant.y,store.merchant.z);land.add(merchant.root);citizens.push(merchant);
     if(civicPlan){interactives.push(...buildVillageCivic(c,civicPlan));buildGateWatch(c,gates.filter(g=>g.kind==='gate'));if(id==='wood')buildOutdoorTournament(c,save);}else interactives.push(...buildSmallClinics(c,clinicPlans));
     if(islandOccupied(save,id)&&civicPlan)buildOccupationBanners(c,gates,civicPlan);interactives.push(...buildBiome(c,routes));
-    for(const i of interactives)if(i.platform){i.y=platformFor(i.platform)?.toY;if(i.kind==='landmark'&&i.platform!=='earth-cave')i.z+=3;}else if(id==='fire'&&i.id==='summit-lotus')i.y=36;
-    region.zones.filter(z=>z.platform!=='earth-cave').forEach((zone,index)=>{if(!zone.platform&&!['red-cliff','summit-lotus'].includes(zone.id))buildDistrict(c,zone,(zone.civicOriginalIndex??index)%4);const g=group(zone.x,zone.z);if(id==='fire'&&zone.id==='red-cliff')g.userData.noCollision=true;if(zone.platform)g.position.y=platformFor(zone.platform).toY;if(id==='fire'&&zone.id==='summit-lotus')g.position.y=36;if(id==='nameless'){g.name='cracked-landmark-marker';for(let k=0;k<7;k++){const a=k*2.4,r=1+k%3*.5,x=Math.sin(a)*r,z=Math.cos(a)*r,paver=mesh(new T.DodecahedronGeometry(.48,0),M('#8c8268'),g,x,heightAt(zone.x+x,zone.z+z)-g.position.y+.025,z);paver.scale.set(1,.12,.7);paver.rotation.y=a;}}else for(let k=0;k<2;k++)cyl(g,M(v.path),0,.015+k*.035,0,3.5-k*.35,.035,32);const mark=mesh(new T.OctahedronGeometry(.28),M(v.color,.65),g,0,2.8,0);animated.push({kind:'float',mesh:mark,base:2.8});});
+    for(const i of interactives)if(i.platform){i.y=platformFor(i.platform)?.toY;if(i.kind==='landmark'&&!['earth-cave','fire-summit'].includes(i.platform))i.z+=3;}
+    region.zones.filter(z=>z.platform!=='earth-cave').forEach((zone,index)=>{if(!zone.platform&&!['red-cliff','summit-lotus'].includes(zone.id))buildDistrict(c,zone,(zone.civicOriginalIndex??index)%4);const g=group(zone.x,zone.z);if(id==='fire'&&zone.id==='red-cliff')g.userData.noCollision=true;if(zone.platform)g.position.y=platformFor(zone.platform).toY;if(id==='nameless'){g.name='cracked-landmark-marker';for(let k=0;k<7;k++){const a=k*2.4,r=1+k%3*.5,x=Math.sin(a)*r,z=Math.cos(a)*r,paver=mesh(new T.DodecahedronGeometry(.48,0),M('#8c8268'),g,x,heightAt(zone.x+x,zone.z+z)-g.position.y+.025,z);paver.scale.set(1,.12,.7);paver.rotation.y=a;}}else for(let k=0;k<2;k++)cyl(g,M(v.path),0,.015+k*.035,0,3.5-k*.35,.035,32);const mark=mesh(new T.OctahedronGeometry(.28),M(v.color,.65),g,0,2.8,0);animated.push({kind:'float',mesh:mark,base:2.8});});
     const houseInRiver=(x,z,w,d)=>id==='fire'&&Math.hypot(x-88,z+96)<30+Math.hypot(w,d)/2||reservedLandscape(x,z,Math.hypot(w,d)/2+1)||!['water','wood'].includes(id)&&Math.abs(x-riverAt(id,z).x)<riverAt(id,z).width+Math.hypot(w,d)/2+1||id==='nameless'&&(()=>{const h=[[-1,-1],[-1,1],[1,-1],[1,1]].map(([sx,sz])=>heightAt(x+sx*(w/2+.2),z+sz*(d/2+.2)));return Math.max(...h)-Math.min(...h)>.85;})();
     let houses=0;for(const [x,z,rawW,rawD] of id==='nameless'?region.houses:[]){const w=rawW*HOUSE_WIDTH_SCALE,d=rawD*HOUSE_WIDTH_SCALE;if(clearCorridor(x,z,Math.hypot(w/2,d/2)+.7)||houseInRiver(x,z,w,d))continue;buildHouse(c,x,z,rawW,rawD,houses++);}
     // A village can grow around its own districts, without ever borrowing the
@@ -453,7 +470,7 @@ export function createAdventureScene(){
       Object.assign(entry,guardPositions.get(entry.id));
       const char=createNinja(encounterAppearance({kind:id==='fire'&&entry.guardRole==='jailer'?'infiltrator':entry.kind,element:id,village:id,occupation:entry.occupation}));entry.appearance={...char.profile};if(entry.occupation||id==='fire'&&entry.guardRole==='jailer'){char.root.name='crescent-legion-'+entry.id;crescentEmblem(char.root);}char.root.position.set(entry.x,entry.y,entry.z);char.root.rotation.y=Math.atan2(-entry.x,-entry.z);land.add(char.root);citizens.push(char);guardCharacters.add(char);roadGuards.push(createGuardAmbush({entry,char,land,physics,heightAt:(x,z)=>physics.floorAt(x,z,standingHeightAt(x,z)+.55),blocked,findPath,smoke:guardSmoke}));
     }
-    surface=platformFor(save.surface)?.platform?.id||null;
+    surface=platformFor(save.surface)?.platform?.id||(id==='fire'&&save.elevation>=35.9&&!platformBlocked('fire-summit',...save.position)?'fire-summit':null);
     hero.setEquipment(equipmentState(save));hero.cloth.color.set(save.hero.coat);hero.hair.color.set(save.hero.hair);let pos=save.position;if(id==='water'&&!waterFootprintDry(...pos,{padding:.1})&&!bridgeAt(...pos)){const p=nearestDryWaterPoint(...pos,{w:1,d:1,padding:.5,valid:(x,z)=>!blocked(x,z)});if(p)pos=[p.x,p.z];}let y=heroHeightAt(...pos);if(Number.isFinite(save.elevation)){const supported=physics.floorAt(...pos,save.elevation+.03);if(Math.abs(supported-save.elevation)<.08)y=supported;}if((surface?platformBlocked(surface,...pos):boundaryBlocked(...pos)||id==='water'&&isDeepWater(...pos)&&!waterDeckAt(...pos,y+.4))||!surface&&physics.overlaps(...pos,y,2.85,.36,true)){pos=[0,7];surface=null;y=heroHeightAt(...pos);}y=physics.floorAt(...pos,y+.3);hero.root.position.set(pos[0],y,pos[1]);physics.reset(y);previousHeroPosition.copy(hero.root.position);hero.root.rotation.y=orbitYaw+Math.PI;destination.visible=false;
     if(id!=='nameless'&&treatyReady&&!save.campaign?.treatySigned)['water','fire','lightning'].forEach((key,index)=>{const char=createVillager(villagerAppearance(key,{kind:'envoy'})),offset=[[-2,1],[-3,-1],[-1,-3]][index];char.root.position.set(pos[0]+offset[0],heightAt(pos[0]+offset[0],pos[1]+offset[1]),pos[1]+offset[1]);land.add(char.root);party.push({char,offset});});
     dressingCount=dressVillage({...c,limit:metrics().limit,physics,blocked,interactives},region,rand);
@@ -548,7 +565,7 @@ export function createAdventureScene(){
     const desired=head.clone().addScaledVector(forward,-orbitDistance).addScaledVector(right,.55);desired.y+=.55+Math.sin(orbitPitch)*orbitDistance;
     const delta=desired.clone().sub(head),length=delta.length(),direction=delta.clone().normalize();
     // Probe collision footprints instead of raycasting every triangle of merged villages.
-    for(let d=.6;d<length;d+=.3){const probe=head.clone().addScaledVector(direction,d),solid=surface==='earth-cave'?platformBlocked(surface,probe.x,probe.z):surface&&surface!=='heart-tree'||ride&&!ride.rock&&!ride.route.carved?false:boundaryBlocked(probe.x,probe.z)&&probe.y<heightAt(probe.x,probe.z)+8||probe.y<groundHeight(probe.x,probe.z)+.22||physics.overlaps(probe.x,probe.z,probe.y-.18,.36,.18);if(solid){desired.copy(head).addScaledVector(direction,Math.max(.8,d-.3));break;}}
+    for(let d=.6;d<length;d+=.3){const probe=head.clone().addScaledVector(direction,d),solid=surface==='earth-cave'?platformBlocked(surface,probe.x,probe.z):surface&&!['heart-tree','fire-summit'].includes(surface)||ride&&!ride.rock&&!ride.route.carved&&!ride.route.climbPath?false:boundaryBlocked(probe.x,probe.z)&&probe.y<heightAt(probe.x,probe.z)+8||probe.y<groundHeight(probe.x,probe.z)+.22||physics.overlaps(probe.x,probe.z,probe.y-.18,.36,.18);if(solid){desired.copy(head).addScaledVector(direction,Math.max(.8,d-.3));break;}}
     desired.y=Math.max(desired.y,(surface?platformFor(surface)?.toY??groundHeight(desired.x,desired.z):groundHeight(desired.x,desired.z))+.6);
     camera.position.lerp(desired,snap?1:1-Math.exp(-dt*14));
     // A wall can push the shoulder camera into the chibi's large head. Keep the view clear.
@@ -574,7 +591,7 @@ export function createAdventureScene(){
     const airborne=boarding?boarding.state().walking:ride?.mode==='jump'||!physics.state().grounded;hero.setAirborne(airborne,physics.state().verticalSpeed);hero.update(time,moving||boarding?.state().walking||(ride?.route.kind==='stairs'||ride?.route.automatic&&ride.mode==='stepping')&&ride.walking,velocity,dt,sprinting&&!paused&&!ride&&physics.state().grounded);characterBudget.begin();patrols?.update(dt,paused||menu,hero.root.position);const residentMotion=residentRoutes?.update(dt,paused||menu,hero.root.position);citizens.forEach(c=>{const slot=characterBudget.prepare(c,hero.root.position,dt);if(slot.tick&&!guardCharacters.has(c)){const patrol=patrols?.guards.find(g=>g.char===c);c.update(time,patrol?.moving||residentMotion?.get(c)||false,patrol?.velocity||null,slot.dt,hero.root.position);}});for(const g of roadGuards){const slot=characterBudget.slot(g.char);g.animate(time,paused?0:slot?.dt||dt,!!slot?.tick);}guardSmoke.update(paused?0:dt);infiltratorCaught=infiltration.update(dt,time,paused||menu||!!ride||!!surface);randomEnemy=infiltration.first;
     if(introFighters.length){if(!paused&&!menu)skirmishTime+=dt;updateIntroSkirmish(introFighters,skirmishTime,heightAt);}
     if(ride?.rock){if(['hang','mantle'].includes(ride.mode))hero.climbPose(time);else if(ride.mode==='jump')hero.airPose(1-ride.jumpTime*2);}
-    else if(ride&&['ladder','climb'].includes(ride.route.kind)&&!hero.root.userData.carryingCompanion&&(!ride.route.automatic||ride.mode==='climbing'))hero.climbPose(time);else if(!physics.state().grounded)hero.airPose(physics.state().verticalSpeed);
+    else if(ride&&['ladder','climb'].includes(ride.route.kind)&&!hero.root.userData.carryingCompanion&&(!ride.route.automatic||ride.mode==='climbing'))hero.climbPose(ride.route.climbPath?ride.climbTime||0:time);else if(!physics.state().grounded)hero.airPose(physics.state().verticalSpeed);
     if(miningTime>0){miningTime=Math.max(0,miningTime-(paused?0:dt));hero.arms[1].pivot.rotation.x=-1.2-Math.sin((.4-miningTime)/.4*Math.PI)*1.2;pickaxe.visible=miningTime>0;}
     storyActors.update(dt,time,paused,!!ride||!!boarding,characterBudget,{harbor:boarding?.state(),airborne,verticalSpeed:physics.state().verticalSpeed,sprinting:sprinting&&!ride&&physics.state().grounded,surface,airHeight:airborne?Math.max(0,hero.root.position.y-physics.floorAt(hero.root.position.x,hero.root.position.z,hero.root.position.y+.03)):0});
     storm.update(dt,!room&&current==='lightning'&&!menu,hero.root.position);

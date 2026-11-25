@@ -23,7 +23,7 @@ const residents={
   basalt:['Thợ Đá Cương','Người đẽo huyền vũ','miner','mining','Đá nguội có thớ riêng của nó. Gõ đúng đường thì chỉ một nhát cũng tách được mặt phẳng.'],
   crater:['Ông Hồng','Người canh miệng núi lửa','engineer','lookout','Khi khói chuyển màu, tôi đánh hiệu cho cả làng. Đừng bước xuống những vệt đất còn ánh đỏ.'],
   'red-cliff':['Cô Nham','Người kiểm tra đường leo','carpenter','repair','Tôi kiểm tra từng gờ đá ở chân vách. Lên cao thì chọn chỗ đặt chân rồi mới nhảy.'],
-  'summit-lotus':['Cụ Liên','Người chăm Hồng Liên trên đỉnh','gardener','watering','Hoa trên đỉnh sống bằng sương đêm. Người leo tới đây xứng đáng được ngồi nghỉ ngắm cả thung lũng.'],
+  'summit-lotus':['Cụ Liên','Người bảo vệ Hồng Liên','elder','meditating','Ngươi là ai? Vì sao lại leo lên tận đây?'],
   'lava-quarry':['Thợ Mỏ Lực','Người khai thác đá núi lửa','miner','mining','Chúng tôi chỉ lấy đá đã nguội. Tiếng rạn mảnh hơn tiếng cuốc là dấu phải rời đi ngay.'],
   'ash-outpost':['Chú Tro','Người giữ trạm ven tro','lantern','warming','Tro phủ kín đường rất nhanh. Tôi giữ bếp ở đây để khách lỡ bước vẫn tìm được một chỗ ấm.']
  },
@@ -87,7 +87,7 @@ const residents={
 };
 export function landmarkResidents(village,zones){return zones.map((zone,index)=>{
  const spec=residents[village]?.[zone.id];if(!spec)throw new Error('Missing resident for '+village+':'+zone.id);
- const [name,role,job,activity,dialogue]=spec,platform=zone.platform,offset=platform?[1.8,1.6]:zone.id==='war-cemetery'?[-3,5.8]:zone.id==='fishing-harbor'?[0,-13.5]:[index%2?-5:5,4.5];
- return {id:village+'-resident-'+zone.id,name,role,kind:'lore',landmark:zone.id,activity,dialogue,x:zone.x+offset[0],z:zone.z+offset[1],...(platform?{platform}:{}),...(zone.id==='summit-lotus'?{elevation:36}:{}),yaw:platform?0:zone.id==='war-cemetery'?Math.atan2(-zone.x,-zone.z)-Math.PI/2:Math.PI,
-  appearance:{job,female:village==='nameless'&&zone.id==='war-cemetery'||index%3===1,height:2.8+(index%5)*.09,width:.94+(index%3)*.08,hairStyle:['short','bun','braid','ponytail'][index%4],...(job==='mourner'?{age:'elder',hair:'#bdb6a6',shawl:true}:{}),...(village==='nameless'&&zone.id==='war-cemetery'?{memorialOffering:true}:{}),...(job==='smith'?{width:1.23,hat:'band',beard:'short',female:false}:{}),...(job==='miner'?{hat:'helmet'}:{}),...(job==='fisher'?{hat:'straw'}:{})}};
+ const [name,role,job,activity,dialogue]=spec,platform=zone.platform,keeper=activity==='meditating',offset=keeper?[0,-2.6]:platform?[1.8,1.6]:zone.id==='war-cemetery'?[-3,5.8]:zone.id==='fishing-harbor'?[0,-13.5]:[index%2?-5:5,4.5];
+ return {id:village+'-resident-'+zone.id,name,role,kind:'lore',landmark:zone.id,activity,dialogue,x:zone.x+offset[0],z:zone.z+offset[1],...(platform?{platform}:{}),yaw:platform?0:zone.id==='war-cemetery'?Math.atan2(-zone.x,-zone.z)-Math.PI/2:Math.PI,
+  appearance:{job,female:village==='nameless'&&zone.id==='war-cemetery'||index%3===1,height:2.8+(index%5)*.09,width:.94+(index%3)*.08,hairStyle:['short','bun','braid','ponytail'][index%4],...(job==='mourner'?{age:'elder',hair:'#bdb6a6',shawl:true}:{}),...(village==='nameless'&&zone.id==='war-cemetery'?{memorialOffering:true}:{}),...(job==='smith'?{width:1.23,hat:'band',beard:'short',female:false}:{}),...(job==='miner'?{hat:'helmet'}:{}),...(job==='fisher'?{hat:'straw'}:{}),...(keeper?{female:false,age:'elder',hair:'#cbc4b1',hairStyle:'bun',beard:'long',coat:'#655044'}:{})}};
 });}
