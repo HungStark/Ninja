@@ -87,14 +87,14 @@
     {id:'wood-lance',name:'Vạn Đằng Phược Ấn',kind:'attack',style:'vinebind',rank:'B',sequence:[...'fzx'],cooldown:10,cost: 29,damage:18,count:1,controlDuration:2,requiresGarden:true,subtitle:'Dây leo từ vườn bò tới quấn đối thủ · 18–54 sát thương, trói 2–6 giây theo kích thước cây'},
     {id:'wood-volley',name:'Trúc Diệp Loạn Vũ',kind:'attack',style:'bamboostab',rank:'S',sequence:[...'fzvd'],cooldown:20,cost: 45,damage:75,count:12,requiresGarden:true,subtitle:'Các bụi tre rung lên, mọc cành lá phát sáng rồi phóng lá sắc thành 1–3 đợt về điểm ngắm · tổng 75–225 sát thương theo cây, có thể ngắm trượt và bị chắn'},
     {id:'wood-barrier',name:'Hồ Đào Cự Vệ',kind:'defense',style:'walnutwall',rank:'A',sequence:[...'fza'],cooldown:13,cost: 19,damage:0,count:0,shield:90,duration:8,requiresGarden:true,subtitle:'Cây trước mặt bên phải thả quả óc chó, quả rơi và hóa lớn chắn phía trước · 90–270 độ bền trong 8–10 giây'},
-    {id:'wood-reflect',name:'Vạn Mộc Sinh Giới',kind:'attack',style:'woodseed',rank:'SS',sequence:[...'fzrerd'],cooldown:15,cost: 45,damage:0,count:0,oncePerMatch:true,growthTime:60,subtitle:'6 ấn · gieo rừng hoa độc, dây leo và tre bao quanh đối thủ, cả trước, sau và hai bên, óc chó trước mặt bên phải · không gây sát thương, một lần mỗi trận · trưởng thành sau 60 giây, cây phía sau lớn nhỏ xen kẽ · cây phía trước cao tối đa nửa người đối thủ, phía sau cao tới 3/4 cổng cũ'}
+    {id:'wood-reflect',name:'Vạn Mộc Sinh Giới',kind:'attack',style:'woodseed',rank:'SS',sequence:[...'fzrerd'],cooldown:75,cost: 45,damage:0,count:0,duration:75,growthTime:60,subtitle:'Gieo hoa độc, dây leo, tre và cây óc chó · lãnh địa tồn tại 75 giây · cây trưởng thành sau 60 giây'}
   ].map(s=>({...s,element:'wood',glyph:'木',color:'#9ed26c',heal:0,shield:s.shield||0}));
   const iceSpells=[
     {id:'ice-orb',name:'Tuyết táng',kind:'attack',style:'snowball',rank:'SS',sequence:[...'zx'],cooldown:45,cost: 15,damage:250,count:1,snowCost:35,speed:6.2,radius:4.8,subtitle:'Tiêu hao 35 tuyết · cầu tuyết bám mục tiêu, phá chiêu thức và xuyên mọi lớp phòng thủ mà không giảm sát thương · không bị phản lại · chạm đối thủ gây 250 sát thương rồi vỡ · tuyết vẫn tiếp tục rơi'},
     {id:'ice-lance',name:'Hàn Băng Phong Tỏa',kind:'attack',style:'icebind',rank:'B',sequence:[...'zxs'],cooldown:8,cost: 23,damage:0,count:1,size:.38,speed:27,controlDuration:3,subtitle:'Bắn tinh thể băng ngay lập tức · khóa di chuyển và kết ấn 3 giây, không gây sát thương'},
     {id:'ice-volley',name:'Huyễn Sương Vô Ảnh',kind:'defense',style:'icefog',rank:'S',sequence:[...'zxce'],cooldown:11,cost: 29,damage:0,count:0,duration:5,subtitle:'Ẩn người thật trong 5 giây · sương che nửa thân dưới trên toàn bộ nửa sân của bạn · tạo ảo ảnh lệch vị trí'},
     {id:'ice-barrier',name:'Bão Tuyết',kind:'defense',style:'blizzard',rank:'A',sequence:[...'zxv'],cooldown:12,cost: 19,damage:0,count:0,duration:8,snowMultiplier:2,requiresSnow:true,subtitle:'Cần đang gọi tuyết · tăng gấp đôi tốc độ tích tuyết trong 8 giây · tuyết rơi dày hơn, nhanh hơn và hơi chéo · không tạo tường chắn'},
-    {id:'ice-reflect',name:'Thiên Địa Tuyết Táng',kind:'attack',style:'snowstorm',rank:'SS',sequence:[...'zxwqwq'],cooldown:15,cost: 45,damage:0,count:0,oncePerMatch:true,snowTime:90,slowPerSnow:.005,subtitle:'6 ấn · gọi tuyết một lần mỗi trận, mỗi giây thêm 1, tối đa 90 tuyết · mỗi tuyết làm đối thủ chậm 0,5%, tối đa 45% · dùng Tuyết táng trừ 35 tuyết, tuyết vẫn tiếp tục rơi'}
+    {id:'ice-reflect',name:'Thiên Địa Tuyết Táng',kind:'attack',style:'snowstorm',rank:'SS',sequence:[...'zxwqwq'],cooldown:75,cost: 45,damage:0,count:0,duration:75,snowTime:90,slowPerSnow:.005,subtitle:'Gọi tuyết trong 75 giây · tích 1 tuyết mỗi giây, tối đa 90 · mỗi tuyết làm chậm địch trong vùng 0,5%'}
   ].map(s=>({...s,element:'ice',glyph:'氷',color:'#a6edff',heal:0,shield:s.shield||0}));
   const spells = elements.flatMap(el => el.id === 'wood' ? woodSpells : el.id === 'ice' ? iceSpells : el.id === 'fire' ? fireSpells : el.id === 'water' ? waterSpells : el.id === 'lightning' ? lightningSpells : el.id === 'wind' ? windSpells : el.id === 'earth' ? earthSpells : el.id === 'light' ? lightSpells : el.id === 'dark' ? darkSpells : variants.map((v, i) => ({
     ...v, id: el.id + '-' + v.style, name: titles[el.id][i], element: el.id,
@@ -338,7 +338,7 @@
     ]
   },
   "ice-reflect": {
-    "cooldown": 1,
+    "cooldown": 75,
     "sequence": [
       "z",
       "x",
@@ -349,7 +349,7 @@
     ]
   },
   "wood-reflect": {
-    "cooldown": 1,
+    "cooldown": 75,
     "cost": 50,
     "sequence": [
       "f",
@@ -521,14 +521,14 @@
     constructor(ids = defaultLoadout,options={}) {
       this.maxChakra=Number.isFinite(options.maxChakra)&&options.maxChakra>=100?options.maxChakra:100;
       this.chakraRegen=Number.isFinite(options.chakraRegen)&&options.chakraRegen>=0?options.chakraRegen:chakraRegen;
-      this.cooldownOverrides=options.cooldownOverrides||{};
+      this.cooldownOverrides=options.cooldownOverrides||{};this.allowEmptyLoadout=!!options.allowEmptyLoadout;
       this.sequence = []; this.chakra = this.maxChakra; this.time = 0; this.lastSeal = -Infinity; this.cooldown = 0; this.casts = 0;this.usedOnce=new Set();
       this.cooldowns={};this.shurikenCooldown=0;this.shurikenThrows=0;
       const result = this.setLoadout(ids);
       if (!result.ok) throw new RangeError(result.reason);
     }
     setLoadout(ids) {
-      const result = validateLoadout(ids);
+      const result = this.allowEmptyLoadout&&Array.isArray(ids)&&ids.length===0?{ok:true,attack:0,defense:0}:validateLoadout(ids);
       if (!result.ok) return result;
       this.loadout = [...ids]; this.spells = ids.map(id => {const spell=spells.find(s => s.id === id),override=this.cooldownOverrides[id];return Number.isFinite(override)&&override>0&&override<spell.cooldown?{...spell,cooldown:override}:spell;}); this.clear(); return result;
     }
@@ -547,8 +547,8 @@
     }
     clear() { this.sequence = []; }
     remaining(id){return this.cooldowns[id]||0;}
-    throwShuriken(){
-      if(this.ready())return {ok:false,reason:'spellReady'};
+    throwShuriken({allowReady=false}={}){
+      if(!allowReady&&this.ready())return {ok:false,reason:'spellReady'};
       if(this.shurikenCooldown>1e-7)return {ok:false,reason:'shurikenCooldown'};
       this.shurikenCooldown=shuriken.interval;this.shurikenThrows++;return {ok:true,weapon:shuriken};
     }

@@ -1,3 +1,4 @@
+import {rewardDefeat} from './field-rewards.js';
 import {planVillageCivic,civicPoint} from './village-civic.js';
 import {PLOT,WAR_VILLAGES,ALLIANCE_VILLAGES,PLOT_ORDER,plotVillageComplete,nextPlotVillage,canProgressPlot,invasionAvailable} from './campaign-plot.js';
 import {companionUnconscious} from './companion-health.js';
@@ -56,14 +57,13 @@ export function campaignStage(save) {
   if(save.story?.stage!=='infiltrate')return 'opening';
   if(!plotVillageComplete(save,'water'))return 'water';
   if(!WAR_VILLAGES.every(id=>plotVillageComplete(save,id)))return 'fire-lightning';
-  if(!save.campaign?.treatySigned)return 'treaty';
-  if(!save.story.homecomingDone)return 'homecoming';
   if(!ALLIANCE_VILLAGES.slice(0,-1).every(id=>plotVillageComplete(save,id)))return 'envoy';
   if(!plotVillageComplete(save,'dark'))return 'dark';
   return villageEventComplete(save,'nameless')?'complete':'invasion';
 }
 export function canTravel(save,target) {
   if(!village(target))return {allowed:false,reason:'Miền đất này không tồn tại trên địa đồ.'};
+  if([save.village,target].sort().join('-')==='dark-nameless'&&!invasionAvailable(save))return {allowed:false,reason:'Tuyến ứng cứu mở khi đảo Ám được giải phóng.'};
   if(target==='nameless'||target===save.village)return {allowed:true,reason:''};
   if(save.story?.stage!=='infiltrate')return {allowed:false,reason:'Gặp mẹ, học thuật từ trưởng làng, giải cứu hộ vệ rồi trở về báo cáo trước khi rời quê nhà.'};
   // Previously visited regions stay reachable so a migrated save can return to its next investigation.
@@ -71,7 +71,6 @@ export function canTravel(save,target) {
   const index=PLOT_ORDER.indexOf(target),previous=PLOT_ORDER.slice(0,index).find(id=>!plotVillageComplete(save,id));
   if(index>PLOT_ORDER.indexOf('earth')&&earthDepartureTrialPending(save)&&villageEventComplete(save,'earth'))return {allowed:false,reason:'Vượt qua thử thách của trưởng làng Thổ và Sơn Quy trước khi ra khơi tới các đảo.'};
   if(previous)return {allowed:false,reason:'Hoàn thành câu chuyện tại '+village(previous).name+' trước khi tới '+village(target).name+'.'};
-  if(!WAR_VILLAGES.includes(target)&&(!save.campaign?.treatySigned||!save.story.homecomingDone))return {allowed:false,reason:'Trở về Vô Danh ký đình chiến và gặp mẹ trước khi tiếp tục điều tra.'};
   return {allowed:true,reason:''};
 }
 export function canSignTreaty(save){return !companionUnconscious(save)&&save.village==='nameless'&&!save.campaign?.treatySigned&&WAR_VILLAGES.every(id=>plotVillageComplete(save,id));}
@@ -85,21 +84,19 @@ export function campaignObjective(save,{localOnly=false}={}){
   if(companionUnconscious(save))return {title:'Đưa Hạ Ly tới trạm y tế',description:'Hạ Ly đang bất tỉnh. Bế cô ấy tới trạm y tế và chữa trị đủ 60 giây trước khi tiếp tục tuyến truyện chính.',targetVillage:save.village,targetKind:'clinic'};
   const opening=openingObjective(save);if(opening&&!localOnly)return openingTutorialObjective(save)||opening;
   const stage=campaignStage(save);
-  if(!localOnly&&stage==='treaty')return {title:'Ba cường quốc đình chiến',description:'Đưa đại diện Thủy, Hỏa và Lôi trở về Vô Danh để ký cam kết rút quân.',targetVillage:'nameless',targetKind:'treaty'};
-  if(!localOnly&&stage==='homecoming')return {title:'Lời hứa đầu tiên với mẹ',description:'Trở về nghĩa trang gặp mẹ cùng Hạ Ly. Từ đây, ký ức tương lai không còn chỉ sẵn đường đi.',targetVillage:'nameless',targetKind:'lore',targetId:'nameless-resident-war-cemetery'};
   if(!localOnly&&stage==='complete')return {title:'Chiến đấu cùng thế giới',description:'Liên quân đã giữ được phong ấn. Một tương lai khác được lựa chọn cùng nhau; bạn có thể tiếp tục khám phá.',targetVillage:'nameless',targetKind:'complete'};
   const id=localOnly?save.village:stage==='invasion'?'nameless':nextPlotVillage(save);
   const event=villageEventObjective(save,id);if(event)return event;
   if(id==='earth'&&earthDepartureTrialPending(save))return {title:EARTH_DEPARTURE_TRIAL.title,description:EARTH_DEPARTURE_TRIAL.description,targetVillage:id,targetKind:'npc'};
   if(WAR_VILLAGES.includes(id))return save.bosses[id]?{title:'Cam kết rút quân khỏi Vô Danh',description:'Gặp trưởng làng để thương lượng đình chiến sau cuộc thách đấu.',targetVillage:id,targetKind:'npc'}:confrontationObjective(save,id);
   if(ALLIANCE_VILLAGES.includes(id)&&!save.story.alliances?.includes(id))return {title:id==='dark'?'Sự thật từ Vô Nguyệt':'Vai trò của '+village(id).name+' trong liên minh',description:'Mang kết quả điều tra tới trưởng làng. Hợp tác bằng hành động thay cho một cuộc thách đấu.',targetVillage:id,targetKind:'npc'};
-  return {title:'Tiếp tục hành trình',description:'Gặp cư dân, học thuật và khám phá những miền đất đã được giải phóng.',targetVillage:save.village,targetKind:'complete'};
+  return {title:'Tiếp tục hành trình',description:'Tuần tra các tuyến đường và tìm sách kỹ năng trong thương hội.',targetVillage:save.village,targetKind:'complete'};
 }
 
 export const INTERACTION_RANGE = 3;
 export const SAVE_KEY = 'anhoa-adventure-v1';
 export function newJourney(name='Lữ Khách',coat='#211e25',hair='#161821') {
-  return {version:1,worldRevision:3,healthFraction:1,flask:newFlask(),mines:{},interior:null,surface:null,elevation:null,expeditions:{},arena:newTournament(),equipment:{...newEquipment(),ammo:{iron:0,steel:0,tempered:0,chakra:0}},hero:{look:'crimson-wanderer-v2',name:name.trim().slice(0,24)||'Lữ Khách',coat,hair},village:'nameless',position:[...HOME.spawn],checkpoint:'nameless',visited:['nameless'],activated:['nameless'],quests:{},discoveries:[],lessons:{},mentors:{},bosses:{},learnedSpells:[],progression:{...newProgression(),xp:{}},story:newStory(),campaign:{treatySigned:false,deliveries:[]},gold:0,xp:0,wins:0};
+  return {version:1,worldRevision:3,clearedRoads:[],defeatRewards:[],healthFraction:1,fieldLoadout:[],flask:newFlask(),mines:{},interior:null,surface:null,elevation:null,expeditions:{},arena:newTournament(),equipment:{...newEquipment(),ammo:{iron:0,steel:0,tempered:0,chakra:0}},hero:{look:'crimson-wanderer-v2',name:name.trim().slice(0,24)||'Lữ Khách',coat,hair},village:'nameless',position:[...HOME.spawn],checkpoint:'nameless',visited:['nameless'],activated:['nameless'],quests:{},discoveries:[],lessons:{},mentors:{},bosses:{},learnedSpells:[],progression:{...newProgression(),xp:{}},story:newStory(),campaign:{treatySigned:false,deliveries:[]},gold:0,xp:0,wins:0};
 }
 export function readJourney(storage,{includeCheckpoint=true}={}) {
   try {
@@ -146,7 +143,11 @@ export function readJourney(storage,{includeCheckpoint=true}={}) {
     clean.progression=readProgression(s.progression,clean.learnedSpells);
     if(s.story?.revision===1&&s.progression&&!Object.hasOwn(s.progression.xp||{},'water'))delete clean.progression.xp.water;
     clean.learnedSpells=clean.learnedSpells.filter(id=>canLearn(clean.progression,id));
-    clean.story=readStory(s.story,clean);clean.flask=readFlask(s.flask,!!clean.story.starter);clean.mines=readMines(s.mines);
+    clean.fieldLoadout=[...new Set(Array.isArray(s.fieldLoadout)?s.fieldLoadout.filter(id=>clean.learnedSpells.includes(id)):[])].slice(0,5);
+    clean.story=readStory(s.story,clean);
+    for(const id of WAR_VILLAGES)if(clean.bosses[id]&&!clean.story.peaceSeals.includes(id))clean.story.peaceSeals.push(id);
+    clean.defeatRewards=[...new Set((Array.isArray(s.defeatRewards)?s.defeatRewards:[]).filter(key=>typeof key==='string'&&key.length<=120&&/^[a-z0-9:-]+$/.test(key)))];
+    clean.clearedRoads=[...new Set((Array.isArray(s.clearedRoads)?s.clearedRoads:[]).filter(key=>typeof key==='string'&&/^road-[a-z]+-\d{1,2}$/.test(key)))];clean.flask=readFlask(s.flask,!!clean.story.starter);clean.mines=readMines(s.mines);
     // Keep rewards already earned from the retired Vô Danh lesson.
     if(s.mentors?.nameless)addBooks(clean,['wind-barrier']);
     // Backfill missing rewards when an older journey already completed a source.
@@ -193,6 +194,8 @@ export function completeLesson(save,id) {
 }
 export function bossRewardSpells(id){return [...(REGIONS[id]?.boss.rewardSpells||[])];}
 export function resolveBattle(save,encounter,victory) {
+  if(victory){for(let i=0;i<(encounter.squad?.length||1);i++)rewardDefeat(save,encounter,i?'squad-'+i:'primary');}
+  if(victory&&encounter.kind==='infiltrator'){save.wins++;return save;}
   if(isEarthDepartureTrial(encounter)&&!victory)return save;
   if(encounter.kind==='lotus-duel'){
     const mission=fireRescueMission(save);
@@ -220,7 +223,8 @@ export function resolveBattle(save,encounter,victory) {
     const boss=REGIONS[encounter.village]?.boss;
     save.bosses??={};
     if(boss&&!save.bosses[encounter.village]){
-      save.bosses[encounter.village]=true;save.gold+=boss.rewardGold;save.xp+=boss.rewardXp;save.wins++;
+      save.bosses[encounter.village]=true;
+      if(WAR_VILLAGES.includes(encounter.village)&&!save.story.peaceSeals.includes(encounter.village))save.story.peaceSeals.push(encounter.village);save.gold+=boss.rewardGold;save.xp+=boss.rewardXp;save.wins++;
       for(const reward of combatExperienceRewards(encounter,180))gainExperience(save.progression,reward.element,reward.xp);
       addBooks(save,bossRewardSpells(encounter.village));
     }
@@ -231,14 +235,22 @@ export function resolveBattle(save,encounter,victory) {
 }
 
 // A* over a one-unit grid. Diagonal moves cannot cut across solid corners.
-export function findPath(from,to,blocked) {
+export function findPath(from,to,blocked,{smooth=false}={}) {
   if(!Array.isArray(from)||!Array.isArray(to)||from.length!==2||to.length!==2||![...from,...to].every(Number.isFinite))return [];
   const grid=blocked.limit||WORLD_LIMIT,key=(x,z)=>`${x},${z}`,snap=p=>p.map(Math.round),walkable=new Map();
   // A search evaluates each grid cell many times from neighboring nodes.
   // Collision state is fixed for this call; keep the cache local to the search.
   const start=snap(from),end=snap(to),valid=(x,z)=>{if(Math.abs(x)>grid||Math.abs(z)>grid)return false;const k=key(x,z);if(!walkable.has(k))walkable.set(k,!blocked(x,z));return walkable.get(k);};
-  if(!valid(...end)||Math.abs(to[0])>grid||Math.abs(to[1])>grid||blocked(...to))return [];
+  if(Math.abs(to[0])>grid||Math.abs(to[1])>grid||blocked(...to))return [];
   if(start.some(n=>Math.abs(n)>grid))return [];
+  const clearSegment=(a,b)=>{
+    const dx=b[0]-a[0],dz=b[1]-a[1],steps=Math.ceil(Math.hypot(dx,dz)/.2);
+    for(let i=1;i<=steps;i++)if(blocked(a[0]+dx*i/steps,a[1]+dz*i/steps))return false;
+    return true;
+  };
+  if(smooth&&clearSegment(from,to))return Math.hypot(to[0]-from[0],to[1]-from[1])>.01?[[...to]]:[];
+  if(!valid(...end)||smooth&&start[0]===end[0]&&start[1]===end[1])return [];
+  if(start[0]===end[0]&&start[1]===end[1])return Math.hypot(to[0]-from[0],to[1]-from[1])>.01?[[...to]]:[];
   const open=[],cost=new Map([[key(...start),0]]),parent=new Map(),closed=new Set();
   // A binary heap keeps long routes across the expanded villages responsive.
   let serial=0;const earlier=(a,b)=>a.f<b.f||(a.f===b.f&&a.order<b.order);
@@ -247,7 +259,20 @@ export function findPath(from,to,blocked) {
   push({x:start[0],z:start[1],g:0,f:Math.hypot(start[0]-end[0],start[1]-end[1])});
   while(open.length){
     const c=pop(),k=key(c.x,c.z);if(closed.has(k))continue;closed.add(k);
-    if(c.x===end[0]&&c.z===end[1]){const path=[[...to]];let at=k;while(parent.has(at)){const prev=parent.get(at);path.push(prev.split(',').map(Number));at=prev;}path.reverse();path.shift();return path;}
+    if(c.x===end[0]&&c.z===end[1]){
+      const path=[[...to]];let at=k;
+      while(parent.has(at)){at=parent.get(at);path.push(at.split(',').map(Number));}
+      path.reverse();path.shift();
+      if(!smooth)return path;
+      if(end[0]!==to[0]||end[1]!==to[1])path.splice(path.length-1,0,end);
+      const waypoints=[];let anchor=from;
+      for(let i=0;i<path.length;){
+        let next=Math.min(i+15,path.length-1);
+        while(next>i&&!clearSegment(anchor,path[next]))next--;
+        anchor=path[next];waypoints.push(anchor);i=next+1;
+      }
+      return waypoints;
+    }
     for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
       const x=c.x+dx,z=c.z+dz;if(!valid(x,z)||(dx&&dz&&(!valid(c.x+dx,c.z)||!valid(c.x,c.z+dz))))continue;
       const nk=key(x,z),g=c.g+Math.hypot(dx,dz);if(g>=(cost.get(nk)??Infinity))continue;

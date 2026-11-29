@@ -9,7 +9,7 @@ export const PRACTICE_ARENA={minX:-16,maxX:16,minZ:-26,maxZ:12};
 export const PRACTICE_DIVIDERS=[1,2].map(i=>PRACTICE_ARENA.minZ+(PRACTICE_ARENA.maxZ-PRACTICE_ARENA.minZ)*i/3);
 export const PRACTICE_BOUNDS={minX:-15.35,maxX:15.35,minZ:-25.35,maxZ:11.35};
 export const PRACTICE_MOVE_SPEED=2.5*MOVEMENT_SPEED_MULTIPLIER;
-export const PRACTICE_BOT_MOVE_SPEED=PRACTICE_MOVE_SPEED*.5;
+export const PRACTICE_BOT_MOVE_SPEED=PRACTICE_MOVE_SPEED*.88;
 // A narrower lens and three-quarter angle give the tactical view a MOBA feel.
 const CAMERA_HEIGHT=39,CAMERA_PITCH=Math.PI/4,CAMERA_YAW=Math.PI/12,CAMERA_FOV=40;
 const AUTOMATIC_SPELL_STYLES=new Set(['woodseed','ignite','discharge','aircombo','earthcraterspikes','waterbubbles','shadowclone','shadowcommand','domain','shadowdive','flowerpoison','vinebind','snowstorm','snowball','blizzard','icefog']);
@@ -58,11 +58,11 @@ export function createPracticeOverhead(scene,{actorScale=1,environment}={}){
       const distance=CAMERA_HEIGHT/Math.sin(CAMERA_PITCH);
       camera.fov=CAMERA_FOV;camera.position.copy(focus).addScaledVector(back,distance);camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);projectPointer(camera,canvas);
     },
-    update({enabled,active,spell,available,position,target,heightAt,showFences=true,fencesEnabled=enabled,predictionLines=true}){
-      fence.visible=fencesEnabled&&showFences;playerMarker.visible=enabled;playerMarker.position.set(position[0],heightAt(position[0],position[2])+.14,position[2]);root.visible=active&&predictionLines&&practiceSpellNeedsAim(spell);
+    update({enabled,active,spell,available,position,target,aimPoint=cursor,heightAt,domainRadius=0,field=false,showFences=true,fencesEnabled=enabled,predictionLines=true}){
+      fence.visible=fencesEnabled&&showFences;playerMarker.visible=enabled;playerMarker.position.set(position[0],heightAt(position[0],position[2])+.14,position[2]);root.visible=active&&predictionLines&&(!!domainRadius||practiceSpellNeedsAim(spell));
       destination.visible=active&&!!moveTarget;if(destination.visible)destination.position.set(moveTarget[0],heightAt(moveTarget[0],moveTarget[2])+.13,moveTarget[2]);
       preview=null;if(!root.visible)return;
-      const shape=spellAimShape(spell,position,cursor,target);
+      const shape=domainRadius?{kind:'area',self:true,position,center:position,radius:domainRadius,width:domainRadius*2,direction:[0,0,-1]}:spellAimShape(spell,position,aimPoint,target,field);
       guide.update({...shape,heightAt,available});
       preview={spellId:spell.id,kind:shape.self?'self':shape.kind,available,origin:[...position],target:shape.center,direction:shape.direction,radius:shape.radius,width:shape.width};
     },

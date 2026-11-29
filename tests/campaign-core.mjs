@@ -1,21 +1,62 @@
+import {createRoadMonsterCombat} from '../src/road-monster-combat.js';
+import {ROAD_MONSTERS} from '../src/road-monsters.js';
 ﻿import assert from 'node:assert/strict';
 import '../game-core.js';
-import {village,newJourney,readJourney,discoverZone,mentorReady,completeLesson,resolveBattle,canTravel,canSignTreaty,signTreaty,deliverTreaty,campaignStage,campaignObjective} from '../src/adventure-data.js';
-import {REGIONS,ALL_ADVENTURE_SPELLS} from '../src/adventure-world.js';
-import {promiseMother,chooseStarter,reportGuardian,negotiatePeace,villageSidequests,acceptSidequest,completeSidequestTarget,claimSidequest} from '../src/journey-story.js';
-import {gainExperience,regionElement,canLearn,learnFromBook} from '../src/progression.js';
-import {currentVillageEvent,advanceVillageEvent,brewHongLienMedicine} from '../src/village-events.js';
+import {village,VILLAGES,newJourney,readJourney,resolveBattle,canTravel,campaignStage,campaignObjective} from '../src/adventure-data.js';
+import {ALL_ADVENTURE_SPELLS} from '../src/adventure-world.js';
+import {campaignFixtures} from './campaign-fixtures.mjs';
+import {regionalBooks,buyEquipment} from '../src/equipment.js';
+import {rewardDefeat} from '../src/field-rewards.js';
+import {gainExperience,spellElement,learnFromBook} from '../src/progression.js';
 const read=save=>readJourney({getItem:()=>JSON.stringify(save)});
 function travel(save,target){const queue=[[save.village]],seen=new Set([save.village]);let found;while(queue.length){const route=queue.shift(),last=route.at(-1);if(last===target){found=route;break;}for(const id of village(last).links)if(!seen.has(id)&&canTravel({...save,village:last},id).allowed){seen.add(id);queue.push([...route,id]);}}assert.ok(found,save.village+' -> '+target);for(const id of found.slice(1)){assert.ok(village(save.village).links.includes(id));save.village=id;if(!save.visited.includes(id))save.visited.push(id);}}
-function learn(save,id){const element=regionElement(id);save.lessons[id]=1;for(const zone of REGIONS[id].mentor.zoneIds)discoverZone(save,id,zone);assert.ok(mentorReady(save,id));completeLesson(save,id);gainExperience(save.progression,element,420);completeLesson(save,id);for(const q of villageSidequests(id)){acceptSidequest(save,q);completeSidequestTarget(save,q);claimSidequest(save,q);}for(const spell of [...save.progression.books])if(canLearn(save.progression,spell))learnFromBook(save,spell);assert.ok(save.mentors[id]);}
-function defeat(save,id){let e;while(e=currentVillageEvent(save,id)){if(id==='fire'&&e.step===2){save.story.questItems.push('fire:hong-lien');assert.ok(brewHongLienMedicine(save));}assert.ok(advanceVillageEvent(save,id,e.step,{victory:!!e.battle}).ok);}const before=save.gold;resolveBattle(save,{kind:'boss',village:id},true);assert.equal(save.gold,before+REGIONS[id].boss.rewardGold);const snapshot=JSON.stringify(save);resolveBattle(save,{kind:'boss',village:id},true);assert.equal(JSON.stringify(save),snapshot);assert.ok(REGIONS[id].boss.rewardSpells.every(spell=>save.learnedSpells.includes(spell)||save.progression.books.includes(spell)));for(const spell of [...save.progression.books])if(canLearn(save.progression,spell))learnFromBook(save,spell);}
-for(const order of [['water','fire','lightning']]){
- let save=newJourney();assert.equal(campaignStage(save),'opening');assert.equal(campaignObjective(save).targetVillage,'nameless');assert.equal(canTravel(save,'water').allowed,false);assert.equal(signTreaty(save),false);promiseMother(save);chooseStarter(save,'fire-volley');resolveBattle(save,{kind:'intro-trio',village:'nameless'},true);assert.equal(save.story.stage,'report');assert.equal(canTravel(save,'fire').allowed,false);reportGuardian(save);
- for(const id of order){travel(save,id);assert.equal(campaignObjective(save).targetVillage,id);learn(save,id);defeat(save,id);assert.equal(campaignObjective(save).targetKind,'npc');assert.ok(!save.story.peaceSeals.includes(id));assert.ok(negotiatePeace(save,id));assert.equal(negotiatePeace(save,id),false);save=read(save);}
- assert.equal(campaignStage(save),'treaty');assert.equal(canSignTreaty(save),false);travel(save,'nameless');assert.equal(canSignTreaty(save),true);assert.ok(signTreaty(save));assert.equal(signTreaty(save),false);assert.equal(campaignStage(save),'envoy');
- for(const id of ['wind','earth','wood','ice','light']){travel(save,id);assert.equal(campaignObjective(save).targetKind,'envoy');assert.equal(deliverTreaty(save,'dark'),false);assert.ok(deliverTreaty(save,id));assert.equal(deliverTreaty(save,id),false);assert.equal(campaignObjective(save).targetKind,'village-event');learn(save,id);defeat(save,id);assert.equal(canTravel(save,'dark').allowed,false);assert.ok(negotiatePeace(save,id));save=read(save);}
- assert.equal(campaignStage(save),'dark');assert.equal(canTravel(save,'dark').allowed,true);const missing=structuredClone(save);missing.story.peaceSeals.pop();assert.equal(canTravel(missing,'dark').allowed,false);travel(save,'dark');learn(save,'dark');defeat(save,'dark');assert.equal(campaignStage(save),'dark-report');assert.equal(campaignObjective(save).targetKind,'npc');assert.ok(negotiatePeace(save,'dark'));assert.equal(campaignStage(save),'complete');assert.equal(campaignObjective(save).targetKind,'complete');assert.deepEqual(new Set(save.learnedSpells),new Set(ALL_ADVENTURE_SPELLS));
- const progress=JSON.stringify({story:save.story,bosses:save.bosses,campaign:save.campaign,arts:save.learnedSpells,gold:save.gold});save.checkpoint='water';resolveBattle(save,{kind:'random',village:'dark'},false);assert.equal(save.village,'water');assert.deepEqual(save.position,[0,7]);assert.equal(JSON.stringify({story:save.story,bosses:save.bosses,campaign:save.campaign,arts:save.learnedSpells,gold:save.gold}),progress);
+const fixtures=campaignFixtures();
+const save=structuredClone(fixtures['wind:approach']);
+assert.equal(save.village,'lightning');assert.equal(campaignStage(save),'envoy');assert.equal(save.campaign.treatySigned,false);
+travel(save,'wind');assert.equal(campaignObjective(save).targetVillage,'wind');
+const end=structuredClone(fixtures.complete);end.village='dark';
+assert.ok(canTravel(end,'nameless').allowed);travel(end,'nameless');
+assert.equal(campaignStage(end),'complete');assert.equal(campaignObjective(end).targetKind,'complete');
+const library=newJourney();
+library.gold=20000;
+for(const v of VILLAGES){
+  library.village=v.id;
+  const books=regionalBooks(v.id);assert.equal(books.length,v.id==='nameless'?3:5);
+  for(const book of books){
+    if(v.id!=='nameless')assert.equal(spellElement(book.spellId),v.id);
+    if(library.learnedSpells.includes(book.spellId)){assert.equal(buyEquipment(library,book.id).ok,false);continue;}
+    gainExperience(library.progression,spellElement(book.spellId),420);
+    const gold=library.gold;assert.ok(buyEquipment(library,book.id).ok);assert.equal(library.gold,gold-book.price);
+    assert.equal(buyEquipment(library,book.id).ok,false);assert.ok(learnFromBook(library,book.spellId));
+  }
+}
+assert.deepEqual(new Set(library.learnedSpells),new Set(ALL_ADVENTURE_SPELLS));
+const rewards=newJourney();rewards.village='water';
+const encounter={kind:'village-event',village:'water',storyBattle:'water-base',squad:[{element:'water'},{element:'lightning'}]};
+const r1=rewardDefeat(rewards,encounter,'squad-1',()=>0);
+assert.equal(r1.item.kind,'book');assert.ok(rewards.progression.books.includes(r1.item.spellId));
+const resumed=read(rewards);assert.equal(rewardDefeat(resumed,encounter,'squad-1'),null);
+const r2=rewardDefeat(resumed,encounter,'primary',()=>.27);
+assert.ok(resumed.equipment.ownedArmor.includes(r2.item.id)||resumed.equipment.ownedArmguards.includes(r2.item.id));
+const road={kind:'infiltrator',infiltrationId:'road-water-2',monsterType:'wolf',village:'water',element:'water'};
+const r3=rewardDefeat(resumed,road,'primary',()=>.99);
+assert.equal(r3.item,null);assert.ok(r3.xp>0&&r3.gold>0);assert.ok(read(resumed).clearedRoads.includes(road.infiltrationId));
+assert.equal(rewardDefeat(resumed,road),null);
+const before={xp:resumed.xp,gold:resumed.gold};
+resolveBattle(resumed,road,true);assert.deepEqual({xp:resumed.xp,gold:resumed.gold},before);
+resumed.checkpoint='water';resolveBattle(resumed,{kind:'random',village:'water'},false);
+assert.deepEqual(resumed.position,[0,7]);assert.equal(resumed.gold,before.gold);
+for(const dodge of [false,true]){
+  const ai=createRoadMonsterCombat(),position=[0,1,0],player=[0,1,6];let hits=0,woundUp=false;
+  for(let i=0;i<109;i++){
+    ai.update(1/60,ROAD_MONSTERS.boar,{type:'boar',position,player,controlled:false,slow:1,clear:()=>true,
+      pose(value){if(value>.2)woundUp=true;},
+      move(dx,dz){position[0]+=dx;position[2]+=dz;return true;},
+      impact(amount){assert.equal(amount,ROAD_MONSTERS.boar.damage);hits++;}
+    });
+    if(dodge&&woundUp)player[0]=7;
+  }
+  assert.ok(woundUp);assert.equal(hits,dodge?0:1,'the boar commits to its charge direction');
 }
 const legacy=newJourney();delete legacy.story;delete legacy.learnedSpells;delete legacy.progression;const restored=read(legacy);assert.equal(restored.learnedSpells.length,45);assert.equal(restored.story.stage,'infiltrate');
-console.log('PASS: opening promise/choice/trio/report, required village order across the real graph, teachers and all45 techniques, negotiated peace seals, treaty and five deliveries, final gate, one-time rewards, defeat persistence and legacy saves.');
+console.log('PASS: direct campaign connections, finale relief road, all regional book inventories, per-enemy rewards, random loot, deduplication and legacy saves.');

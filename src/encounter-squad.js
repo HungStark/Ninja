@@ -1,18 +1,19 @@
 import * as T from 'three';
 import {createNinja} from './ninja.js';
 import {encounterAppearance} from './encounter-appearance.js';
-import {createEnemyMovement} from './enemy-movement.js';
+import {createEnemyMovement,turnToward} from './enemy-movement.js';
+import {FIELD_ENEMY_MOVE_SPEED} from './game-pace.js';
 import {createDashAura} from './dash-aura.js';
 import {createOpponentRules} from './opponent-balance.js';
 
-export function createEncounterSquad(scene,{GameRules,Fighter,keys,launch,throwWeapon,getPlayer,getShots,random,constrainMovement=(a,b)=>b,movementSlow=()=>1,dashBlocked=()=>false,isCasting=()=>false}){
+export function createEncounterSquad(scene,{GameRules,Fighter,keys,launch,throwWeapon,getPlayer,getShots,random,constrainMovement=(a,b)=>b,movementSlow=()=>1,seesPlayer=()=>true,dashBlocked=()=>false,isCasting=()=>false,bounds=()=>null,groundAt=(_x,_z,y)=>y}){
   const members=[];
   function reset(){for(const m of members){m.rig.root.removeFromParent();m.rig.dispose();m.aura.dispose();}members.length=0;}
   const pos=m=>[m.rig.root.position.x,m.rig.root.position.y+1.72,m.rig.root.position.z];
   return {reset,syncVisibility(){for(const m of members)m.rig.root.visible=m.fighter.hp>0;},
-    start(profiles,spawn){reset();profiles.slice(1).forEach((profile,i)=>{
+    start(profiles,spawn,positions=[]){reset();profiles.slice(1).forEach((profile,i)=>{
       const rig=createNinja(encounterAppearance({kind:'intro-trio',...profile})),fighter=new Fighter(profile.hp);fighter.autoRestore=false;
-      rig.root.position.copy(spawn).add(new T.Vector3(i===0?-3.8:3.8,0,1.8));scene.add(rig.root);
+      rig.root.position.copy(spawn).add(new T.Vector3(i===0?-3.8:3.8,0,1.8));if(positions[i+1])rig.root.position.fromArray(positions[i+1]);scene.add(rig.root);
       const movement=createEnemyMovement(random);movement.reset(rig.root.position.x);
       members.push({id:'squad-'+(i+1),profile,rig,fighter,rules:createOpponentRules(GameRules,profile),movement,aura:createDashAura(scene),timer:profile.initialDelay,spell:null,step:0,pose:-1,casts:0,moving:false,castAge:99,trace:[],traceCast:false,weaponTimer:5+i*1.5});
     });},
@@ -26,8 +27,12 @@ export function createEncounterSquad(scene,{GameRules,Fighter,keys,launch,throwW
         if(!alive){m.spell=null;m.pose=-1;m.moving=false;m.trace=[];m.traceCast=false;}
         if(enabled&&alive){
           m.fighter.tick(dt);m.rules.tick(dt);m.weaponTimer-=dt;
-          const old=pos(m),next=m.movement.update(dt,{position:old,shots:getShots(),beginner:true,casting:!!m.spell,blocked:isCasting(m.id)||m.fighter.controlTime>0,dashBlocked:dashBlocked(old),slow:movementSlow(old),constrain:goal=>constrainMovement(old,goal)});m.rig.root.position.x=next[0];m.moving=Math.abs(next[0]-old[0])>.0001;
-          if(m.fighter.controlTime<=0&&!isCasting(m.id)){
+          const old=pos(m),fieldBounds=bounds(old);
+          const next=m.movement.update(dt,{position:old,bounds:fieldBounds,moveSpeed:fieldBounds?FIELD_ENEMY_MOVE_SPEED:undefined,moveMultiplier:fieldBounds?1:undefined,smooth:!!fieldBounds,attacker:getPlayer(),shots:getShots(),casting:!!m.spell,blocked:isCasting(m.id)||m.fighter.controlTime>0,dashBlocked:dashBlocked(old),slow:movementSlow(old),constrain:goal=>constrainMovement(old,goal)});
+          m.moving=Math.hypot(next[0]-old[0],next[2]-old[2])>.0001;
+          m.rig.root.position.set(next[0],groundAt(next[0],next[2],old[1]-1.72),next[2]);
+          if(fieldBounds)m.rig.root.rotation.y=turnToward(m.rig.root.rotation.y,next,getPlayer(),dt);
+          if(m.fighter.controlTime<=0&&!isCasting(m.id)&&seesPlayer(m.rig.root.position)){
             if(m.weaponTimer<=0&&!m.spell){const result=m.rules.throwShuriken();if(result.ok)throwWeapon(m,result.weapon,pos(m),direction(pos(m),getPlayer()));m.weaponTimer=m.profile.weaponInterval;}
             m.timer-=dt;
             if(m.timer<=0){
@@ -38,7 +43,8 @@ export function createEncounterSquad(scene,{GameRules,Fighter,keys,launch,throwW
           }
         }
         m.aura.update(enabled?dt:0,m.rig.root.position.toArray(),alive&&m.movement.state().dashBoost.dashing>0,reducedMotion);
-        if(alive)m.rig.update(time,m.moving,{x:m.movement.state().velocity,z:0},dt);
+        const movement=m.movement.state();
+        if(alive)m.rig.update(time,m.moving,{x:movement.velocity,z:movement.velocity2d[1]},dt);
         if(alive&&m.pose>=0&&!reducedMotion){m.rig.arms.forEach((a,i)=>{a.pivot.rotation.x=-1.1;a.pivot.rotation.z=(i?1:-1)*.35;});}
       }
     },

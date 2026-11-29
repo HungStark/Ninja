@@ -3,11 +3,11 @@ import {setupMobileLayout} from './mobile-layout.js';
 import {sprintTargetOffset,sprintTargetClearance} from './mobile-sprint.js';
 import {setupMobileTacticalControls} from './mobile-tactical-controls.js';
 export const androidInterface=()=>document.documentElement.dataset.android==='true'||(navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches);
-export function setupAndroidControls({canvas,getState,seal,sealSpell,cast,pinAndCast,holdStep,releaseStep,boost,look,pause,selectAmmo,toggleGuide,sprint,tacticalMove,tacticalAim,tacticalCast,selectTarget,heal,resume,handsImage}){
+export function setupAndroidControls({canvas,getState,seal,sealSpell,cast,pinAndCast,holdStep,releaseStep,boost,look,pause,selectAmmo,toggleGuide,sprint,exploreMove,tacticalMove,tacticalAim,tacticalCast,selectTarget,heal,resume,handsImage}){
   if(!androidInterface())return null;
   if(!document.querySelector('link[href$="android.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='android.css';document.head.append(css);}
   document.body.classList.add('android-ui');
-  const root=document.createElement('div');root.id='androidControls';root.innerHTML=`<div id="androidCombatControls"><button id="androidSettings" class="android-action" aria-label="Tạm dừng và cài đặt">Ⅱ<small>Tạm dừng</small></button><button id="androidStepLeft" class="android-action android-step" aria-label="Né hoặc lướt sang trái">‹<small>Né trái</small></button><button id="androidStepRight" class="android-action android-step" aria-label="Né hoặc lướt sang phải">›<small>Né phải</small></button><button id="androidClearSeals" aria-label="Xóa chuỗi kết ấn">⌫</button><details id="androidAmmo"><summary><span class="android-ammo-label">✦<small>Chọn phi tiêu</small></span><span id="androidAmmoCurrent"></span></summary><div>${SHURIKEN_TYPES.map((s,i)=>`<button data-touch-ammo="${s.id}" style="--ammo:${s.color}"><b>${i+1}</b><span>${s.name.replace('Phi tiêu ','')}</span><small>0</small></button>`).join('')}</div></details></div><div id="androidExploreControls" hidden><div id="androidJoystick" aria-label="Giữ và kéo để di chuyển"><span class="android-sprint-hint">↑ Kéo lên để chạy</span><i></i></div><button id="androidSprintLock" hidden aria-label="Thả tay tại đây để khóa chạy nhanh" aria-pressed="false"><b>⇈</b><small>Chạy nhanh</small></button><div class="android-explore-actions"><button data-mobile-key="e">E<small>Tương tác</small></button><button data-mobile-key=" ">↑<small>Nhảy</small></button><button data-mobile-key="c">C<small>Tu luyện</small></button><button data-mobile-key="v">V<small>Trang bị</small></button></div></div><div id="androidRotateNotice">↻<span>Xoay ngang điện thoại để chơi</span></div>`;
+  const root=document.createElement('div');root.id='androidControls';root.innerHTML=`<div id="androidCombatControls"><button id="androidSettings" class="android-action" aria-label="Tạm dừng và cài đặt">Ⅱ<small>Tạm dừng</small></button><button id="androidStepLeft" class="android-action android-step" aria-label="Né hoặc lướt sang trái">‹<small>Né trái</small></button><button id="androidStepRight" class="android-action android-step" aria-label="Né hoặc lướt sang phải">›<small>Né phải</small></button><button id="androidClearSeals" aria-label="Xóa chuỗi kết ấn">⌫</button><details id="androidAmmo"><summary><span class="android-ammo-label">✦<small>Chọn phi tiêu</small></span><span id="androidAmmoCurrent"></span></summary><div>${SHURIKEN_TYPES.map((s,i)=>`<button data-touch-ammo="${s.id}" style="--ammo:${s.color}"><b>${i+1}</b><span>${s.name.replace('Phi tiêu ','')}</span><small>0</small></button>`).join('')}</div></details></div><div id="androidExploreControls" hidden><div id="androidJoystick" aria-label="Giữ và kéo để di chuyển"><span class="android-sprint-hint">↑ Kéo lên để chạy</span><i></i></div><button id="androidSprintLock" hidden aria-label="Thả tay tại đây để khóa chạy nhanh" aria-pressed="false"><b>⇈</b><small>Chạy nhanh</small></button><div class="android-explore-actions"><button data-mobile-key="b">B<small>Tương tác</small></button><button data-mobile-key="shift">↑<small>Nhảy</small></button><button data-mobile-key="j">J<small>Tu luyện</small></button><button data-mobile-key="k">K<small>Trang bị</small></button></div></div><div id="androidRotateNotice">↻<span>Xoay ngang điện thoại để chơi</span></div>`;
   document.body.append(root);const combat=root.querySelector('#androidCombatControls'),explore=root.querySelector('#androidExploreControls'),ammo=root.querySelector('#androidAmmo');
   const feedback=document.createElement('div');feedback.className='android-explore-messages';
   for(const id of ['journeyToast','waypointHint','journeyTravel'])feedback.append(document.getElementById(id));
@@ -32,10 +32,10 @@ export function setupAndroidControls({canvas,getState,seal,sealSpell,cast,pinAnd
     for(const {el,rect:r} of labels)el.classList.toggle('android-hud-covered',occupied.some(o=>r.left<o.right+4&&r.right>o.left-4&&r.top<o.bottom+4&&r.bottom>o.top-4));
   }
   window.addEventListener('resize',()=>{hudSampleAt=-Infinity;});document.getElementById('campaignToggle').addEventListener('click',()=>{hudSampleAt=-Infinity;});
-  const emit=(key,down)=>{const code=key===' '?'Space':key==='backspace'?'Backspace':'Key'+key.toUpperCase();window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key,code,bubbles:true,cancelable:true}));};
+  const emit=(key,down)=>{const code=key===' '?'Space':key==='shift'?'ShiftLeft':key==='backspace'?'Backspace':/^\d$/.test(key)?'Digit'+key:'Key'+key.toUpperCase();window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key,code,bubbles:true,cancelable:true}));};
   const sprintButton=root.querySelector('#androidSprintLock');
   const cancelSprint=()=>{sprintArmed=false;sprint(false);root.querySelector('#androidJoystick').classList.remove('sprint-armed','sprint-locked');sprintButton.hidden=true;sprintButton.classList.remove('sprint-armed');sprintButton.setAttribute('aria-pressed','false');sprintButton.querySelector('small').textContent='Chạy nhanh';};
-  const release=()=>{releaseStepButtons();for(const button of actionPointers.values())button.classList.remove('pressed');actionPointers.clear();cancelSprint();resetFloating();for(const key of held)emit(key,false);held.clear();drag=null;joystick=null;root.querySelector('#androidJoystick i').style.transform='translate(0,0)';};
+  const release=()=>{releaseStepButtons();for(const button of actionPointers.values())button.classList.remove('pressed');actionPointers.clear();cancelSprint();resetFloating();for(const key of held)exploreMove(key,false);held.clear();drag=null;joystick=null;root.querySelector('#androidJoystick i').style.transform='translate(0,0)';};
   const live=()=>{const s=getState();return s.started&&!s.paused&&!s.won;};
   function press(button,e,action){
     if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();e.stopPropagation();
@@ -83,10 +83,10 @@ export function setupAndroidControls({canvas,getState,seal,sealSpell,cast,pinAnd
     joystick=null;
     if(e.type==='pointerup'&&sprintArmed){sprint(true,true);pad.classList.add('sprint-locked');sprintButton.hidden=false;sprintButton.setAttribute('aria-pressed','true');sprintButton.querySelector('small').textContent='Đang chạy';}
     else{cancelSprint();resetFloating();}
-    for(const key of held)emit(key,false);held.clear();knob.style.transform='translate(0,0)';
+    for(const key of held)exploreMove(key,false);held.clear();knob.style.transform='translate(0,0)';
   };
   window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);canvas.addEventListener('lostpointercapture',end);
-  root.querySelectorAll('[data-mobile-key]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();if(getState().phase!=='explore')return;if(b.dataset.mobileKey!==' ')release();emit(b.dataset.mobileKey,true);emit(b.dataset.mobileKey,false);}));
+  root.querySelectorAll('[data-mobile-key]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();if(getState().phase!=='explore')return;if(b.dataset.mobileKey!=='shift')release();emit(b.dataset.mobileKey,true);emit(b.dataset.mobileKey,false);}));
   function movePad(e){
     syncSprintTarget();
     const r=pad.getBoundingClientRect(),rawX=(e.clientX-padBiasX-r.left-r.width/2)/(r.width*.35),rawY=(e.clientY-padBiasY-r.top-r.height/2)/(r.height*.35),x=Math.max(-1,Math.min(1,rawX)),y=Math.max(-1,Math.min(1,rawY)),wanted=new Set();
@@ -96,10 +96,9 @@ export function setupAndroidControls({canvas,getState,seal,sealSpell,cast,pinAnd
     // The forward lane extends beyond the target, so overshooting still locks running.
     sprintArmed=above&&e.clientY<=target.bottom;
     sprintButton.classList.toggle('sprint-armed',sprintArmed);pad.classList.toggle('sprint-armed',sprintArmed);
-    if(x<-.27)wanted.add('a');if(x>.27)wanted.add('d');if(y<-.27)wanted.add('w');if(y>.27)wanted.add('s');
-    for(const key of [...held])if(!wanted.has(key)){emit(key,false);held.delete(key);}
-    for(const key of wanted)if(!held.has(key)){emit(key,true);held.add(key);}
-    // Keydown may reset the keyboard sprint state, so apply the touch state last.
+    if(x<-.27)wanted.add('ArrowLeft');if(x>.27)wanted.add('ArrowRight');if(y<-.27)wanted.add('ArrowUp');if(y>.27)wanted.add('ArrowDown');
+    for(const key of [...held])if(!wanted.has(key)){exploreMove(key,false);held.delete(key);}
+    for(const key of wanted)if(!held.has(key)){exploreMove(key,true);held.add(key);}
     sprint(sprintArmed);knob.style.transform=`translate(${x*r.width*.24}px,${y*r.height*.24}px)`;
   }
   sprintButton.addEventListener('pointerdown',e=>{e.preventDefault();if(joystick===null&&getState().phase==='explore')release();});

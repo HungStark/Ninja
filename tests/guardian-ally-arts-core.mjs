@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import '../game-core.js';
 import {createNamelessGuardianAlly} from '../src/nameless-guardian-ally.js';
+import {createAdventureCreature} from '../src/encounter-appearance.js';
+import {buildGuardianBeast} from '../src/guardian-beasts.js';
 const scene=new T.Scene(),ally=createNamelessGuardianAlly(scene),player=new SealGameCore.Fighter(300),actors=[-3,0,3].map((x,i)=>({id:i,pos:[x,1.72,-13],fighter:{hp:1000}}));
 let beam=0,slams=0,chargeSeen=false,warningSeen=false,jumpSeen=false,cracksSeen=false,paused=false,firstFiring=false,slamSerial=-1;
 ally.reset(true);
@@ -18,4 +20,14 @@ for(let frame=0;frame<1200;frame++){
 }
 assert.ok(chargeSeen&&warningSeen&&jumpSeen&&cracksSeen&&paused);assert.ok(beam>0);assert.equal(slams,0,'dodged landing misses');assert.deepEqual([...new Set(ally.state().history.map(a=>a.type))].sort(),['breath','slam']);
 ally.reset();assert.equal(scene.getObjectByName('guardian-ground-cracks'),undefined);ally.dispose();assert.equal(scene.children.length,0);
+const post=new T.Group(),body=buildGuardianBeast({id:'fire',M:color=>new T.MeshStandardMaterial({color}),mesh(geometry,material,parent,x=0,y=0,z=0){
+  const part=new T.Mesh(geometry,material);part.position.set(x,y,z);parent.add(part);return part;
+}});
+body.scale.setScalar(.95);scene.add(post);
+const fire=createAdventureCreature('fire',body,post),support=createNamelessGuardianAlly(scene);
+support.reset(true,{model:fire,hostile:true,ground:()=>0,move:(_from,to)=>to});
+assert.equal(support.state().actorId,fire.root.uuid);assert.equal(fire.borrowed,true);assert.equal(body.scale.x,.95);
+for(let i=0;i<180;i++)support.update(1/60,i/60,actors,player,[0,1.72,7],()=>0);
+assert.ok(support.state().attacks>0,'another village guardian can use the shared field attack controller');
+support.dispose();assert.equal(fire.root.parent,post);assert.equal(fire.borrowed,false);assert.equal(body.scale.x,.95);fire.dispose();
 console.log('PASS: Nameless has no shield or shared ward; charge/recoil/cannon, red warning, diagonal jump/fast descent, cracks, dodge, pause and cleanup.');

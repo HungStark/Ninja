@@ -9,6 +9,7 @@ export function updateSpellAvailability(button,spell,remaining,chakra,available=
   if(button.style.getPropertyValue('--cooldown-sweep')!==sweep)button.style.setProperty('--cooldown-sweep',sweep);
   button.classList.toggle('on-cooldown',cooling);button.classList.toggle('chakra-missing',missing);
   button.classList.toggle('spell-unavailable',!available||cooling||missing);
+  button.classList.toggle('spell-blocked',!available&&!cooling&&!missing);
   const counter=button.querySelector('[data-cooldown]'),text=cooling?String(remaining>=10?Math.ceil(remaining):remaining.toFixed(1)):'';
   if(counter.textContent!==text)counter.textContent=text;
   if(button.dataset.chakraMissing!==String(missing))button.dataset.chakraMissing=String(missing);

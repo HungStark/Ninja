@@ -1,5 +1,4 @@
 import {queryWaterway,waterLandSector} from './water-network.js';
-import {levelVillageTerrain} from './village-zoning.js';
 import {GUARDIAN_FORMS} from './guardian-beasts.js';
 // Authored places, people and terrain. Base coordinates expand per region below.
 import {landmarkResidents} from './adventure-residents.js';
@@ -15,9 +14,9 @@ export const GUARDIAN_HEALTH=Object.fromEntries(Object.entries({nameless:360,wat
 
 export const REGIONS = {
   nameless: {
-    subtitle:'Thung lũng ruộng bậc thang · mái đình và cây cầu cổ',
+    subtitle:'Đồng cỏ ven làng · mái đình và cây cầu cổ',
     zones:[
-      {id:'terraces',name:'Ruộng Bậc Thang',x:-27,z:23,radius:12,description:'Những thửa ruộng men theo sườn đồi, mỗi tầng giữ một mảnh trời.'},
+      {id:'terraces',name:'Đồng Cỏ Ven Làng',x:-27,z:23,radius:12,description:'Khoảng đồng trống cạnh đường làng, nơi cỏ non mọc qua lớp tro cũ.'},
       {id:'tea-road',name:'Đường Trà Cổ',x:29,z:18,radius:11,description:'Quán trà bên đường buôn cũ còn giữ câu chuyện của những người không tên.'},
       {id:'old-bridge',name:'Cầu Đá Vọng Âm',x:-30,z:-25,radius:12,description:'Cây cầu đá bắc qua khe cạn. Tiếng bước chân dội lại từ vách núi xa.'},
       {id:'bell-shrine',name:'Đồi Chuông Gió',x:25,z:-37,radius:13,description:'Một mái đình đơn độc giữa vòng chuông gió, nơi người xưa gửi lời chúc bình an.'},
@@ -160,7 +159,7 @@ export const REGIONS = {
       {id:'elder-tree',name:'Cội Cây Ngàn Tuổi',x:29,z:-35,radius:15,description:'Thân cây vĩ đại tách thành một cổng rễ. Ánh sinh lực xanh chảy trong từng kẽ vỏ.'}
     ],
     npcs:[
-      {id:'wood-loc',name:'Bác Lộc',role:'Người chăm cổ thụ',kind:'lore',x:-6,z:5,dialogue:'Cổ Thụ Linh Thiêng là cây có nhà trên cây ở giữa làng. Trưởng làng ở trong căn phòng trên đó; đến gần thang dây rồi nhấn E để tự leo lên hoặc xuống. Muốn thi đấu, hãy tìm trọng tài tại trường học.'},
+      {id:'wood-loc',name:'Bác Lộc',role:'Người chăm cổ thụ',kind:'lore',x:-6,z:5,dialogue:'Cổ Thụ Linh Thiêng là cây có nhà trên cây ở giữa làng. Trưởng làng ở trong căn phòng trên đó; đến gần thang dây rồi nhấn B để tự leo lên hoặc xuống. Muốn thi đấu, hãy tìm trọng tài tại trường học.'},
       {id:'wood-thao',name:'Dược nữ Thảo',role:'Chủ vườn Linh Chi',kind:'healer',x:25,z:19,dialogue:'Một chiếc lá đúng lúc quý hơn cả túi vàng. Cứ tới vườn khi cần nghỉ; cây ở đây nhận ra người biết giữ lời.'},
       {id:'wood-truc',name:'Trúc Ẩn',role:'Hiền sư rừng xanh',kind:'mentor',x:-25,z:-25,dialogue:'Hãy theo rễ qua xóm, rồi xem cách người làng chăm từng cây thuốc. Sự sống không nghe lệnh; nó đáp lại lòng kiên nhẫn.'}
     ],
@@ -223,7 +222,6 @@ for(const [id,leader] of Object.entries(leaders)){
 }
 const guardianLore={nameless:'Linh thú lông trắng có khuôn mặt đen trống và vòng đá lơ lửng. Lõi ấn bị phá khiến nó gục xuống, chờ được hồi sinh.',earth:'Sơn Quy mang mai đá nhiều tầng cùng một cây cổ thụ trên lưng. Bốn chân đá giữ vững núi non trước mọi cuộc xâm nhập.',wind:'Phong Ưng dang đôi cánh xanh ngọc và trắng giữa tầng mây; những dải đuôi dài cuốn gió quanh vách núi.',wood:'Thanh Lộc mang sừng phân nhánh như cây rừng, bộ lông trắng xanh và những dây lá sống quấn quanh mình.',ice:'Băng Hổ phủ bộ lông trắng với vằn xanh, các tinh thể băng dựng dọc lưng và đôi chân mạnh giữ miền tuyết.',light:'Kim Ưng dang cánh trắng vàng dưới vòng hào quang, hộ vệ ánh sáng của miền bình minh.'};
 for(const [id,form] of Object.entries(GUARDIAN_FORMS)){const boss=REGIONS[id].boss;boss.guardian=form.name;if(!leaders[id]){boss.name=form.name;boss.story=guardianLore[id]+' Chiến thắng để nhận sách bí thuật; cần đủ cấp hệ để học.';}}
-const hill=(x,z,cx,cz,width,height)=>height*Math.exp(-((x-cx)**2+(z-cz)**2)/(width*width));
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 
 // Existing place IDs remain stable while the nine elemental villages expand to 280 x 280 m.
@@ -237,73 +235,54 @@ Object.assign(REGIONS.water.npcs[1],{x:74,z:34});Object.assign(REGIONS.water.npc
 Object.assign(REGIONS.fire.boss,{x:62,z:-108});
 const extraZones={
   water:[['net-islet','Cồn Lưới Bạc',-96,98,'Những giàn lưới phơi quanh cồn nhỏ, nối với xóm chài bằng lối đất bên bờ nước.'],['fishing-harbor','Cảng Cá Bình Minh',104,92,'Thuyền câu, thúng cá và nhà sàn quây quanh bến lớn.'],['pearl-shore','Bãi Ngọc Trai',103,-99,'Người mò trai nghỉ bên thuyền thúng và bãi vỏ sò.'],['reed-estuary','Cửa Sông Lau Trắng',-105,-102,'Những luồng nước rộng chạy qua đồng lau, chia làng chài thành nhiều xóm.']],
-  fire:[['red-cliff','Vách Tro Hồng',88,-67,'Nhấn E ở chân vách để bám đá. Giữ W để trèo, thả phím để nghỉ và giữ S để trèo ngược lại.'],['summit-lotus','Đỉnh Hồng Liên',88,-96,'Hồng liên quý mọc trên vách núi biệt lập; phải leo mới lên được.'],['lava-quarry','Mỏ Đá Nham',-102,-96,'Thợ rèn lấy đá chịu lửa từ các tầng bazan.'],['ash-outpost','Trạm Gác Tro',104,88,'Một trạm canh xa bên đường vượt núi.']],
+  fire:[['red-cliff','Vách Tro Hồng',88,-67,'Nhấn B ở chân vách để bám đá. Giữ ↑ để trèo, thả phím để nghỉ và giữ ↓ để trèo ngược lại.'],['summit-lotus','Đỉnh Hồng Liên',88,-96,'Hồng liên quý mọc trên vách núi biệt lập; phải leo mới lên được.'],['lava-quarry','Mỏ Đá Nham',-102,-96,'Thợ rèn lấy đá chịu lửa từ các tầng bazan.'],['ash-outpost','Trạm Gác Tro',104,88,'Một trạm canh xa bên đường vượt núi.']],
   lightning:[['rain-valley','Thung Lũng Mưa',-106,92,'Mưa rào đi qua cao nguyên theo từng đợt.'],['copper-ridge','Sống Núi Dây Đồng',101,-99,'Dây dẫn sét chạy dọc những cột đá trên đỉnh giông.'],['storm-shelter','Trạm Trú Giông',-103,-98,'Mái che đá cho khách chờ cơn giông qua.'],['thunder-meadow','Đồng Sấm Xa',105,91,'Từ đồng cỏ rộng có thể nhìn sét đánh trên những đỉnh núi.']],
   wind:[['sky-house-west','Nhà Mây Tây',-92,65,'Ngôi nhà treo dưới chùm bóng bay; leo thang dây để lên sàn.', 'sky-west'],['sky-house-east','Nhà Mây Đông',93,57,'Bóng bay giữ một mái nhà và vườn nhỏ lơ lửng trên không.', 'sky-east'],['sky-house-north','Trạm Gió Trên Mây',38,-99,'Người giữ gió thả thang dây xuống cho khách.', 'sky-north'],['wind-farm','Cánh Đồng Cối Xay',-101,-95,'Những cánh quạt lớn quay giữa biển cỏ.']]
 };
 for(const [id,zones] of Object.entries(extraZones))for(const [key,name,x,z,description,platform] of zones)REGIONS[id].zones.push({id:key,name,x,z,radius:platform?5:13,description,...(platform?{platform}:{} )});
 REGIONS.earth.subtitle='Thành đá đại ngàn · đại hang giữa lòng làng';REGIONS.ice.subtitle='Miền cực địa · biển băng, tuyết trắng và sông băng';REGIONS.wood.subtitle='Rừng cổ thụ · nhà trên cây giữa làng';
-REGIONS.earth.zones.push({id:'great-cave',name:'Đại Hang Địa Tâm',x:0,z:-32,radius:16,platform:'earth-cave',description:'Một hang động rộng, có nhũ đá, hồ ngầm và tinh khoáng. Nhấn E tại cửa hang giữa làng để vào bản đồ bên trong riêng.'},{id:'stone-wastes',name:'Bãi Đá Cổ',x:103,z:98,radius:16,description:'Những khối sa thạch lớn lộ ra giữa nền đất sỏi.'});
+REGIONS.earth.zones.push({id:'great-cave',name:'Đại Hang Địa Tâm',x:0,z:-32,radius:16,platform:'earth-cave',description:'Một hang động rộng, có nhũ đá, hồ ngầm và tinh khoáng. Nhấn B tại cửa hang giữa làng để vào bản đồ bên trong riêng.'},{id:'stone-wastes',name:'Bãi Đá Cổ',x:103,z:98,radius:16,description:'Những khối sa thạch lớn lộ ra giữa nền đất sỏi.'});
 REGIONS.ice.zones.push({id:'polar-sea',name:'Biển Băng Cực Bắc',x:-98,z:111,radius:18,description:'Băng trôi và những tảng băng xanh phủ một vùng biển đóng băng.'},{id:'snow-ridge',name:'Sống Núi Tuyết',x:106,z:-104,radius:15,description:'Tuyết bị gió nén thành các triền dốc. Hãy thận trọng vì nền băng hơi trơn.'});
-REGIONS.wood.zones.push({id:'heart-tree-house',name:'Nhà trên Cổ Thụ Linh Thiêng',x:5,z:0,radius:5,platform:'heart-tree',description:'Đây là cổ thụ bị độc trong tuyến truyện chính. Nhấn E gần thang dây để tự leo lên hoặc xuống. Căn phòng trên cây là nơi gặp trưởng làng và tụ họp lại với Hạ Ly; giải đấu được tổ chức ở trường học.'},{id:'deep-canopy',name:'Rừng Tán Kín',x:104,z:-103,radius:18,description:'Những tầng cây rậm che bầu trời; đường đất len giữa các rễ lớn.'});
+REGIONS.wood.zones.push({id:'heart-tree-house',name:'Nhà trên Cổ Thụ Linh Thiêng',x:5,z:0,radius:5,platform:'heart-tree',description:'Đây là cổ thụ bị độc trong tuyến truyện chính. Nhấn B gần thang dây để tự leo lên hoặc xuống. Căn phòng trên cây là nơi gặp trưởng làng và tụ họp lại với Hạ Ly; giải đấu được tổ chức ở trường học.'},{id:'deep-canopy',name:'Rừng Tán Kín',x:104,z:-103,radius:18,description:'Những tầng cây rậm che bầu trời; đường đất len giữa các rễ lớn.'});
 REGIONS.earth.zones.push({id:'cave-crystals',name:'Mạch Tinh Khoáng',x:11,z:-40,radius:4,platform:'earth-cave',description:'Tinh khoáng phát sáng trong nhánh sâu của Đại Hang.'});
 REGIONS.fire.zones.find(zone=>zone.id==='summit-lotus').platform='fire-summit';
 for(const [id,region] of Object.entries(REGIONS))region.npcs.push(...landmarkResidents(id,region.zones));
 
 // Rivers share their exact banks and water level with rendering and bridge placement.
 export const LANDSCAPES={
-  nameless:{river:[-18,8,.047,.3,2.6,-.65,.006],hills:[[-40,-30,23,7],[32,-27,21,5],[42,32,20,4]],plain:[19,18,16]},
-  water:{river:[-19,10,.042,0,4.8,-.8,.008],hills:[[-42,-35,22,8],[39,-36,24,5]],plain:[26,21,18]},
-  fire:{river:[30,7,.05,1,2.5,-.45,.009],hills:[[-40,-35,24,8],[45,36,21,5]],plain:[-24,22,15]},
-  lightning:{river:[-28,6,.04,.6,2.2,-.9,.009],hills:[[36,-39,23,8],[-39,35,20,5]],plain:[25,22,14]},
-  earth:{river:[-35,5,.035,1.3,1.8,-1,.006],hills:[[41,-28,22,7],[-46,-38,20,8]],plain:[26,23,17]},
-  wind:{river:[27,9,.038,.7,2.8,-.8,.006],hills:[[-34,-31,24,7],[43,38,22,6]],plain:[-26,24,19]},
-  light:{river:[-24,7,.043,.4,2.8,-.75,.006],hills:[[34,-39,26,8],[-42,34,21,4]],plain:[26,21,17]},
-  ice:{river:[-24,8,.045,.5,3,-.8,.006],hills:[[35,-42,24,9],[-41,-34,22,7]],plain:[27,22,18]},
-  wood:{river:[19,9,.048,-.6,2.8,-.7,.006],hills:[[-38,-33,23,7],[40,38,22,5]],plain:[-26,23,17]},
-  dark:{river:[-26,7,.04,.2,3.3,-.85,.006],hills:[[34,-39,24,9],[-42,35,23,6]],plain:[27,23,17]}
+  nameless:{river:[-18,8,.047,.3,2.6,-.65,.006]},
+  water:{river:[-19,10,.042,0,4.8,-.8,.008]},
+  fire:{river:[30,7,.05,1,2.5,-.45,.009]},
+  lightning:{river:[-28,6,.04,.6,2.2,-.9,.009]},
+  earth:{river:[-35,5,.035,1.3,1.8,-1,.006]},
+  wind:{river:[27,9,.038,.7,2.8,-.8,.006]},
+  light:{river:[-24,7,.043,.4,2.8,-.75,.006]},
+  ice:{river:[-24,8,.045,.5,3,-.8,.006]},
+  wood:{river:[19,9,.048,-.6,2.8,-.7,.006]},
+  dark:{river:[-26,7,.04,.2,3.3,-.85,.006]}
 };
 function baseRiverAt(id,z){const r=LANDSCAPES[id]?.river;if(!r)return null;return {x:r[0]+Math.sin(z*r[2]+r[3])*r[1],width:r[4]*(1+.1*Math.sin(z*.11+r[3])),y:r[5]+z*r[6],bank:4.5};}
-export function riverAt(id,z){const scale=regionMetrics(id).scale,r=baseRiverAt(id,z/scale);return r?{...r,x:r.x*scale,width:r.width*scale,bank:r.bank*scale,...(id==='water'?{y:-.7}:{} )}:null;}
+export function riverAt(id,z){const scale=regionMetrics(id).scale,r=baseRiverAt(id,z/scale);return r?{...r,x:r.x*scale,width:r.width*scale,bank:r.bank*scale,y:id==='water'?-.7:id==='ice'?-.025:Math.min(-.28,r.y)}:null;}
 export function waterwayAt(x,z){return queryWaterway(x,z);}
 export function waterSector(x,z){return waterLandSector(x,z);}
 export const MAX_WADING_DEPTH=1.15;
 export function waterDepthAt(x,z){return Math.max(0,waterwayAt(x,z).y-terrainHeight('water',x,z));}
 export function isDeepWater(x,z){return waterDepthAt(x,z)>MAX_WADING_DEPTH;}
 
-function uplandHeight(id,x,z){
-  if(!Number.isFinite(x)||!Number.isFinite(z))return 0;
-  let h=0;
-  switch(id){
-    case 'nameless':h=3*Math.sin(x/27)*Math.cos(z/31)+hill(x,z,-30,-28,25,6);break;
-    case 'fire':h=3+4*Math.sin((x-z)/47)+hill(x,z,-34,-25,24,6)-hill(x,z,32,-34,16,5);break;
-    case 'water':h=.65*Math.sin(x/24)*Math.cos(z/25)+hill(x,z,-29,-34,22,6);break;
-    case 'lightning':h=3*Math.sin((x+z)/34)+hill(x,z,30,-39,25,9)+hill(x,z,-34,-27,24,4);break;
-    case 'earth':h=4*(1+Math.tanh((x-12)/25))+2*Math.sin(z/27)+hill(x,z,-31,-28,24,5);break;
-    case 'wind':h=4*Math.sin(x/24)*Math.cos(z/30)+2*Math.sin((x+z)/43);break;
-    case 'light':h=hill(x,z,29,-35,30,10)+hill(x,z,-30,-28,26,4)+1.5*Math.sin(x/35);break;
-    case 'ice':h=hill(x,z,-31,-29,28,6)+hill(x,z,29,-43,25,9)-hill(x,z,28,22,20,2);break;
-    case 'wood':h=3*Math.sin(x/24)*Math.cos(z/26)+hill(x,z,30,-35,26,7)+hill(x,z,-30,24,22,3);break;
-    case 'dark':h=2*Math.cos(x/28)*Math.sin(z/30)+hill(x,z,29,-37,25,7)-3*Math.exp(-(((x+z-10)/22)**2));break;
-    default:return 0;
-  }
-  const landscape=LANDSCAPES[id],distance=Math.hypot(x,z);
-  for(const [cx,cz,width,height] of landscape.hills)h+=hill(x,z,cx,cz,width,height);
-  h+=.4*Math.sin(x*.19)*Math.sin(z*.16);
-  const [px,pz,radius]=landscape.plain,plain=1-smooth((Math.hypot(x-px,z-pz)-radius*.45)/(radius*.55));
-  h*=1-plain*.6;
-  return h*.9*smooth((distance-8)/17);
-}
-
-// A level village square opens onto meadows, rolling hills and a carved, shallow riverbed.
-function baseTerrainHeight(id,x,z){
+// Village floors share one elevation. Rivers carve down from it, while
+// cliffs, boulders and raised structures have their own meshes and colliders.
+export function terrainHeight(id,x,z,waterBranches=true){
   if(!Number.isFinite(x)||!Number.isFinite(z)||!LANDSCAPES[id])return 0;
-  const river=baseRiverAt(id,z),distance=Math.abs(x-river.x),upland=Math.max(river.y+.3,uplandHeight(id,x,z)),valley=smooth((distance-river.width-river.bank-1)/8),ground=upland+(river.y+.55+(upland-river.y-.55)*valley-upland)*smooth((Math.hypot(x,z)-8)/7);
+  if(id==='water'){
+    const channel=queryWaterway(x,z,{original:!waterBranches});
+    if(channel.clearance<0)return channel.y-4.5*(1-smooth(channel.distance/channel.width));
+    return channel.clearance<4?channel.y*(1-smooth(channel.clearance/4)):0;
+  }
+  const river=riverAt(id,z),distance=Math.abs(x-river.x);
   if(distance<river.width)return river.y-.75*(1-smooth(distance/river.width));
-  if(distance<river.width+river.bank)return river.y+(ground-river.y)*smooth((distance-river.width)/river.bank);
-  return ground;
+  const bankDistance=distance-river.width;
+  return bankDistance<river.bank?river.y*(1-smooth(bankDistance/river.bank)):0;
 }
-export function terrainHeight(id,x,z,waterBranches=true){const scale=regionMetrics(id).scale;let h=baseTerrainHeight(id,x/scale,z/scale);if(id==='water'){const w=waterBranches?waterwayAt(x,z):queryWaterway(x,z,{original:true});h=Math.max(h,-.15);if(w.distance<w.width)h=w.y-4.5*(1-smooth(w.distance/w.width));else if(w.distance<w.width+6)h=w.y+(h-w.y)*smooth((w.distance-w.width)/6);}if(id==='ice')h+=(-.6-h)*smooth((z-86)/8);h=levelVillageTerrain(id,x,z,h);if(id==='water'&&waterBranches){const branch=queryWaterway(x,z,{branchesOnly:true});if(branch.clearance<0)h=branch.y-4.5*(1-smooth(branch.distance/branch.width));else if(branch.clearance<4)h=branch.y+(h-branch.y)*smooth(branch.clearance/4);}return h;}
 
 export function districtAt(id,x,z) {
   const zones=REGIONS[id]?.zones;

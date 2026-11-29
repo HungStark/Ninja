@@ -1,4 +1,4 @@
-import {PLOT,canProgressPlot,invasionAvailable} from './campaign-plot.js';
+import {PLOT,canProgressPlot,invasionAvailable,acceptAlliance} from './campaign-plot.js';
 import {REGIONS} from './adventure-world.js';
 import {gainExperience,regionElement,GUARD_ARSENALS,encounterProfile} from './progression.js';
 import {planVillageCivic} from './village-civic.js';
@@ -36,6 +36,7 @@ export function advanceVillageEvent(save,id,expectedStep,{choiceIndex=0,victory=
   const completed=villageEventComplete(save,id);
   if(id==='dark'&&e.step===5)save.story.phoenixRevealed=true;
   if(id==='nameless'&&completed)save.story.ending=save.story.companion?.sacrificed?'bad':'true';
+  if(completed&&['wind','wood','ice','light','dark'].includes(id))acceptAlliance(save,id);
   if(completed){save.gold+=45;save.xp+=40;gainExperience(save.progression,regionElement(id),40);}
   return {ok:true,completed,recruited:!!e.recruit,separated:!!e.separate,reconciled:!!e.reconcile};
 }

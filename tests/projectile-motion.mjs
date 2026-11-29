@@ -11,6 +11,8 @@ for(const speed of [22,29,38]){
   const slow=integrate(speed,1/60,[{owner:'enemy',p:[0,0,0],height:8,radius:500,life:10,slowFactor:.3}]);close(slow.p[2],flightDistanceAt(.6,speed));
 }
 const shot={element:'wind',owner:'player',phase:'flying',p:[0,1.72,0],v:[0,0,29]};
+const capped=projectileMotionStep({...shot,fieldRange:31,motionDistance:30.8},.25,[],projectileTimeStep);
+close(capped.distance,.2);close(capped.travelTime*Math.hypot(...shot.v),.2);
 const untouched=JSON.stringify(shot);for(let i=0;i<8;i++)projectileMotionStep(shot,.1,[],projectileTimeStep);assert.equal(JSON.stringify(shot),untouched,'Swept collision previews must not advance the launch clock');
 for(const phase of ['forming','staged','emerging','gathering','blooming'])close(projectileMotionStep({...shot,phase},.5,[],projectileTimeStep).distance,0);
 close(projectileMotionStep({...shot,element:'weapon'},.1,[],projectileTimeStep).distance,2.9);

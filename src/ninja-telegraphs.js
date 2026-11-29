@@ -16,7 +16,7 @@ export function planNinjaTelegraph(spell,origin,target,extra={}){
   return [{kind:'circle',position:flat(center),radius:Math.max(.8,spell.blastRadius||spell.radius||1.7)}];
 }
 
-export function createNinjaTelegraphs(scene,{heightAt=()=>0}={}){
+export function createNinjaTelegraphs(scene,{heightAt=()=>0,showGuides=true}={}){
   const root=new T.Group();root.name='ninja-skill-warnings';scene.add(root);
   const warnings=createCombatWarningVfx(root,{heightAt});let jobs=[],serial=0;
   function draw(shapes){const group=new T.Group();root.add(group);for(const shape of shapes){if(shape.kind==='rectangle'){const p=shape.position;warnings.lane([p[0],0,p[2]-shape.length/2],[p[0],0,p[2]+shape.length/2],shape.width,group);}else warnings.show(shape,group);}return group;}
@@ -26,7 +26,7 @@ export function createNinjaTelegraphs(scene,{heightAt=()=>0}={}){
   return {
     queue({spell,sourceId='primary',origin,target,extra={},valid=()=>true,execute}){
       if(jobs.filter(j=>!j.fired).length>=32)return false;
-      const shapes=planNinjaTelegraph(spell,origin,target,extra),job={id:++serial,spellId:spell.id,sourceId,target:[...target],shapes,age:0,fired:false,valid,execute,existingWarning:NINJA_EXISTING_WARNING_STYLES.has(spell.style),group:draw(shapes),life:NINJA_WARNING_TIME+Math.max(1.4,Math.min(7,(spell.duration||0)+(spell.holdTime||0)+2))};jobs.push(job);return true;
+      const shapes=showGuides?planNinjaTelegraph(spell,origin,target,extra):[],job={id:++serial,spellId:spell.id,sourceId,target:[...target],shapes,age:0,fired:false,valid,execute,existingWarning:NINJA_EXISTING_WARNING_STYLES.has(spell.style),group:showGuides?draw(shapes):null,life:NINJA_WARNING_TIME+Math.max(1.4,Math.min(7,(spell.duration||0)+(spell.holdTime||0)+2))};jobs.push(job);return true;
     },
     advance(dt){if(dt<=1e-8)return;for(const job of [...jobs]){job.age+=dt;if(!job.fired&&!job.valid()){remove(job);continue;}if(!job.fired&&job.age+1e-8>=NINJA_WARNING_TIME){job.fired=true;job.released=job.execute([...job.target])?.released;}if(job.age>=job.life)remove(job);}sync();},
     sync,

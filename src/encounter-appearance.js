@@ -9,6 +9,7 @@ import {createGuardianAnimation} from './guardian-animation.js';
 
 export function encounterAppearance(encounter){
   if(!encounter)return {kind:'duel',id:'duel',village:'nameless',coat:'#33495f',hair:'#182b3d'};
+  if(encounter.monsterType)return {kind:'monster',id:encounter.monsterType+'-'+encounter.element,type:encounter.monsterType,element:encounter.element,name:encounter.name};
   if(encounter.kind==='infiltrator')return {kind:'ninja',id:'crescent-infiltrator',faction:'crescent',village:encounter.element,coat:'#39233f',hair:'#211d29',name:encounter.name};
   if(encounter.storyBoss)encounter={...encounter,kind:'boss',village:encounter.guardianVillage,faction:'crescent'};
   if(encounter.occupation)return {kind:'ninja',id:'crescent-'+encounter.village,faction:'crescent',village:'dark',coat:'#31233f',hair:'#211d29',name:encounter.name};
@@ -32,7 +33,34 @@ export function createEncounterCreature(id){
   for(const child of [...root.children])if(child!==body){child.geometry?.dispose();root.remove(child);}
   const bounds=new T.Box3().setFromObject(body),size=bounds.getSize(new T.Vector3());
   const scale=Math.min(4.4/size.y,6/size.x,6/size.z);root.scale.setScalar(scale);body.position.y=-bounds.min.y;
-  const height=size.y*scale;
+  return bindGuardianCreature(id,root,body,size.y*scale,animated,materials);
+}
+
+export function createAdventureCreature(id,body,post,animated=[]){
+  const root=new T.Group();root.name='field-guardian-'+id;root.userData.dynamic=true;
+  post.add(root);root.add(body);
+  const height=new T.Box3().setFromObject(body).getSize(new T.Vector3()).y;
+  const model=bindGuardianCreature(id,root,body,height,animated);
+  let borrowed=false;
+  return {...model,id,post,get borrowed(){return borrowed;},
+    borrow(parent){
+      const position=root.position.clone(),rotation=root.quaternion.clone(),visible=root.visible;
+      const bodyPosition=body.position.clone(),bodyRotation=body.quaternion.clone();
+      parent.add(root);root.position.set(0,0,0);root.quaternion.identity();root.visible=true;borrowed=true;
+      body.position.y=0;body.rotation.z=0;
+      const damaged=[];
+      body.traverse(part=>{if(part.userData.restoredGuardianMaterial){damaged.push([part,part.material]);part.material=part.userData.restoredGuardianMaterial;}});
+      return ()=>{
+        post.add(root);root.position.copy(position);root.quaternion.copy(rotation);root.visible=visible;
+        body.position.copy(bodyPosition);body.quaternion.copy(bodyRotation);
+        for(const [part,material] of damaged)part.material=material;
+        model.setCombatState();model.setArtPose();borrowed=false;
+      };
+    }
+  };
+}
+
+function bindGuardianCreature(id,root,body,height,animated,materials=new Set()){
   const mouthPart=['dragon-open-mouth','animal-nose','faceless-orb','hooked-beak','deer-muzzle','tortoise-beak'].map(name=>root.getObjectByName(name)).find(Boolean),headPart=['dragon-skull','animal-head','faceless-orb','eagle-head','deer-head','tortoise-head'].map(name=>root.getObjectByName(name)).find(Boolean);
   const head=body.referenceRig?.head||new T.Group();head.name='guardian-head-pivot';const headBase=(body.referenceRig?head:headPart).position.clone();if(!body.referenceRig){head.position.copy(headBase);headPart.parent.add(head);}root.updateMatrixWorld(true);
   const headNames=/^(guardian-eye|animal-head|animal-muzzle|animal-nose|fierce-brow|pointed-ear|round-tiger-ear|faceless|spirit-horn|fox-.*antler|thunder-horn|dragon-(skull|jaw|open-mouth|antler|whisker|tooth)|eagle-head|hooked-beak|deer-(head|muzzle|ear)|branching-antler|antler-|tortoise-(head|beak))/;

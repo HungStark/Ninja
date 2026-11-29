@@ -1,3 +1,4 @@
+import {poses} from './poses.js';
 import {sealCycle} from './seal-timing.js';
 const clamp=v=>Math.max(0,Math.min(1,v)),mix=(a,b,t)=>a+(b-a)*t;
 const rest=[{pitch:.06,spread:0,flex:.16},{pitch:.06,spread:0,flex:.16}];
@@ -35,12 +36,13 @@ export function createHeroCombatMotion(){
         arms=[arm(thrust?-.65:pitch,.18,thrust?.85:flex),arm(pitch,-.18,flex)];
         lean=summon?-.08:.16;drop=summon?.03:.1;twist=thrust?.16:0;phase=action.age<.1?'gather':'release';
       }else{
-        const cycle=sealCycle(sealElapsed),gap=mix(.42,.14,cycle.clasp),reach=mix(.62,.48,cycle.clasp);
-        hands=[[gap,1.94,reach],[-gap,1.94,reach]];
+        const sign=poses[pose]||poses[0],cycle=sealCycle(sealElapsed);
+        const gap=mix(.42,sign.p[0],cycle.clasp),height=1.94+(sign.p[1]+.26)*2,reach=mix(.62,-sign.p[2]-.22,cycle.clasp);
+        hands=[[gap,height,reach],[-gap,height,reach]];
         arms=[arm(-.55,.15,.7),arm(-.55,-.15,.7)];drop=.04;weight=sealBlend;phase=cycle.phase;
       }
       if(reducedMotion){lean*=.3;twist*=.3;drop*=.3;}
-      last={kind:action?.kind||'seal',style:action?.style||'',age:action?.age??sealElapsed,phase,weight,arms,lean,twist,drop,legs,hands};return last;
+      last={kind:action?.kind||'seal',style:action?.style||'',age:action?.age??sealElapsed,phase,weight,arms,lean,twist,drop,legs,hands,pose:hands?pose:-1};return last;
     },
     state:()=>last&&{...last,arms:last.arms.map(a=>({...a}))}
   };

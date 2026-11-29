@@ -16,10 +16,10 @@ export const WAR_VILLAGES=Object.freeze(['water','fire','lightning']);
 export const ALLIANCE_VILLAGES=Object.freeze(['wind','earth','wood','ice','light','dark']);
 export const PLOT_ORDER=Object.freeze([...WAR_VILLAGES,...ALLIANCE_VILLAGES]);
 export const plotEventComplete=(save,id)=>(save.story?.villageEvents?.[id]||0)>=(PLOT.villages[id]?.stages.length||Infinity);
-export const plotVillageComplete=(save,id)=>plotEventComplete(save,id)&&(WAR_VILLAGES.includes(id)?!!save.bosses?.[id]&&save.story?.peaceSeals?.includes(id):save.story?.alliances?.includes(id))&&(id!=='earth'||!earthDepartureTrialPending(save));
+export const plotVillageComplete=(save,id)=>plotEventComplete(save,id)&&(WAR_VILLAGES.includes(id)?!!save.bosses?.[id]:save.story?.alliances?.includes(id))&&(id!=='earth'||!earthDepartureTrialPending(save));
 export const nextPlotVillage=save=>PLOT_ORDER.find(id=>!plotVillageComplete(save,id))||null;
 export const companionPresent=save=>!!save.story?.companion?.recruited&&!companionSacrificed(save)&&save.story?.companion?.phase!=='separated';
-export const invasionAvailable=save=>!!save.story?.homecomingDone&&ALLIANCE_VILLAGES.every(id=>plotVillageComplete(save,id));
+export const invasionAvailable=save=>PLOT_ORDER.every(id=>plotVillageComplete(save,id));
 export const plotHostile=(save,id=save.village)=>islandOccupied(save,id)||WAR_VILLAGES.includes(id)&&!save.story?.peaceSeals?.includes(id);
 export function canProgressPlot(save,id,{battleResult=false}={}){
   if(companionUnconscious(save)&&!battleResult)return false;
@@ -28,7 +28,7 @@ export function canProgressPlot(save,id,{battleResult=false}={}){
   if(id==='nameless')return invasionAvailable(save);
   const index=PLOT_ORDER.indexOf(id);if(index<0)return false;
   if(!PLOT_ORDER.slice(0,index).every(key=>plotVillageComplete(save,key)))return false;
-  return WAR_VILLAGES.includes(id)||!!save.campaign?.treatySigned&&!!save.story?.homecomingDone;
+  return true;
 }
 export function campaignChapter(save){
   if(save.story?.stage!=='infiltrate')return PLOT.chapters[0];

@@ -1,7 +1,6 @@
 import {REGIONS,regionMetrics,riverAt,terrainHeight} from './adventure-world.js';
 import {planVillageCivic,civicReserved} from './village-civic.js';
 import {waterFootprintDry} from './water-network.js';
-import {addVillagePads} from './village-zoning.js';
 
 const cache=new Map();
 export function planSavePoints(id){
@@ -18,7 +17,7 @@ export function planSavePoints(id){
   // A common radius and quarter-turn spacing keep all four points equally spaced.
   for(const fraction of [.5,.58,.66,.74,.8,.86])for(let degree=0;degree<90;degree+=2){
     const points=Array.from({length:4},(_,i)=>{const angle=(degree+i*90)*Math.PI/180;return entry(Math.sin(angle)*limit*fraction,Math.cos(angle)*limit*fraction,i);});
-    if(points.every(safe)){addVillagePads(id,points.map(p=>({x:p.x,z:p.z-1,reserveW:5,reserveD:7,base:terrainHeight(id,p.x,p.z)})));cache.set(id,points);return points;}
+    if(points.every(safe)){cache.set(id,points);return points;}
   }
   throw Error('No four accessible save points: '+id);
 }

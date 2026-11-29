@@ -5,6 +5,13 @@ export const ENEMY_DASH_COOLDOWN=10;
 const STEP_DURATION=.2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
+export function turnToward(yaw,position,target,dt){
+  const dx=target[0]-position[0],dz=target[2]-position[2];
+  if(Math.hypot(dx,dz)<.05)return yaw;
+  const angle=Math.atan2(dx,dz)-yaw;
+  return yaw+Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*12));
+}
+
 // Predict only released, approaching projectiles. A wide wave still needs a defense.
 export function incomingThreat(shots,position,horizon=1.3){
   let nearest=null;
@@ -43,13 +50,13 @@ export function unblockableThreat(shots,position){
 export function createEnemyMovement(random=Math.random){
   const choose=()=>random()<.5?-1:1;
   let direction=choose(),directionTime=ENEMY_DIRECTION_INTERVAL,velocity=0,mode='circling',target=direction*ENEMY_MOVEMENT_LIMIT;
-  let targetPoint=null,region=null,velocity2d=[0,0];
+  let targetPoint=null,region=null,velocity2d=[0,0],stride=[0,0];
   let dashCooldown=0,dashing=0,dashUses=0,dashDirection=[0,0,0];
-  function freeMove(dt,{position,bounds,moveSpeed,heavy,slow,constrain,cover,danger,frontGuard}){
+  function freeMove(dt,{position,bounds,moveSpeed,heavy,slow,constrain,cover,danger,frontGuard,smooth,attacker}){
     const limit=p=>[clamp(p[0],bounds.minX,bounds.maxX),position[1],clamp(p[2],bounds.minZ,bounds.maxZ)],distance=p=>Math.hypot(p[0]-position[0],p[2]-position[2]);
     const key=[bounds.minX,bounds.maxX,bounds.minZ,bounds.maxZ].join(':');
-    if(region!==key){region=key;targetPoint=null;}
-    if(frontGuard&&!danger){mode='sheltering';targetPoint=null;target=position[0];return position;}
+    if(region!==key){region=key;targetPoint=null;stride=[0,0];}
+    if(frontGuard&&!danger){mode='sheltering';targetPoint=null;target=position[0];stride=[0,0];return position;}
     if(cover&&!danger){mode='sheltering';targetPoint=limit(cover);}
     else if(danger){
       mode='evading';const center=danger.target||danger.p,radius=(danger.blastRadius||danger.radius||3.5)+1;
@@ -58,26 +65,38 @@ export function createEnemyMovement(random=Math.random){
     }else{
       if(mode!=='patrolling')targetPoint=null;
       mode='patrolling';
-      if(!targetPoint||directionTime<=1e-8||distance(targetPoint)<.1){
-        targetPoint=limit([bounds.minX+random()*(bounds.maxX-bounds.minX),position[1],bounds.minZ+random()*(bounds.maxZ-bounds.minZ)]);
+      if(!targetPoint||directionTime<=1e-8||distance(targetPoint)<(smooth?.55:.1)){
+        if(smooth&&attacker){
+          const bearing=Math.atan2(position[0]-attacker[0],position[2]-attacker[2]);
+          const angle=bearing+choose()*(.55+random()*.8),radius=6.5+random()*5;
+          targetPoint=limit([attacker[0]+Math.sin(angle)*radius,position[1],attacker[2]+Math.cos(angle)*radius]);
+        }else targetPoint=limit([bounds.minX+random()*(bounds.maxX-bounds.minX),position[1],bounds.minZ+random()*(bounds.maxZ-bounds.minZ)]);
         if(distance(targetPoint)<.5)targetPoint=[position[0]<(bounds.minX+bounds.maxX)/2?bounds.maxX:bounds.minX,position[1],position[2]<(bounds.minZ+bounds.maxZ)/2?bounds.maxZ:bounds.minZ];
         directionTime=ENEMY_DIRECTION_INTERVAL;
       }
       directionTime=Math.max(0,directionTime-dt);
     }
-    target=targetPoint[0];const length=distance(targetPoint),step=Math.min(length,Math.max(0,dt)*moveSpeed*(heavy?.8:1)*clamp(slow,0,1));
-    const next=length>1e-8?limit(constrain([position[0]+(targetPoint[0]-position[0])*step/length,position[1],position[2]+(targetPoint[2]-position[2])*step/length])):position;
+    target=targetPoint[0];const length=distance(targetPoint),speed=moveSpeed*(heavy?.8:1)*clamp(slow,0,1);
+    let next=position;
+    if(dt>0&&length>1e-8&&speed>0){
+      const desired=Math.min(speed,smooth?Math.sqrt(2*22*length):length/dt),blend=smooth?1-Math.exp(-dt*(danger?15:8)):1;
+      stride[0]+=((targetPoint[0]-position[0])*desired/length-stride[0])*blend;
+      stride[1]+=((targetPoint[2]-position[2])*desired/length-stride[1])*blend;
+      const limitSpeed=Math.min(1,speed/(Math.hypot(...stride)||1));
+      next=limit(constrain([position[0]+stride[0]*dt*limitSpeed,position[1],position[2]+stride[1]*dt*limitSpeed]));
+    }
     velocity2d=dt>0?[(next[0]-position[0])/dt,(next[2]-position[2])/dt]:[0,0];velocity=velocity2d[0];direction=Math.sign(velocity)||direction;
-    if(step>0&&Math.hypot(next[0]-position[0],next[2]-position[2])<1e-6)targetPoint=null;
+    stride=[...velocity2d];
+    if(dt>0&&speed>0&&Math.hypot(...velocity2d)<1e-6)targetPoint=null;
     return next;
   }
   const controller={
-    reset(x=0){direction=choose();directionTime=ENEMY_DIRECTION_INTERVAL;velocity=0;velocity2d=[0,0];targetPoint=null;region=null;mode='circling';target=direction*ENEMY_MOVEMENT_LIMIT;dashCooldown=dashing=dashUses=0;},
-    walk(dt,{position,heavy=false,blocked=false,slow=1,constrain=p=>p,shots=[],walls=[],optics=[],attacker,frontGuard=false,bounds=null,moveSpeed=STEP_DISTANCE/STEP_DURATION,moveMultiplier=ENEMY_MOVE_MULTIPLIER}){
+    reset(x=0){direction=choose();directionTime=ENEMY_DIRECTION_INTERVAL;velocity=0;velocity2d=[0,0];stride=[0,0];targetPoint=null;region=null;mode='circling';target=direction*ENEMY_MOVEMENT_LIMIT;dashCooldown=dashing=dashUses=0;},
+    walk(dt,{position,heavy=false,blocked=false,slow=1,constrain=p=>p,shots=[],walls=[],optics=[],attacker,frontGuard=false,bounds=null,moveSpeed=STEP_DISTANCE/STEP_DURATION,moveMultiplier=ENEMY_MOVE_MULTIPLIER,smooth=false}){
       velocity=0;velocity2d=[0,0];
-      if(blocked){mode='idle';target=position[0];return position;}
+      if(blocked){mode='idle';target=position[0];stride=[0,0];return position;}
       const cover=defensivePosition(position,walls,optics,attacker,bounds),danger=unblockableThreat(shots,position);
-      if(bounds)return freeMove(dt,{position,bounds,moveSpeed:moveSpeed*moveMultiplier,heavy,slow,constrain,cover,danger,frontGuard});
+      if(bounds)return freeMove(dt,{position,bounds,moveSpeed:moveSpeed*moveMultiplier,heavy,slow,constrain,cover,danger,frontGuard,smooth,attacker});
       if(frontGuard&&!danger){mode='sheltering';target=position[0];return position;}
       if(cover&&!danger){
         mode='sheltering';target=cover[0];const distance=Math.hypot(cover[0]-position[0],cover[2]-position[2]),step=Math.min(distance,dt*4*ENEMY_MOVE_MULTIPLIER*clamp(slow,0,1));
@@ -127,7 +146,7 @@ export function createEnemyMovement(random=Math.random){
     if(dashing>0){
       mode='dashing';const step=Math.min(dt,dashing),travel=DASH_DISTANCE/DASH_DURATION*step*clamp(slow,0,1);
       const goal=constrain([clamp(position[0]+dashDirection[0]*travel,bounds?.minX??-ENEMY_MOVEMENT_LIMIT,bounds?.maxX??ENEMY_MOVEMENT_LIMIT),position[1],bounds?clamp(position[2]+dashDirection[2]*travel,bounds.minZ,bounds.maxZ):position[2]]);
-      dashing=Math.max(0,dashing-dt);velocity2d=dt>0?[(goal[0]-position[0])/dt,(goal[2]-position[2])/dt]:[0,0];velocity=velocity2d[0];return goal;
+      dashing=Math.max(0,dashing-dt);stride=[0,0];velocity2d=dt>0?[(goal[0]-position[0])/dt,(goal[2]-position[2])/dt]:[0,0];velocity=velocity2d[0];return goal;
     }
     return controller.walk(dt,options);
   }};

@@ -12,7 +12,7 @@ export function createGuardianPhases(scene){
   const sphere=new T.SphereGeometry(1,16,12),ring=new T.RingGeometry(.86,1,40),disk=new T.CircleGeometry(1,40),cylinder=new T.CylinderGeometry(1,1,1,12,1,true),box=new T.BoxGeometry(1,1,1),crystal=new T.OctahedronGeometry(1),leaf=new T.ConeGeometry(.45,1,4);
   let config=null,phase=1,health=[],transition=null,clock=0,wait=2,cycle=0,action=null,armor=0,attacks=0,pose={x:0,y:0,z:0,lean:0},totalDamage=0,enraged=false,comboCount=0,recoveryEnd=true;
   const hazards=[],history=[],scars=[];
-  const usesDistinct=()=>!!config&&config.village!=='nameless'&&phase>1;
+  const usesDistinct=()=>!!config&&!config.basicOnly&&config.village!=='nameless'&&phase>1;
   const color=()=>GUARDIAN_ARTS[config?.village]?.color||'#dfc58c';
   function material(opacity=.55){return new T.MeshBasicMaterial({color:color(),transparent:true,opacity,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});}
   function mesh(geo,p,scale,opacity=.55){const m=new T.Mesh(geo,material(opacity));m.position.fromArray(p);m.scale.fromArray(scale);root.add(m);return m;}
@@ -27,8 +27,8 @@ export function createGuardianPhases(scene){
   function mark(p,r=1.3,warning=1.3,damage=24){const m=warningVfx.area(p,r);hazards.push({p:[...p],r,warning,damage,age:0,m,hit:false,column:null});}
   function hit(impact,p,damage,style='guardian-area',extra={}){impact({owner:'enemy',element:config.element,style,damage:damage*(phase===3?.6:1),unreflectable:true,v:[0,-1,0],color:color(),...extra},p);}
   function makeAction(index,player,boss,fighter,automatic=false){
-    const school=GUARDIAN_ARTS[config.village]||GUARDIAN_ARTS.nameless,special=index===1?school.specials[0]:school.specials[1];
-    const type=index===0?'slam':index===2?'breath':index===3?'armor':special.type,name=index===0?'Thiên giáng chấn địa':index===2?school.beam:index===3?'Giáp hộ vệ':special.name;
+    const school=GUARDIAN_ARTS[config.village]||GUARDIAN_ARTS.nameless,special=(school.specials||GUARDIAN_ARTS.nameless.specials)[index===1?0:1];
+    const type=index===0?'slam':index===2?'breath':index===3?'armor':special.type,name=index===0?'Thiên giáng chấn địa':index===2?school.beam||'Linh thú phóng tức':index===3?'Giáp hộ vệ':special.name;
     action={type,name,age:0,target:[...player],origin:[...boss],damage:special.damage||24,definition:special,index,hits:0,lastTick:0,marks:0,damageAtStart:totalDamage,automatic};attacks++;history.push({type,name,phase,at:clock});if(history.length>30)history.shift();
     gameAudio.cast({element:config.element,rank:'S',style:'guardian-'+type});
     if(type==='slam'){action.marker=mesh(disk,[player[0],.1,player[2]],[3.5,3.5,3.5],.4);action.marker.material.color.set('#ff2626');action.marker.rotation.x=-Math.PI/2;action.marker.visible=false;action.tell=warningVfx.area(action.target,3.5);}

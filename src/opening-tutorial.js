@@ -15,7 +15,7 @@ export function openingTutorialObjective(save){
   const step=openingTutorialStep(save);
   if(step==='blessing')return {
     title:'Nhận lời phù hộ tại Ấn hồi sinh',
-    description:'Tới Ấn hồi sinh cạnh trưởng làng và nhấn E hoặc chọn Lưu tiến trình để nhận lời phù hộ trước khi đến Đồi Chuông Gió.',
+    description:'Tới Ấn hồi sinh cạnh trưởng làng và nhấn B hoặc chọn Lưu tiến trình để nhận lời phù hộ trước khi đến Đồi Chuông Gió.',
     targetVillage:'nameless',targetKind:'save',targetId:OPENING_SAVE_POINT
   };
   if(step==='treatment')return {

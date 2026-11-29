@@ -4,3 +4,4 @@ export const ADVENTURE_WALK_SPEED=5;
 export const ADVENTURE_RUN_SPEED=8;
 export const ADVENTURE_BACKWARD_SPEED=4;
 export const ENEMY_MOVE_MULTIPLIER=1.3;
+export const FIELD_ENEMY_MOVE_SPEED=5.4;

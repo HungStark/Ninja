@@ -1,3 +1,4 @@
+import {SKILL_LEVELS,requiredLevel,addBooks} from './progression.js';
 export const SHURIKEN_TYPES=[
   {id:'iron',name:'Phi tiêu sắt',damage:2,price:8,quantity:10,color:'#707983',energy:true},
   {id:'steel',name:'Phi tiêu bạc',damage:2.5,price:24,quantity:10,color:'#c3cbd5',energy:true},
@@ -77,7 +78,12 @@ export function cycleShuriken(save){const e=save.equipment,available=SHURIKEN_TY
 export const ammoCount=equipment=>Object.values(equipment.ammo).reduce((a,b)=>a+b,0);
 export function equipmentState(save){const e=save.equipment;e.bag=bestOwnedBag(e).id;return {hero:{...save.hero},armor:armorById(e.armor),armguard:armguardById(e.armguard)||ARM_GUARDS[0],bag:bagById(e.bag),shuriken:shurikenById(e.shuriken),ammo:{...e.ammo},count:ammoCount(e),available:e.ammo[e.shuriken]||0};}
 export function damageMultiplierFor(stats,element){return (stats.damageMultiplier||1)+(element==='weapon'?0:stats.elementBonuses?.[element]||0);}
-export function shopStock(village){return [...SHURIKEN_TYPES.filter(s=>village!=='nameless'||s.id!=='chakra').map(s=>({...s,kind:'shuriken'})),...ARMORS.filter(a=>a.village===village&&!a.legacy).map(a=>({...a,kind:'armor'})),...ARM_GUARDS.filter(a=>a.village===village&&!a.legacy).map(a=>({...a,kind:'armguard'})),...BAGS.filter(b=>b.price>0&&(village!=='nameless'||b.capacity<=20)).map(b=>({...b,kind:'bag'}))];}
+export function regionalBooks(village){
+  const ids=village==='nameless'?['water-barrier','fire-volley','lightning-lance']:Object.keys(SKILL_LEVELS[village]||{});
+  return ids.map(spellId=>({kind:'book',id:'book-'+spellId,spellId,level:requiredLevel(spellId),price:[45,85,145,220,320][requiredLevel(spellId)-1],name:globalThis.SealGameCore?.spells.find(s=>s.id===spellId)?.name||spellId}));
+}
+export const ownsBook=(save,id)=>save.learnedSpells.includes(id)||save.progression.books.includes(id);
+export function shopStock(village){return [...regionalBooks(village),...SHURIKEN_TYPES.filter(s=>village!=='nameless'||s.id!=='chakra').map(s=>({...s,kind:'shuriken'})),...ARMORS.filter(a=>a.village===village&&!a.legacy).map(a=>({...a,kind:'armor'})),...ARM_GUARDS.filter(a=>a.village===village&&!a.legacy).map(a=>({...a,kind:'armguard'})),...BAGS.filter(b=>b.price>0&&(village!=='nameless'||b.capacity<=20)).map(b=>({...b,kind:'bag'}))];}
 // Keep the former ten-piece price, rounded up once for the selected quantity.
 export const shurikenPrice=(item,quantity)=>Math.ceil(item.price*quantity/item.quantity);
 export function maxShurikenPurchase(save,id){
@@ -87,7 +93,7 @@ export function maxShurikenPurchase(save,id){
 export function buyEquipment(save,id,quantity=10){
   const item=shopStock(save.village).find(item=>item.id===id),e=save.equipment;if(!item)return {ok:false,reason:'Món hàng không bán tại cửa hàng này.'};
   e.bag=bestOwnedBag(e).id;
-  if(item.kind==='armor'&&e.ownedArmor.includes(id)||item.kind==='armguard'&&e.ownedArmguards.includes(id)||item.kind==='bag'&&e.ownedBags.includes(id))return {ok:false,reason:'Bạn đã sở hữu món này.'};
+  if(item.kind==='book'&&ownsBook(save,item.spellId)||item.kind==='armor'&&e.ownedArmor.includes(id)||item.kind==='armguard'&&e.ownedArmguards.includes(id)||item.kind==='bag'&&e.ownedBags.includes(id))return {ok:false,reason:'Bạn đã sở hữu món này.'};
   if(item.kind==='bag'&&item.capacity<=bestOwnedBag(e).capacity)return {ok:false,reason:'Túi hiện tại đã có sức chứa bằng hoặc lớn hơn.'};
   if(item.kind==='shuriken'&&(!Number.isSafeInteger(quantity)||quantity<1||quantity>50))return {ok:false,reason:'Chọn từ 1 đến 50 phi tiêu.'};
   const price=item.kind==='shuriken'?shurikenPrice(item,quantity):item.price;
@@ -95,6 +101,7 @@ export function buyEquipment(save,id,quantity=10){
   if(item.kind==='shuriken'&&ammoCount(e)+quantity>bagById(e.bag).capacity)return {ok:false,reason:'Túi không đủ chỗ. Hãy mua hoặc đeo túi lớn hơn.'};
   if(item.kind==='bag'&&item.capacity<ammoCount(e))return {ok:false,reason:'Túi này không chứa hết số phi tiêu đang mang.'};
   save.gold-=price;
+  if(item.kind==='book')addBooks(save,[item.spellId]);
   if(item.kind==='armor'){e.ownedArmor.push(id);e.armor=id;}
   if(item.kind==='armguard'){e.ownedArmguards.push(id);e.armguard=id;}
   if(item.kind==='bag'){e.ownedBags.push(id);e.bag=id;}

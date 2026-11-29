@@ -50,6 +50,11 @@ export function buildThatchedRuin(c,g,w,d,index){
     beam([s*w/2,h,front],[0,h+rise,front],.09);
   }
   beam([0,h+rise,-depth/2],[0,h+rise+.02,depth/2],.13);
+  const ridgeMoss=M('#73844e');
+  for(let k=0;k<5;k++){
+    const zz=(k-2)*depth*.17,patch=mesh(new T.IcosahedronGeometry(1,0),ridgeMoss,shell,-half*.23,h+rise*.8+.09,zz);
+    patch.scale.set(half*(.20+.045*(k%2)),.12,depth*.15);patch.rotation.z=Math.atan2(rise,half);patch.userData.noCollision=true;
+  }
   for(const zz of [-d/2,d/2]){
     const shape=new T.Shape();shape.moveTo(-w/2,0);shape.lineTo(w/2,0);shape.lineTo(w*.29,rise*.33);shape.lineTo(w*.22,rise*.31);shape.lineTo(w*.12,rise*.65);shape.lineTo(-w*.1,rise*.77);shape.lineTo(-w*.22,rise*.6);shape.closePath();
     mesh(new T.ExtrudeGeometry(shape,{depth:.18,bevelEnabled:false}),plaster[1],shell,0,h-.07,zz-.09);
@@ -112,18 +117,22 @@ export function buildWarCemetery(c,zone){
 }
 
 export function addWarVegetation(c,rand){
-  const {mesh,box,M}=c,g=c.group(0,0);g.name='war-scarred-vegetation';
+  const {mesh,box,M}=c,g=c.group(0,0);g.name='war-scarred-vegetation';g.userData.blocksSight=false;
   const trunk=M('#585343'),charcoal=M('#44463d'),leaf=M('#777952');
+  for(const material of [trunk,charcoal,leaf])material.userData.vegetationCutaway=true;
   const allowed=(x,z,pad)=>!c.clearCorridor(x,z,pad)&&!c.reserved(x,z,pad)&&!c.inRiver(x,z,pad)&&!c.obstacles.some(o=>Math.abs(x-o.x)<o.w+pad&&Math.abs(z-o.z)<o.d+pad);
-  const beam=(x,y,z,tx,ty,tz,r,material=trunk)=>{const delta=new T.Vector3(tx-x,ty-y,tz-z),o=mesh(new T.CylinderGeometry(r*.48,r,delta.length(),5),material,g,(x+tx)/2,(y+ty)/2,(z+tz)/2);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());return o;};
+  const beam=(parent,x,y,z,tx,ty,tz,r,material=trunk)=>{const delta=new T.Vector3(tx-x,ty-y,tz-z),o=mesh(new T.CylinderGeometry(r*.48,r,delta.length(),5),material,parent,(x+tx)/2,(y+ty)/2,(z+tz)/2);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());return o;};
   let trees=0;
-  for(let k=0;k<380&&trees<56;k++){
+  for(let k=0;k<380&&trees<24;k++){
     const x=(rand()-.5)*139,z=(rand()-.5)*139,h=2.8+rand()*4.5;if(!allowed(x,z,2.1))continue;const y=c.heightAt(x,z),a=rand()*6,lean=.3+rand()*.5;
-    beam(x,y,z,x+Math.sin(a)*lean,y+h,z+Math.cos(a)*lean,.22+rand()*.11,trees%4===0?charcoal:trunk);
-    for(let j=0;j<4;j++){const angle=a+j*2.3,py=y+h*(.48+j*.1),tx=x+Math.sin(angle)*(1.1+j*.18),tz=z+Math.cos(angle)*(1.1+j*.18);beam(x,py,z,tx,py+.6+j*.12,tz,.075);beam(tx,py+.6+j*.12,tz,tx+Math.cos(angle)*.5,py+1.2+j*.12,tz-Math.sin(angle)*.4,.036);if(trees%4===1&&j<3){const crown=mesh(new T.IcosahedronGeometry(.9,0),leaf,g,tx,py+.95,tz);crown.scale.set(1.25,.55,.9);}}
-    c.obstacle(x,z,.8,.8);trees++;
+    const large=trees%2===0,tree=new T.Group();g.add(tree);
+    tree.userData.noCollision=!large;
+    beam(tree,x,y,z,x+Math.sin(a)*lean,y+h,z+Math.cos(a)*lean,(.22+rand()*.11)*(large?1:.42),trees%4===0?charcoal:trunk).name=large?'war-tree-trunk':'war-sapling';
+    for(let j=0;j<4;j++){const angle=a+j*2.3,py=y+h*(.48+j*.1),tx=x+Math.sin(angle)*(1.1+j*.18),tz=z+Math.cos(angle)*(1.1+j*.18);beam(tree,x,py,z,tx,py+.6+j*.12,tz,large?.075:.04);beam(tree,tx,py+.6+j*.12,tz,tx+Math.cos(angle)*.5,py+1.2+j*.12,tz-Math.sin(angle)*.4,.036);if(trees%4===1&&j<3){const crown=mesh(new T.IcosahedronGeometry(.9,0),leaf,tree,tx,py+.95,tz);crown.scale.set(1.25,.55,.9);}}
+    if(large)c.obstacle(x,z,.8,.8);
+    trees++;
   }
-  for(let k=0;k<32;k++){const x=(rand()-.5)*130,z=(rand()-.5)*130;if(!allowed(x,z,1.2))continue;const y=c.heightAt(x,z);if(k%2){const log=box(g,charcoal,x,y+.18,z,.28,.3,1.8+rand());log.rotation.set(.08,rand()*6,.09);}else{const stump=mesh(new T.CylinderGeometry(.2,.38,.65,5),trunk,g,x,y+.3,z);stump.rotation.z=.13;}}
-  g.userData.deadTrees=trees;
+  for(let k=0;k<16;k++){const x=(rand()-.5)*130,z=(rand()-.5)*130;if(!allowed(x,z,1.2))continue;const y=c.heightAt(x,z);if(k%2){const log=box(g,charcoal,x,y+.18,z,.28,.3,1.8+rand());log.rotation.set(.08,rand()*6,.09);}else{const stump=mesh(new T.CylinderGeometry(.2,.38,.65,5),trunk,g,x,y+.3,z);stump.rotation.z=.13;}}
+  g.userData.deadTrees=trees;g.userData.largeTrees=Math.ceil(trees/2);
   return g;
 }

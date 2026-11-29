@@ -12,6 +12,15 @@ export function buildGabledRoof(c,g,w,d,eaveY,pitch=.44,material=c.M(c.v.roof),g
   const half=w/2+.55,rise=half*Math.tan(pitch),top=eaveY+rise;
   for(const side of [-1,1]){const panel=c.box(g,material,side*half/2,eaveY+rise/2,0,half/Math.cos(pitch)+.08,.22,d+1.2);panel.rotation.z=-side*pitch;panel.name='roof-slope';}
   c.box(g,material,0,top+.06,0,.24,.23,d+1.4).name='roof-ridge';
+  const trim=c.M(new T.Color(c.v.roof).lerp(new T.Color('#dac69a'),.28).getStyle());
+  for(const side of [-1,1]){
+    for(const t of [.37,.72,1]){
+      const band=c.box(g,trim,side*half*t,eaveY+rise*(1-t)+.115,0,t===1?.28:.16,.13,d+1.32);
+      band.rotation.z=-side*pitch;band.name='roof-tile-course';band.userData.noCollision=true;
+    }
+    const cap=c.box(g,trim,0,top+.22,side*(d/2+.56),.48,.46,.70);
+    cap.rotation.x=-side*.23;cap.name='ridge-finial';cap.userData.noCollision=true;
+  }
   if(gable){const edge=.55*Math.tan(pitch),shape=new T.Shape();shape.moveTo(-w/2,-.08);shape.lineTo(w/2,-.08);shape.lineTo(w/2,edge);shape.lineTo(0,rise);shape.lineTo(-w/2,edge);shape.closePath();const geometry=new T.ExtrudeGeometry(shape,{depth:d,bevelEnabled:false});c.mesh(geometry,gable,g,0,eaveY,-d/2).name='roof-gable';}
   return top;
 }
@@ -34,6 +43,11 @@ export function buildHouse(c,x,z,w,d,index,yaw=0){
     g.userData.noCollision=true;
     const height=(2.65+(index%3)*.16)*g.scale.y,body=box(root,timber,0,height/2-.1,0,w+.5,height+.2,d+.55);body.name='closed-house-body';body.visible=false;c.solidMesh(body,{name:'closed-house-body',stepable:false});
     obstacle(x,z,w+.8,d+.8);return root;
+  }
+  const cornerStone=c.surfaces?.stone||M('#8d9184');
+  for(const sx of [-1,1])for(const sz of [-1,1])for(let level=0;level<3;level++){
+    const block=box(g,cornerStone,sx*(w*.5-.14),.23+level*.42,sz*(d*.5-.12),level%2?.48:.72,.39,level%2?.68:.44);
+    block.name='house-corner-stone';block.userData.noCollision=true;
   }
   if(id==='earth'){
     for(let k=0;k<levels;k++)box(g,wall,0,1.4+k*2.5,0,w-k*.7,2.8,d-k*.5);
@@ -87,18 +101,27 @@ export function buildHouse(c,x,z,w,d,index,yaw=0){
 
 export function buildDistrict(c,zone,index){
   if(zone.id==='war-cemetery')return buildWarCemetery(c,zone);
+  if(zone.id==='terraces')return;
   const {id,v,group,box,cyl,mesh,M,animated}=c;
   // Place the large silhouette beside its arrival square. The square itself
   // stays open, with an unobstructed line of travel back to the village core.
   const a=Math.atan2(zone.x,zone.z),spot=c.setpieceSpot(zone),x=spot.x,z=spot.z,g=group(x,z),stone=M(id==='earth'?'#b58b5c':id==='fire'?'#544944':'#8c8c7c'),wood=M('#51483c'),roof=M(v.roof),white=M(id==='earth'?'#c8a276':'#d7d6bf'),accent=M(v.color,.35);
   const ring=(parent,r,y,material=accent)=>{const o=mesh(new T.TorusGeometry(r,.19,6,36),material,parent,0,y,0);return o;};
   const pillar=(px,pz,h=10,r=1.2,material=stone)=>cyl(g,material,px,h/2,pz,r,h,7);
-  const giantTree=(px,pz,h=23,r=3)=>{cyl(g,wood,px,h*.4,pz,r,h*.8,9);for(let k=0;k<5;k++){const a=k*2.4;const crown=mesh(sceneryGeometry('layered-crown').scale(r*2.6,r*2.6,r*2.6),M(v.tree),g,px+Math.sin(a)*r*2,h*.78+Math.cos(k)*2,pz+Math.cos(a)*r*1.6);crown.scale.y=.65;}for(let k=0;k<5;k++){const a=k*Math.PI*.4;const root=box(g,wood,px+Math.sin(a)*r*1.4,r*.5,pz+Math.cos(a)*r*1.4,r*.7,r,5);root.rotation.y=a;}};
+  const giantTree=(px,pz,h=23,r=3)=>{
+    const tree=new T.Group(),bark=wood.clone(),leaves=M(v.tree).clone();
+    tree.userData.blocksSight=false;tree.position.set(px,0,pz);g.add(tree);
+    bark.userData.vegetationCutaway=true;leaves.userData.vegetationCutaway=true;
+    cyl(tree,bark,0,h*.4,0,r,h*.8,9);
+    for(let k=0;k<5;k++){
+      const a=k*2.4,crown=mesh(sceneryGeometry('layered-crown').scale(r*2.6,r*2.6,r*2.6),leaves,tree,Math.sin(a)*r*2,h*.78+Math.cos(k)*2,Math.cos(a)*r*1.6);
+      crown.scale.y=.65;
+      const rootAngle=k*Math.PI*.4;
+      box(tree,bark,Math.sin(rootAngle)*r*1.4,r*.5,Math.cos(rootAngle)*r*1.4,r*.7,r,5).rotation.y=rootAngle;
+    }
+  };
   const mill=(px,pz,h=10)=>{mesh(new T.ConeGeometry(2.2,h,8),white,g,px,h/2,pz);const rotor=new T.Group();rotor.position.set(px,h-1,pz+1.2);g.add(rotor);for(let k=0;k<4;k++){const arm=new T.Group();arm.rotation.z=k*Math.PI/2;rotor.add(arm);box(arm,wood,0,2.7,0,.18,6,.14);box(arm,white,.5,2.9,0,1.1,3.3,.08);}animated.push({kind:'windmill',mesh:rotor});};
   const portal=(h=12)=>{for(const s of [-1,1]){pillar(s*4,0,h,1,white);box(g,roof,s*1.8,h+.2,0,5.4,.5,1.5).rotation.z=s*.1;}box(g,roof,0,h+1,0,11,.5,2);};
-  if(zone.id==='terraces'){
-    g.name='walkable-terraces';for(let k=0;k<5;k++){const w=16-k*1.5,zz=-k*2.7,top=.43+k*.8,bottom=Math.min(-.5,...[-1,1].flatMap(sx=>[-1,1].map(sz=>c.heightAt(x+sx*w/2,z+zz+sz*1.9)-g.position.y)))-.1,body=box(g,M('#80765d'),0,(top+bottom)/2,zz,w,top-bottom,3.8),soil=box(g,M('#898366'),0,top,zz,w-.4,.12,3.5);c.solidMesh?.(body,{name:'terrace-wall'});c.solidMesh?.(soil,{name:'terrace-soil'});for(let j=0;j<7;j++){if((j+k)%4===0)continue;const row=box(g,M('#756e4c'),-6+j*1.8,.61+k*.8,zz,.08,.24,1.8+(j%3)*.3);row.rotation.y=.07*Math.sin(j+k);}}return;
-  }
   if(zone.id==='old-bridge'){
     g.name='ruined-stone-bridge';for(let k=0;k<11;k++){const t=k/10,h=2+Math.sin(t*Math.PI)*3,deck=box(g,k%3?stone:M('#70735f'),Math.sin(k)*.08,h,-10+k*2,4.8,.6,2.1);c.solidMesh?.(deck,{name:'stone-bridge-deck'});for(const s of [-1,1]){if((k+(s===1?1:0))%4===1)continue;const rail=box(g,stone,s*2.4,h+.4,-10+k*2,.35,k%3===0?.45:1.1,1.7);rail.rotation.z=s*(k%3)*.07;c.solidMesh?.(rail,{name:'stone-bridge-rail',stepable:false});}if(k%2===0)box(g,M('#62694b'),1.65,.32+h,-10+k*2,.7,.035,1.4);}for(const s of [-1,1]){const pier=cyl(g,stone,0,2,s*7,1,4,7);c.solidMesh?.(pier,{name:'stone-bridge-pier'});}return;
   }
@@ -170,7 +193,7 @@ export function buildDistrict(c,zone,index){
     if(index===3){portal(12);const lightning=new T.Group();g.add(lightning);for(let k=0;k<5;k++){const bolt=box(lightning,accent,Math.sin(k*2)*1.3,9+k*1.6,0,.35,2.8,.35);bolt.rotation.z=k%2?.6:-.6;}animated.push({kind:'pulse',mesh:lightning});}
   }
   if(id==='wood'){
-    if(index===0){giantTree(0,0,32,4.3);for(let k=0;k<4;k++){const root=box(g,wood,-9+k*6,3,1,1.5,4,7);root.rotation.z=(k-1.5)*.5;}}
+    if(index===0){giantTree(0,0,32,4.3);for(let k=0;k<4;k++){const root=box(g,wood,-9+k*6,3,1,1.5,4,7);root.userData.blocksSight=false;root.rotation.z=(k-1.5)*.5;}}
     if(index===1){for(let k=0;k<5;k++){cyl(g,M('#c5b68c'),-7+k*3.5,1.8,0,.45,3.6,6);const cap=mesh(new T.SphereGeometry(2.5,10,6,0,Math.PI*2,0,Math.PI/2),M(k%2?'#91ac7b':'#829f96',.15),g,-7+k*3.5,3.4,0);cap.scale.y=.55;}}
     if(index===2){giantTree(-6,0,19,2.5);giantTree(6,0,21,2.8);box(g,wood,0,9,1,15,.5,3);for(const s of [-1,1])box(g,wood,0,10,s*1.5,15,.15,.12);}
     if(index===3){for(let k=0;k<7;k++){const a=k/7*Math.PI*2;pillar(Math.sin(a)*6,Math.cos(a)*6,7,1.3);mesh(new T.IcosahedronGeometry(2.4,0),M(v.tree),g,Math.sin(a)*6,7.5,Math.cos(a)*6);}const heart=mesh(new T.OctahedronGeometry(2),accent,g,0,5,0);animated.push({kind:'float',mesh:heart,base:5});}
@@ -189,6 +212,6 @@ export function buildDistrict(c,zone,index){
   }
 }
 
-export function buildBoss(c,boss){
- const g=c.group(boss.x,boss.z),body=buildGuardianBeast(c);body.scale.setScalar(1.9);g.add(body);c.animated.push({kind:'boss',mesh:body,base:0});const arena=c.mesh(new T.RingGeometry(8.5,8.65,64),c.M(c.v.color,.25),g,0,.08,0);arena.rotation.x=-Math.PI/2;return {root:g,body};
+export function buildBoss(c,boss,scale=1){
+ const g=c.group(boss.x,boss.z),body=buildGuardianBeast(c);body.scale.setScalar(1.9*scale);g.add(body);c.animated.push({kind:'boss',mesh:body,base:0});const arena=c.mesh(new T.RingGeometry(8.5,8.65,64),c.M(c.v.color,.25),g,0,.08,0);arena.rotation.x=-Math.PI/2;return {root:g,body};
 }

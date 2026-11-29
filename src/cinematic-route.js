@@ -7,7 +7,8 @@ export const CINEMATIC_ROUTE=gameLanguage()==='en'?en:vi;
 export const SIDE_REWARD=60;
 // Openers, turning points and resolutions. Intermediary instructions keep the play camera.
 const storyScenes={nameless:[0,1,2,3],water:[0,4,6,7],fire:[0,1,2,3,4,5],lightning:[0,2],wind:[0,2,3,4],earth:[0,3,4],wood:[0,1,2,3],ice:[0,2,3,4,6,7],light:[0,3,4,5],dark:[0,2,4,5,6,8,9]};
-export const isStoryScene=event=>!!event&&storyScenes[event.village]?.includes(event.step)===true;
+const storyDuels=new Set(['fire-general','wind-eagle','invasion-vanguard']);
+export const isStoryScene=event=>!!event&&(event.battle?!!event.storyBoss||storyDuels.has(event.battle):storyScenes[event.village]?.includes(event.step)===true&&(!!event.script||!!event.recruit||!!STORY_REVEALS[event.village+':'+event.step]));
 export const STORY_REVEALS={
   'water:7':{
     target:'water-chakra-device',
@@ -19,7 +20,7 @@ export const STORY_REVEALS={
     memory:{shot:'thought',before:[{shot:'thought',seconds:.7}]}
   }
 };
-export const isMajorBattle=battle=>['boss','intro-trio','guardian-order','village-event'].includes(battle.kind)||battle.guardianChain===true;
+export const isMajorBattle=battle=>['boss','intro-trio','lotus-duel'].includes(battle.kind)||!!battle.storyBoss||!!battle.storyBeast||storyDuels.has(battle.storyBattle);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=140);
 
 export function readCinematicSides(raw){

@@ -2,7 +2,7 @@ import {queryWaterway,waterFootprintDry,nearestDryWaterPoint} from './water-netw
 import * as T from 'three';
 import {REGIONS,regionMetrics,terrainHeight,riverAt,waterwayAt,waterDepthAt} from './adventure-world.js';
 import {buildHouse,buildGabledRoof} from './adventure-landmarks.js';
-import {setVillagePads,insidePlot,FIRE_PRISON_SITE,FIRE_MOTHER_SITE,FIRE_MEDICINE_SITE} from './village-zoning.js';
+import {insidePlot,FIRE_PRISON_SITE,FIRE_MOTHER_SITE,FIRE_MEDICINE_SITE} from './village-zoning.js';
 import {createFirePrison} from './fire-prison.js';
 import {islandOccupied} from './island-occupation.js';
 
@@ -48,11 +48,9 @@ export function planVillageCivic(id){
   const clinics=['school','hall'].map((kind,index)=>{const campus=campuses[kind],w=7,d=6.5,yaw=campus.yaw,swap=Math.abs(Math.sin(yaw))>.5;return {kind:'clinic',id:id+'-clinic-'+index,...civicPoint(campus,15,campus.d/2+7),w,d,yaw,floors:1,reserveW:swap?d:w,reserveD:swap?w:d};});
   const plots=[...Object.values(campuses),...clinics],removed=region.zones.filter(z=>!['great-cave','cave-crystals','heart-tree-house'].includes(z.id)&&plots.some(p=>overlapsLandmark(p,z)));
   const removedIds=new Set(removed.map(z=>z.id)),visible=region.zones.filter(z=>!removedIds.has(z.id));if(!visible.length)throw Error('No remaining village landmarks: '+id);
-  // Grade only the civic estates. Houses and surviving landmarks keep their
-  // terrain; a twelve-unit apron makes every estate gate approachable.
+  // Keep foundations above the surrounding ground or riverbank.
   for(const p of plots){const samples=[];for(const a of [-1,0,1])for(const b of [-1,0,1])samples.push(terrainHeight(id,p.x+a*p.reserveW/2,p.z+b*p.reserveD/2));p.base=Math.max(...samples)+.08;}
   campuses.hall.base=campuses.military.base=Math.max(campuses.hall.base,campuses.military.base);
-  setVillagePads(id,[...plots]);
   const angle=campuses.school.yaw,resCenter=rotate(0,52,angle),swap=Math.abs(Math.sin(angle))>.5,residential={...resCenter,w:264,d:160,yaw:angle,reserveW:swap?160:264,reserveD:swap?264:160};
   const intersectArea=p=>Math.max(0,Math.min(residential.x+residential.reserveW/2,p.x+p.reserveW/2)-Math.max(residential.x-residential.reserveW/2,p.x-p.reserveW/2))*Math.max(0,Math.min(residential.z+residential.reserveD/2,p.z+p.reserveD/2)-Math.max(residential.z-residential.reserveD/2,p.z-p.reserveD/2));
   residential.area=residential.w*residential.d-plots.reduce((sum,p)=>sum+intersectArea(p),0);
@@ -110,7 +108,7 @@ let namelessClinics=null;
 export function planNamelessClinics(){
   if(namelessClinics)return namelessClinics;
   namelessClinics=[[-30,6]].map(([x,z],index)=>{const w=7,d=6.5,base=Math.max(...[-1,1].flatMap(a=>[-1,1].map(b=>terrainHeight('nameless',x+a*w/2,z+b*d/2))))+.08;return {kind:'clinic',id:'nameless-clinic-'+index,x,z,w,d,yaw:0,floors:1,reserveW:w,reserveD:d,base,healer:{x,z:z+d/2+1.5,y:base}};});
-  setVillagePads('nameless',namelessClinics);return namelessClinics;
+  return namelessClinics;
 }
 export function buildSmallClinics(c,clinics){for(const clinic of clinics)building(c,clinic,'clinic');return clinics.map(clinic=>({kind:'clinic',id:clinic.id,...clinic.healer,label:'Y Tá'}));}
 

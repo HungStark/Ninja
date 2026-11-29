@@ -13,7 +13,7 @@ assert.equal(PLOT.chapters.length,5);assert.ok(PLOT.opening.slice(0,-1).every(([
 assert.equal(canTravel(save,'water').allowed,false);promiseMother(save);chooseStarter(save,'fire-volley');resolveBattle(save,{kind:'intro-trio',village:'nameless'},true);assert.ok(save.story.sealCore);assert.ok(save.story.questItems.includes('nameless:seal-core'));reportGuardian(save);assert.equal(canTravel(save,'water').allowed,true);assert.equal(canTravel(save,'fire').allowed,false);
 const battles=[];let stepCount=0;
 for(const id of PLOT_ORDER){
-  if(id==='wind'){save.village='nameless';assert.ok(canSignTreaty(save));assert.ok(signTreaty(save));assert.equal(campaignStage(save),'homecoming');assert.equal(canTravel(save,'wind').allowed,false);save.story.homecomingDone=true;}
+  if(id==='wind'){assert.equal(save.village,'lightning');assert.equal(save.campaign.treatySigned,false);assert.equal(save.story.homecomingDone,false);assert.equal(campaignObjective(save).targetVillage,'wind');}
   assert.equal(canTravel(save,id).allowed,true,id+' is unlocked in narrative order');save.village=id;
   assert.equal(campaignObjective(save).targetVillage,id);
   while(currentVillageEvent(save)){
@@ -28,8 +28,8 @@ for(const id of PLOT_ORDER){
     if(event.recruit)assert.ok(companionPresent(save));if(event.separate)assert.equal(companionPresent(save),false);if(event.reconcile)assert.ok(companionPresent(save));
     save=load(save);assert.ok(save);assert.equal(save.story.villageEvents[id],event.step+1);assert.ok(save.gold>=gold);stepCount++;
   }
-  if(WAR_VILLAGES.includes(id)){assert.ok(orderGuardianGuards(save));resolveBattle(save,{kind:'boss',village:id},true);assert.equal(campaignObjective(save).targetKind,'npc');assert.ok(negotiatePeace(save,id));assert.equal(negotiatePeace(save,id),false);}
-  else{assert.equal(orderGuardianGuards(save),false);assert.equal(requiresGuardBattle(save,{kind:'village-guard',village:id}),false);assert.equal(save.bosses[id],undefined,'later chiefs have no prior victory');assert.equal(campaignObjective(save).targetKind,'npc');if(id==='earth'){assert.equal(acceptAlliance(save,id),false);assert.equal(canTravel(save,'wood').allowed,false);resolveBattle(save,{kind:'boss',village:id,friendlyTrial:true},true);}assert.ok(acceptAlliance(save,id));assert.equal(acceptAlliance(save,id),false);assert.equal(negotiatePeace(save,id),false,'later alliance role replaces seal collection');}
+  if(WAR_VILLAGES.includes(id)){assert.ok(orderGuardianGuards(save));resolveBattle(save,{kind:'boss',village:id},true);assert.ok(save.story.peaceSeals.includes(id));assert.equal(negotiatePeace(save,id),false);}
+  else{assert.equal(orderGuardianGuards(save),false);assert.equal(requiresGuardBattle(save,{kind:'village-guard',village:id}),false);assert.equal(save.bosses[id],undefined,'later chiefs have no prior victory');if(id==='earth')assert.equal(campaignObjective(save).targetKind,'npc');if(id==='earth'){assert.equal(acceptAlliance(save,id),false);assert.equal(canTravel(save,'wood').allowed,false);resolveBattle(save,{kind:'boss',village:id,friendlyTrial:true},true);}if(id==='earth')assert.ok(acceptAlliance(save,id));assert.ok(save.story.alliances.includes(id));assert.equal(acceptAlliance(save,id),false);assert.equal(negotiatePeace(save,id),false,'later alliance role replaces seal collection');}
   save=load(save);assert.ok(save);
 }
 assert.deepEqual(save.story.peaceSeals,WAR_VILLAGES);assert.deepEqual(save.story.alliances,ALLIANCE_VILLAGES);assert.equal(campaignStage(save),'invasion');assert.ok(invasionAvailable(save));save.village='nameless';

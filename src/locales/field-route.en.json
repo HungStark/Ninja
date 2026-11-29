@@ -5,7 +5,7 @@
    {
     "mode": "hold",
     "label": "Pull the stranded villager up",
-    "description": "Find the rescue rope at Echo Bridge. Press E and stay close while you pull the villager up.",
+    "description": "Find the rescue rope at Echo Bridge. Press H and stay close while you pull the villager up.",
     "name": "Stranded villager",
     "seconds": 4,
     "model": "net",
@@ -68,7 +68,7 @@
    {
     "mode": "chase",
     "label": "Catch up with the saboteur",
-    "description": "Press E to give chase. Catch up, or meet the runner at the end of the path.",
+    "description": "Press H to give chase. Catch up, or meet the runner at the end of the path.",
     "name": "Saboteur",
     "distance": 20,
     "offset": [

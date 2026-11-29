@@ -79,7 +79,7 @@ export function buildBiome(c,routes){
 
     for(let k=0;k<22;k++){const z=-118+k*11,w=riverAt(id,z),side=k%2?1:-1,rawX=w.x+side*(w.width+2),point=waterFootprintDry(rawX,z,{w:5,d:4,padding:.5})?{x:rawX,z}:nearestDryWaterPoint(rawX,z,{w:5,d:4,padding:.5,valid:(x,z)=>!c.clearCorridor(x,z,4)});if(!point||c.clearCorridor(point.x,point.z,4))continue;const x=point.x,pz=point.z,y=heightAt(x,pz);const g=new T.Group();g.name='fishing-shed';g.position.set(x,y,pz);g.userData.footprint={x,z:pz,w:5,d:4,yaw:0};land.add(g);for(const sx of [-1,1])cyl(g,M('#625b48'),sx*2,1.45,0,.1,4.1,6);box(g,M('#bba87c'),0,3.5,0,5,.16,3);for(let j=0;j<7;j++)beam(g,M('#817f66'),new T.Vector3(-2+j*.65,.4,.1),new T.Vector3(-2+j*.65,2.4,.1),.025);for(let j=0;j<6;j++){const fish=mesh(new T.OctahedronGeometry(.23),M('#a2bbb7'),g,-1.7+j*.62,1.3+Math.sin(j)*.2,.2);fish.scale.set(.5,1.4,.4);}for(let j=0;j<3;j++)cyl(g,M('#877457'),j*.8-1,.3,1.1,.38,.6,8);}
   }
-  if(id==='ice'){const sea=box(land,M('#9ec9d6'),0,-.64,116,280,.1,56);sea.name='polar-frozen-sea';for(let k=0;k<28;k++){const x=-127+k*9.3,z=94+(k%4)*11;if(c.clearCorridor(x,z,5))continue;const ice=mesh(new T.DodecahedronGeometry(2.5+k%3),M(k%2?'#cde2e7':'#a9cfdb'),land,x,.5,z);ice.scale.set(1,1+k%3*.6,1.5);} }
+  if(id==='ice'){const sea=box(land,M('#9ec9d6'),0,-.025,116,280,.1,56);sea.name='polar-frozen-sea';for(let k=0;k<28;k++){const x=-127+k*9.3,z=94+(k%4)*11;if(c.clearCorridor(x,z,5))continue;const ice=mesh(new T.DodecahedronGeometry(2.5+k%3),M(k%2?'#cde2e7':'#a9cfdb'),land,x,.5,z);ice.scale.set(1,1+k%3*.6,1.5);} }
   if(id==='earth'){
     const g=new T.Group();g.name='earth-cave-sealed-entrance';land.add(g);const y=heightAt(0,-14),stone=M('#716755');
     mesh(new T.TorusGeometry(4,1.1,7,20,Math.PI),stone,g,0,y+.8,-14);
@@ -88,7 +88,7 @@ export function buildBiome(c,routes){
     box(g,stone,0,y+1,-19,9,5,5);
     fixtures.push({kind:'interior-enter',id:'earth-cave',x:0,z:-11.2,y:heightAt(0,-11.2),label:'Vào Đại Hang Địa Tâm'});
   }
-  if(id==='earth')for(let k=0;k<50;k++){const a=k*2.4,r=28+(k%7)*14,x=Math.sin(a)*r,z=Math.cos(a)*r;if(c.clearCorridor(x,z,4)||Math.hypot(x,z+14)<14)continue;const rock=mesh(new T.DodecahedronGeometry(2+k%3,0),M(k%2?'#9b7e5e':'#83735c'),land,x,heightAt(x,z)+1,z);rock.scale.set(1,1.1+k%3*.35,1);c.obstacle(x,z,4,4);}
+  if(id==='earth')for(let k=0;k<50;k++){const a=k*2.4,r=28+(k%7)*14,x=Math.sin(a)*r,z=Math.cos(a)*r;if(c.clearCorridor(x,z,4)||Math.hypot(x,z+14)<14)continue;const rock=mesh(new T.DodecahedronGeometry(2+k%3,0),M(k%2?'#9b7e5e':'#83735c'),land,x,heightAt(x,z)+1,z);rock.scale.set(1,1.1+k%3*.35,1);rock.userData.blocksSight=false;c.obstacle(x,z,4,4);}
   if(id==='nameless'){
     for(const [x,z] of [[-10,16],[13,-15],[-34,-11],[35,29],[-41,35],[24,-45]]){const y=heightAt(x,z),rim=mesh(new T.TorusGeometry(2.4,.22,5,24),M('#615c4a'),land,x,y+.05,z);rim.rotation.x=Math.PI/2;const scar=mesh(new T.CircleGeometry(2.3,20),M('#494a3e'),land,x,y+.03,z);scar.rotation.x=-Math.PI/2;for(let k=0;k<6;k++){const a=k*2.4,chip=mesh(new T.DodecahedronGeometry(.4),M('#797766'),land,x+Math.sin(a)*3,y+.25,z+Math.cos(a)*3);chip.scale.y=.5;}}
   }

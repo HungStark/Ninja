@@ -1,5 +1,6 @@
 import {actorHitPadding} from './combat-size.js';
 import * as T from 'three';
+import {insideSpellZone,projectIntoSpellZone} from './field-spell-zones.js';
 import {PROJECTILE_SPEED_MULTIPLIER} from './game-pace.js';
 import { vfxToon } from './vfx-materials.js';
 
@@ -13,9 +14,10 @@ const hash=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)
 // Mature plant height follows the arena gate. Growth only scales these models
 // down; the forest and its attacks share the same real plant transforms.
 export class WoodGarden {
-  constructor(scene,floor,intersect=()=>null,gateHeight=8,{gardenBounds=()=>null}={}){
+  constructor(scene,floor,intersect=()=>null,gateHeight=8,{gardenBounds=()=>null,domainModels}={}){
     this.scene=scene;this.floor=floor;this.intersect=intersect;this.gardens=[];this.attacks=[];this.clouds=[];this.walnuts=[];this.bindings=[];this.serial=0;this.gateHeight=gateHeight;this.maxPlantHeight=gateHeight*.75;
     this.gardenBounds=gardenBounds;
+    this.domainModels=domainModels;
     this.geo={sphere:new T.IcosahedronGeometry(1,1),stem:new T.CylinderGeometry(1,1,1,7),cone:new T.ConeGeometry(1,1,7),leaf:new T.OctahedronGeometry(1),nut:new T.SphereGeometry(1,18,12)};
     this.mat={bark:vfxToon('#795235'),nut:vfxToon('#b58b50'),ridge:vfxToon('#6d482d'),stem:vfxToon('#438a47'),leaf:vfxToon('#75b94d'),bamboo:vfxToon('#92bd52'),node:vfxToon('#d0ce75'),petal:vfxToon('#b76bb6'),mouth:vfxToon('#3f153f'),poison:vfxToon('#b1e84b')};
     this.mat.canopyDark=vfxToon('#4d863c');this.mat.canopyLight=vfxToon('#8ab954');
@@ -28,19 +30,29 @@ export class WoodGarden {
   mesh(root,kind,mat,p=[0,0,0],s=[1,1,1]){const m=new T.Mesh(this.geo[kind],this.mat[mat]||mat);m.position.fromArray(p);m.scale.fromArray(s);m.castShadow=m.receiveShadow=true;root.add(m);return m;}
   segment(mesh,a,b,r){const d=sub(b,a);mesh.position.fromArray(mul(add(a,b),.5));mesh.scale.set(r,Math.hypot(...d),r);mesh.quaternion.setFromUnitVectors(up,new T.Vector3(...unit(d)));}
   garden(owner){return this.gardens.find(g=>g.owner===owner);}
-  ready(owner){const g=this.garden(owner);return !!g&&g.age+1e-6>=g.readyAt;}
+  ready(owner,pos){const g=this.garden(owner);return !!g&&g.age+1e-6>=g.readyAt&&(!pos||insideSpellZone(g.region,pos));}
   growth(owner){const g=this.garden(owner);return g?clamp((g.age-g.readyAt)/Math.max(.001,g.spell.growthTime-g.readyAt)):0;}
   multiplier(owner){return 1+2*this.growth(owner);}
   scale(owner){return .28+.72*Math.sqrt(this.growth(owner));}
-  canCast(owner,spell){return spell.style==='woodseed'?!this.garden(owner):!spell.requiresGarden||this.ready(owner);}
+  canCast(owner,spell,pos){return spell.style==='woodseed'?!this.garden(owner):!spell.requiresGarden||this.ready(owner,pos);}
   empower(owner,spell){
     if(spell.element!=='wood'||spell.style==='woodseed')return spell;
     const growth=this.growth(owner),power=1+2*growth;
     return {...spell,damage:spell.damage*power,shield:Math.round(spell.shield*power),duration:spell.duration?spell.duration+2*growth:undefined,controlDuration:spell.controlDuration?spell.controlDuration+4*growth:undefined,treePower:power,plantScale:this.scale(owner),growth,poisonRadius:2+(MAX_POISON_RADIUS-2)*growth};
   }
-  plantModel(kind,heightLimit=Infinity,sizeVariation=1){
+  plantModel(kind,heightLimit=Infinity,sizeVariation=1,domain=false){
     const root=new T.Group(),parts={};
-    if(kind==='flower'){
+    const prefabName={flower:'DomainBloom',vine:'DomainVine',bamboo:'DomainBamboo',walnut:'DomainWalnut'}[kind];
+    const prefab=domain&&this.domainModels?.get(prefabName);
+    if(prefab){
+      const model=prefab.clone(true);
+      model.position.set(0,0,0);root.add(model);
+      model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+      if(kind==='flower'){
+        parts.head=model.getObjectByName('DomainBloomHead');parts.petals=[];
+        parts.exhale=this.mesh(parts.head,'sphere',this.mist,[0,0,.7],[.5,.5,.9]);parts.exhale.visible=false;
+      }
+    }else if(kind==='flower'){
       this.mesh(root,'stem','stem',[0,.9,0],[.1,1.8,.1]);
       for(let i=0;i<5;i++){const a=i*2.4,m=this.mesh(root,'leaf','leaf',[Math.cos(a)*.4,.35+i*.25,Math.sin(a)*.4],[.5,.12,.2]);m.rotation.z=Math.cos(a)*.4;}
       const head=this.group(root);head.position.y=1.9;parts.head=head;parts.petals=[];
@@ -57,13 +69,6 @@ export class WoodGarden {
         for(let j=1;j<6;j++)this.mesh(root,'stem','node',[x,j*h/6,z],[.11,.065,.11]);
         for(let j=0;j<4;j++){const a=j*2.4+i;const m=this.mesh(root,'leaf','leaf',[x+Math.cos(a)*.4,h*.6+j*.14,z+Math.sin(a)*.3],[.48,.055,.12]);m.rotation.z=Math.cos(a)*.4;}
       }
-      parts.sprigs=[];parts.volleyOrigins=[];
-      for(let i=0;i<3;i++){
-        const a=i*2.4+.4,origin=[Math.cos(a)*.8,2.3+i*.24,Math.sin(a)*.65],sprig=this.group(root);
-        const branch=this.mesh(sprig,'stem','bloom');this.segment(branch,[0,origin[1]-.25,0],origin,.035);
-        for(let j=0;j<2;j++){const leaf=this.mesh(sprig,'leaf','bloom',add(origin,[(j?1:-1)*.16,.08+j*.12,0]),[.4,.07,.13]);leaf.rotation.z=(j?1:-1)*.45;}
-        parts.sprigs.push(sprig);parts.volleyOrigins.push(origin);sprig.visible=false;
-      }
     }else{
       this.mesh(root,'stem','bark',[0,1.3,0],[.23,2.6,.23]);
       parts.canopy=[];
@@ -75,42 +80,60 @@ export class WoodGarden {
       parts.canopy.push(this.mesh(root,'sphere','canopyLight',[.08,3.85,-.08],[.5,.42,.48]));
       for(let i=0;i<5;i++){const a=i*2.4;this.mesh(root,'nut','nut',[Math.cos(a)*.85,2.6,Math.sin(a)*.85],[.14,.18,.14]);}
     }
+    if(kind==='bamboo'){
+      parts.sprigs=[];parts.volleyOrigins=[];
+      for(let i=0;i<3;i++){
+        const a=i*2.4+.4,origin=[Math.cos(a)*.8,2.3+i*.24,Math.sin(a)*.65],sprig=this.group(root);
+        const branch=this.mesh(sprig,'stem','bloom');this.segment(branch,[0,origin[1]-.25,0],origin,.035);
+        for(let j=0;j<2;j++){const leaf=this.mesh(sprig,'leaf','bloom',add(origin,[(j?1:-1)*.16,.08+j*.12,0]),[.4,.07,.13]);leaf.rotation.z=(j?1:-1)*.45;}
+        parts.sprigs.push(sprig);parts.volleyOrigins.push(origin);sprig.visible=false;
+      }
+    }
     root.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(root),height=bounds.max.y-bounds.min.y;
     const swayReach=Math.hypot(Math.max(Math.abs(bounds.min.x),Math.abs(bounds.max.x)),Math.max(Math.abs(bounds.min.z),Math.abs(bounds.max.z)))*.1;
     const normalize=Math.min(this.maxPlantHeight*(kind==='vine'?.82:kind==='flower'?.94:kind==='walnut'?.95:1)*sizeVariation/height,heightLimit/(height+swayReach));root.scale.setScalar(normalize);parts.normalization=normalize;
     return {root,parts,height:height*normalize};
   }
-  sow(owner,spell,pos,actors){
-    const victim=actors.find(a=>a.owner!==owner&&a.fighter.hp>0)||actors.find(a=>a.owner!==owner),zones=this.gardenBounds(owner),axis=zones?[0,0,owner==='player'?-1:1]:unit([victim.pos[0]-pos[0],0,victim.pos[2]-pos[2]]),side=[-axis[2],0,axis[0]],root=this.group();
+  sow(owner,spell,pos,actors,aimPoint,region){
+    const victim=actors.find(a=>a.owner!==owner&&a.fighter.hp>0)||actors.find(a=>a.owner!==owner)||{pos:aimPoint||add(pos,[0,0,-8])},zones=this.gardenBounds(owner),onMap=this.scene.userData.fieldCombat,axis=zones?[0,0,owner==='player'?-1:1]:unit([victim.pos[0]-pos[0],0,victim.pos[2]-pos[2]]),side=[-axis[2],0,axis[0]],root=this.group();
     const plants=[],walnutPosition=add(add(pos,mul(axis,5.5)),mul(side,3.1));
     // Scatter around the opponent. Keep the foreground plants below waist
     // height so the forest does not obscure the opponent from the caster.
     for(let i=0;i<36;i++){
       let p,spacing=-1;
-      if(zones){
+      if(region){
+        let best=0;
+        for(let attempt=0;attempt<28;attempt++){
+          const index=i+attempt*36,angle=index*2.39996,radial=2.3+(region.radius-5.6)*Math.sqrt(hash(index+173));
+          const candidate=[region.center[0]+Math.cos(angle)*radial,0,region.center[2]+Math.sin(angle)*radial];
+          const gap=plants.reduce((nearest,plant)=>Math.min(nearest,distance(candidate,plant.p)),distance(candidate,walnutPosition));
+          if(!p||gap>best){p=candidate;best=gap;}
+          if(gap>=2.3)break;
+        }
+      }else if(zones){
         const b=zones.opponent,row=Math.floor(i/9),column=i%9,t=(row+.5+(hash(i+117)-.5)*.5)/4;
         p=[b.minX+(column+.5+(hash(i+51)-.5)*.7)/9*(b.maxX-b.minX),0,owner==='player'?b.maxZ-t*(b.maxZ-b.minZ):b.minZ+t*(b.maxZ-b.minZ)];
       }
-      for(let attempt=0;!zones&&attempt<96;attempt++){
+      for(let attempt=0;!region&&!zones&&attempt<96;attempt++){
         const angle=(i%4+hash(i*193+attempt*2+8))*Math.PI/2;
         const radius=i===0?.165:Math.sqrt(.32*.32+hash(i*193+attempt*2+9)*(1-.32*.32));
         const candidate=add(add(victim.pos,mul(side,Math.cos(angle)*radius*10)),mul(axis,Math.sin(angle)*radius*11));
-        if(Math.abs(candidate[0])>13||candidate[2]<-37||candidate[2]>21)continue;
+        if(!onMap&&(Math.abs(candidate[0])>13||candidate[2]<-37||candidate[2]>21))continue;
         const gap=plants.reduce((nearest,plant)=>Math.min(nearest,distance(candidate,plant.p)),distance(candidate,walnutPosition));
         if(gap>spacing){p=candidate;spacing=gap;}
         if(gap>=2.05)break;
       }
       p??=add(victim.pos,mul(side,i%4<2?5:-5));
       const foreground=zones?i<18:(p[0]-victim.pos[0])*axis[0]+(p[2]-victim.pos[2])*axis[2]<0;
-      plants.push({kind:['flower','vine','bamboo'][i%3],p,foreground,sizeVariation:foreground?1:i===0?.95:.58+.42*hash(i+277),heightLimit:foreground?(victim.height??3)*.5:Infinity,landAt:1.05+(i%4)*.09});
+      plants.push({kind:['flower','vine','bamboo'][i%3],p,foreground,sizeVariation:region?.65+.35*hash(i+277):foreground?1:i===0?.95:.58+.42*hash(i+277),heightLimit:region?4.4:foreground?(victim.height??3)*.5:Infinity,landAt:1.05+(i%4)*.09});
     }
     if(zones){walnutPosition[0]=owner==='player'?zones.own.maxX:zones.own.minX;walnutPosition[2]=owner==='player'?zones.own.maxZ:zones.own.minZ;}
     plants.push({kind:'walnut',p:walnutPosition,landAt:.7});
     let readyAt=0;
     plants.forEach((plant,i)=>{
-      plant.p[0]=Math.max(-13,Math.min(13,plant.p[0]));plant.p[2]=Math.max(-37,Math.min(21,plant.p[2]));plant.p[1]=this.floor(plant.p[0],plant.p[2]);plant.seed=this.mesh(root,'sphere','nut',pos,[.11,.15,.11]);
+      if(!onMap&&!region){plant.p[0]=Math.max(-13,Math.min(13,plant.p[0]));plant.p[2]=Math.max(-37,Math.min(21,plant.p[2]));}plant.p[1]=this.floor(plant.p[0],plant.p[2]);plant.seed=this.mesh(root,'sphere','nut',pos,[.11,.15,.11]);
       plant.seedOrigin=add(pos,mul(side,(i%3-1)*.2));plant.launchAt=i===plants.length-1?0:(i%9)*.025;
-      const model=this.plantModel(plant.kind,plant.heightLimit,plant.sizeVariation);plant.model=model.root;plant.parts=model.parts;plant.height=model.height;plant.pulse=0;plant.exhaleTime=0;plant.model.visible=false;
+      const model=this.plantModel(plant.kind,plant.heightLimit,plant.sizeVariation,!!region);plant.model=model.root;plant.parts=model.parts;plant.height=model.height;plant.pulse=0;plant.exhaleTime=0;plant.model.visible=false;
       if(zones){
         const b=plant.kind==='walnut'?zones.own:zones.opponent,box=new T.Box3().setFromObject(plant.model);
         let reach=Math.hypot(Math.max(Math.abs(box.min.x),Math.abs(box.max.x)),Math.max(Math.abs(box.min.z),Math.abs(box.max.z)))+plant.height*.14+.12;
@@ -137,7 +160,7 @@ export class WoodGarden {
         flower.p[1]=this.floor(flower.p[0],flower.p[2]);flower.anchor.position.fromArray(flower.p);
       });
     }
-    const garden={owner,spell,root,plants,p:[...victim.pos],origin:[...pos],axis,side,age:0,readyAt};this.gardens.push(garden);return true;
+    const garden={owner,spell,root,plants,region,p:[...(region?.center||victim.pos)],origin:[...pos],axis,side,age:0,readyAt};this.gardens.push(garden);return true;
   }
   nutModel(root){
     const body=this.group(root);this.mesh(body,'nut','nut',[0,0,0],[1,1.18,.8]);
@@ -152,11 +175,14 @@ export class WoodGarden {
     puffs.instanceMatrix.setUsage(T.DynamicDrawUsage);puffs.frustumCulled=false;puffs.userData.ownedMaterial=true;root.add(puffs);root.position.fromArray(flower.p);
     const mouth=flower.parts.head;mouth.updateWorldMatrix(true,false);const origin=mouth.localToWorld(new T.Vector3(0,0,.38)).toArray();
     flower.pulse=1;flower.exhaleTime=6;
-    this.clouds.push({owner,root,puffs,material,origin,center:[...flower.p],age:0,life:6,radius:spell.poisonRadius,height:2.4+spell.growth*.8,damageRate:spell.damage/6,inside:new Set()});
+    const region=this.garden(owner)?.region;
+    const radius=region?Math.min(spell.poisonRadius,region.radius-distance(flower.p,region.center)):spell.poisonRadius;
+    this.clouds.push({owner,root,puffs,material,origin,center:[...flower.p],region,age:0,life:6,radius,height:2.4+spell.growth*.8,damageRate:spell.damage/6,inside:new Set()});
   }
-  cast(owner,spell,pos,dir,actors,walls=[],shots=[],aimPoint){
-    if(!this.canCast(owner,spell))return false;if(spell.style==='woodseed')return this.sow(owner,spell,pos,actors);
-    const g=this.garden(owner),victim=actors.find(a=>a.owner!==owner&&a.fighter.hp>0)||actors.find(a=>a.owner!==owner),target=aimPoint?[...aimPoint]:[...victim.pos],growth=this.growth(owner),scale=this.scale(owner),id=++this.serial;
+  cast(owner,spell,pos,dir,actors,walls=[],shots=[],aimPoint,region){
+    if(!this.canCast(owner,spell,pos))return false;if(spell.style==='woodseed')return this.sow(owner,spell,pos,actors,aimPoint,region);
+    const g=this.garden(owner),victim=actors.find(a=>a.owner!==owner&&a.fighter.hp>0)||actors.find(a=>a.owner!==owner);
+    const target=projectIntoSpellZone(g.region,[...(aimPoint||victim?.pos||pos)],.8),growth=this.growth(owner),scale=this.scale(owner),id=++this.serial;
     if(spell.style==='flowerpoison'){
       for(const c of [...this.clouds])if(c.owner===owner){this.dispose(c.root);this.clouds.splice(this.clouds.indexOf(c),1);}
       for(const flower of g.plants.filter(p=>p.kind==='flower'))this.emitCloud(owner,spell,flower);
@@ -164,7 +190,7 @@ export class WoodGarden {
     }
     if(spell.style==='bamboostab'){
       const plants=g.plants.filter(p=>p.kind==='bamboo'),rounds=1+Math.floor(growth*2+1e-6),count=plants.length*rounds;
-      const destination=aimPoint||add(pos,mul(unit(dir),Math.hypot(...sub(target,pos))));
+      const destination=aimPoint?target:projectIntoSpellZone(g.region,add(pos,mul(unit(dir),Math.hypot(...sub(target,pos)))));
       plants.forEach((plant,i)=>{plant.volleyAge=0;plant.volleyRounds=rounds;plant.volleyDelay=i*.012;plant.pulse=1;});
       for(let i=0;i<count;i++){
         const plant=plants[i%plants.length],round=Math.floor(i/plants.length),origin=this.plantPoint(plant,plant.parts.volleyOrigins[round]);
@@ -175,12 +201,12 @@ export class WoodGarden {
     }
     if(spell.style==='walnutwall'){
       for(const w of [...this.walnuts])if(w.owner===owner)this.removeWalnut(w,walls);
-      const tree=g.plants.find(p=>p.kind==='walnut'),normal=unit([dir[0],0,dir[2]]),p=add(pos,mul(normal,3.1));p[1]=this.floor(p[0],p[2]);
+      const tree=g.plants.find(p=>p.kind==='walnut'),normal=unit([dir[0],0,dir[2]]),p=projectIntoSpellZone(g.region,add(pos,mul(normal,3.1)),1.4);p[1]=this.floor(p[0],p[2]);
       const root=this.group(),nut=this.nutModel(root),size=.85+.4*growth,origin=this.plantPoint(tree,[0,2.7,0]);tree.pulse=1;
       const wall={owner,element:'wood',p,normal,width:2*size,height:2.36*size,hp:spell.shield,life:spell.duration};
       this.walnuts.push({owner,root,nut,origin,p,normal,size,spell,wall,age:0,formation:1.05,phase:'falling',added:false});return true;
     }
-    const root=this.group(),attack={id,owner,spell,target,root,age:0,kind:spell.style,scale,growth,parts:[],hit:[],plants:g.plants.filter(p=>p.kind==='vine')};
+    const root=this.group(),attack={id,owner,spell,target,region:g.region,root,age:0,kind:spell.style,scale,growth,parts:[],hit:[],plants:g.plants.filter(p=>p.kind==='vine')};
     const count=3+Math.floor(growth*3+1e-6);
     for(let i=0;i<count;i++){
       const plant=attack.plants[i%attack.plants.length];plant.pulse=1;
@@ -191,25 +217,40 @@ export class WoodGarden {
     }
     this.attacks.push(attack);return true;
   }
-  bind(actor,duration){actor.fighter.woodControlTime=Math.max(actor.fighter.woodControlTime||0,duration);this.bindings.push({fighter:actor.fighter,owner:actor.owner});}
+  bind(actor,duration,sourceOwner){actor.fighter.woodControlTime=Math.max(actor.fighter.woodControlTime||0,duration);this.bindings.push({fighter:actor.fighter,owner:actor.owner,sourceOwner});}
   hit(shot,p,actors,impact){
     if(impact){impact(shot,p);return shot.hitResult;}
     const victim=actors.find(a=>a.owner!==shot.owner&&a.fighter.hp>0&&(shot.victimId===undefined||a.id===shot.victimId));if(!victim)return {damage:0,immune:true};const result=victim.fighter.receive(shot.damage,false,shot.ignoreShield,'wood');shot.hitResult=result;
-    if(shot.style==='vinehit'&&!result.immune)this.bind(victim,shot.controlDuration);return result;
+    if(shot.style==='vinehit'&&!result.immune)this.bind(victim,shot.controlDuration,shot.owner);return result;
+  }
+  pruneDomains(walls=[]){
+    for(const garden of [...this.gardens]){
+      if(garden.region?garden.region.life>0:garden.age<(garden.spell.duration??Infinity))continue;
+      this.dispose(garden.root);this.gardens.splice(this.gardens.indexOf(garden),1);
+      for(const list of [this.attacks,this.clouds])for(const effect of [...list]){
+        if(effect.owner!==garden.owner)continue;
+        this.dispose(effect.root);list.splice(list.indexOf(effect),1);
+      }
+      for(const walnut of [...this.walnuts])if(walnut.owner===garden.owner)this.removeWalnut(walnut,walls);
+      this.bindings=this.bindings.filter(b=>{
+        if(b.sourceOwner!==garden.owner)return true;
+        b.fighter.woodControlTime=0;return false;
+      });
+    }
   }
   advance(dt,actors,walls=[],impact){
     if(dt<=0)return;
     for(const g of this.gardens){g.age+=dt;for(const p of g.plants){p.pulse=Math.max(0,p.pulse-dt);p.exhaleTime=Math.max(0,p.exhaleTime-dt);if(p.volleyAge!==undefined)p.volleyAge+=dt;}}
+    this.pruneDomains(walls);
     for(const w of [...this.walnuts]){
       w.age+=dt;if(!w.added&&w.age>=.75)w.phase='growing';if(!w.added&&w.age+1e-6>=w.formation){w.added=true;w.phase='guarding';walls.push(w.wall);}
       if(w.added&&(!walls.includes(w.wall)||w.wall.life<=0||w.wall.hp<=0))this.removeWalnut(w,walls);
     }
     for(const e of [...this.attacks]){
       e.age+=dt;const victim=actors.find(a=>a.owner!==e.owner&&a.fighter.hp>0);
-      if(!victim)continue;
       if(e.kind==='vinebind'&&!e.hit[0]&&e.age>=.85){
-        e.hit[0]=true;e.connected=distance(victim.pos,e.target)<1.65+.3*e.growth+actorHitPadding(victim);
-        for(const a of actors.filter(a=>a.owner!==e.owner&&a.fighter.hp>0))if(distance(a.pos,e.target)<1.65+.3*e.growth+actorHitPadding(a))this.hit({owner:e.owner,victimId:a.id,element:'wood',style:'vinehit',color:'#75b94d',damage:e.spell.damage,controlDuration:e.spell.controlDuration,unreflectable:true,v:[0,0,0]},a.pos,actors,impact);
+        e.hit[0]=true;e.connected=!!victim&&insideSpellZone(e.region,victim.pos)&&distance(victim.pos,e.target)<1.65+.3*e.growth+actorHitPadding(victim);
+        for(const a of actors.filter(a=>a.owner!==e.owner&&a.fighter.hp>0))if(insideSpellZone(e.region,a.pos)&&distance(a.pos,e.target)<1.65+.3*e.growth+actorHitPadding(a))this.hit({owner:e.owner,victimId:a.id,element:'wood',style:'vinehit',color:'#75b94d',damage:e.spell.damage,controlDuration:e.spell.controlDuration,unreflectable:true,v:[0,0,0]},a.pos,actors,impact);
       }
       const life=e.connected ? .85+e.spell.controlDuration : 1.6;
       if(e.age>=life){this.dispose(e.root);this.attacks.splice(this.attacks.indexOf(e),1);}
@@ -219,7 +260,7 @@ export class WoodGarden {
       const elapsed=Math.min(dt,c.life);c.age+=elapsed;c.life-=elapsed;c.inside.clear();
       const radius=this.cloudRadius(c);
       for(const actor of actors){
-        if(actor.owner===c.owner||actor.fighter.hp<=0||c.age<.35||distance(actor.pos,c.center)>radius+actorHitPadding(actor)||actor.pos[1]-this.floor(actor.pos[0],actor.pos[2])>c.height)continue;
+        if(actor.owner===c.owner||actor.fighter.hp<=0||c.age<.35||!insideSpellZone(c.region,actor.pos)||distance(actor.pos,c.center)>radius+actorHitPadding(actor)||actor.pos[1]-this.floor(actor.pos[0],actor.pos[2])>c.height)continue;
         c.inside.add(actor.untargetable?actor.id:actor.owner);const key=c.owner+':'+(actor.id||actor.owner),amount=c.damageRate*elapsed,current=exposure.get(key);
         if(!current||current.amount<amount)exposure.set(key,{cloud:c,actor,amount});
       }
@@ -241,7 +282,7 @@ export class WoodGarden {
         if(active&&!reducedMotion)p.model.rotation.z=Math.sin(g.age*1.3+p.p[0])*.025+Math.sin(age*50+p.p[0])*.06;
         for(let i=0;i<3;i++){const sprig=p.parts.sprigs[i];sprig.visible=age>=0&&i<p.volleyRounds&&age<.55+i*.12+p.volleyDelay;sprig.scale.setScalar(ease(age/.45));}
       }
-      if(p.parts.head){const victim=actors.find(a=>a.owner!==g.owner);p.parts.head.rotation.y=Math.atan2(victim.pos[0]-p.p[0],victim.pos[2]-p.p[2]);for(const petal of p.parts.petals)petal.scale.z=.13*(1+p.pulse*1.4);p.parts.exhale.visible=p.exhaleTime>0;p.parts.exhale.scale.set(.35+.3*p.pulse,.35+.3*p.pulse,.7+p.pulse*.6);}
+      if(p.parts.head){const target=actors.find(a=>a.owner!==g.owner)?.pos||g.p;p.parts.head.rotation.y=Math.atan2(target[0]-p.p[0],target[2]-p.p[2]);for(const petal of p.parts.petals)petal.scale.z=.13*(1+p.pulse*1.4);p.parts.exhale.visible=p.exhaleTime>0;p.parts.exhale.scale.set(.35+.3*p.pulse,.35+.3*p.pulse,.7+p.pulse*.6);}
     }
     for(const e of this.attacks){
       const progress=ease(e.age/.85),retract=1-ease((e.age-(e.connected ? .85+e.spell.controlDuration-.25 : 1.25))/.35);

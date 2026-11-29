@@ -133,8 +133,8 @@ export function createFieldRouteScene({scene,hero,interactives,blocked,floor,fin
     }
     const event=canProgressPlot(save,id)?currentVillageEvent(save,id):null;
     const bridge=id==='nameless'&&!roomId?bridgeMission(save):null;
-    const mission=fieldMission(save,event)||bridge;
-    const local=mission&&(mission.bridge||(event.interior||null)===(roomId||null));
+    const mission=fieldMission(save,event);
+    const local=mission&&(event.interior||null)===(roomId||null);
     const signalStep={water:2,lightning:0,wood:3}[id];
     const siteProgress=!roomId&&(save.story.fieldMissions?.[id+':'+signalStep]?.step||0);
     const next=JSON.stringify([id,roomId,local?mission.key:null,local?mission.step:null,bridge?.step,siteProgress]);
@@ -143,7 +143,7 @@ export function createFieldRouteScene({scene,hero,interactives,blocked,floor,fin
     if(bridge)bridgeWork(bridge.step);
     if(siteProgress)showRestoredSite(id,siteProgress,save);
     if(!local||mission.complete||mission.task.target)return;
-    const anchor=mission.task.origin?interactives.find(i=>i.id===mission.task.origin):mission.bridge?interactives.find(i=>i.id==='old-bridge'):eventSpot(id,event,save);
+    const anchor=mission.task.origin?interactives.find(i=>i.id===mission.task.origin):eventSpot(id,event,save);
     if(anchor)spawn(mission,anchor,id);
   }
   function spawn(mission,anchor,id){

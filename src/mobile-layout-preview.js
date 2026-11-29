@@ -4,7 +4,7 @@ import {createTacticalSpellButton} from './mobile-tactical-controls.js';
 // or game input handlers in the editor. It uses the same viewport as the game.
 export async function createMobileLayoutPreview(frame,mode,specs,{handsImage,isCurrent=()=>true}={}){
   const base=new URL('.',location.href).href;
-  frame.srcdoc=`<!doctype html><html><head><base href="${base}"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="adventure.css"><link rel="stylesheet" href="android.css"><style>html,body{margin:0;overflow:hidden;background:transparent!important}body{pointer-events:none}#hud,#journeyHud{visibility:visible!important}#adventure{display:block!important;background:none!important}#practiceHandInset{display:block!important}.layout-hands-image{width:100%;height:100%;object-fit:contain}#worldLabels,#landmarkIntro,.journey-brand,.journey-character,#adminIndicator,#androidRotateNotice{display:none!important}</style></head><body></body></html>`;
+  frame.srcdoc=`<!doctype html><html><head><base href="${base}"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="adventure.css"><link rel="stylesheet" href="android.css"><style>html,body{margin:0;overflow:hidden;background:transparent!important}body{pointer-events:none}#hud,#journeyHud{visibility:visible!important}#adventure{display:block!important;background:none!important}#practiceHandInset{display:block!important}.layout-hands-image{width:100%;height:100%;object-fit:contain}#worldLabels,.journey-brand,.journey-character,#adminIndicator,#androidRotateNotice{display:none!important}</style></head><body></body></html>`;
   await new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
   if(!isCurrent())return null;
   const doc=frame.contentDocument,body=doc.body;

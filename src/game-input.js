@@ -8,6 +8,7 @@ export function physicalKey(event){
   if(/^Key[A-Z]$/.test(code))return code.slice(3).toLowerCase();
   if(/^(Digit|Numpad)[0-9]$/.test(code))return code.at(-1);
   if(code==='Space')return ' ';
+  if(code==='ShiftLeft'||code==='ShiftRight')return 'shift';
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape','Enter','NumpadEnter','Backspace','Tab'].includes(code))return code==='NumpadEnter'?'enter':code.toLowerCase();
   const key=String(event.key||'').toLowerCase();
   // Unikey may replace text with code-less letter events. In particular an

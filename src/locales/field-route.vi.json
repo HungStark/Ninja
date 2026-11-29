@@ -5,7 +5,7 @@
    {
     "mode": "hold",
     "label": "Giữ dây cứu người mắc kẹt",
-    "description": "Cầu Vọng Âm vừa gãy thanh chống. Tới dây cứu hộ, nhấn E rồi ở gần để kéo người mắc kẹt lên. Rời vị trí sẽ tạm ngừng cứu hộ.",
+    "description": "Cầu Vọng Âm vừa gãy thanh chống. Tới dây cứu hộ, nhấn H rồi ở gần để kéo người mắc kẹt lên. Rời vị trí sẽ tạm ngừng cứu hộ.",
     "name": "Người dân mắc kẹt",
     "seconds": 4,
     "model": "net",
@@ -68,7 +68,7 @@
    {
     "mode": "chase",
     "label": "Bám theo kẻ phá cầu",
-    "description": "Nhấn E để bắt đầu bám dấu. Chạy theo kẻ phá cầu và áp sát để chặn đường; nếu hụt, hắn sẽ dừng ở cuối lối, không cần làm lại cả nhiệm vụ.",
+    "description": "Nhấn H để bắt đầu bám dấu. Chạy theo kẻ phá cầu và áp sát để chặn đường; nếu hụt, hắn sẽ dừng ở cuối lối, không cần làm lại cả nhiệm vụ.",
     "name": "Kẻ phá cầu",
     "distance": 20,
     "offset": [
@@ -123,7 +123,7 @@
     {
      "mode": "hold",
      "label": "Khóa van dẫn từ kho",
-     "description": "Tới van có nước sẫm màu, nhấn E rồi giữ vị trí để khóa nguồn độc. Mộc An sẽ xử lý nước sạch bên cạnh.",
+     "description": "Tới van có nước sẫm màu, nhấn H rồi giữ vị trí để khóa nguồn độc. Mộc An sẽ xử lý nước sạch bên cạnh.",
      "seconds": 4,
      "model": "tools",
      "offset": [
@@ -192,7 +192,7 @@
     {
      "mode": "hold",
      "label": "Nối dây tiếp đất phía dân cư",
-     "description": "Tử Khang đang giữ bảng điều khiển. Tới cọc nối đất, nhấn E và giữ vị trí để đưa dòng điện khỏi nhà dân.",
+     "description": "Tử Khang đang giữ bảng điều khiển. Tới cọc nối đất, nhấn H và giữ vị trí để đưa dòng điện khỏi nhà dân.",
      "seconds": 4,
      "model": "tools",
      "offset": [
@@ -260,7 +260,7 @@
     {
      "mode": "hold",
      "label": "Mở khe thông khí cho thợ mỏ",
-     "description": "Tới lớp đá vụn và nhấn E để cùng Sơn dọn một khe nhỏ. Người trong hầm sẽ đáp lại khi thông khí được khôi phục.",
+     "description": "Tới lớp đá vụn và nhấn H để cùng Sơn dọn một khe nhỏ. Người trong hầm sẽ đáp lại khi thông khí được khôi phục.",
      "seconds": 4,
      "model": "ore",
      "offset": [

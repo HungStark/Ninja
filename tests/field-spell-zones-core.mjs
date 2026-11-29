@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import '../game-core.js';
+import {createFieldSpellZones,insideSpellZone} from '../src/field-spell-zones.js';
+import {NatureArts} from '../src/nature-arts.js';
+import {DarkDomain} from '../src/dark-domain.js';
+import {updateSpellAvailability} from '../src/battle-scroll.js';
+import {createAdventureScene} from '../src/adventure-scene.js';
+import {newJourney} from '../src/adventure-data.js';
+
+const scene=new T.Scene(),floor=(x,z)=>x*.11+z*.03;
+scene.userData.fieldCombat=true;
+const zones=createFieldSpellZones(scene,floor),nature=new NatureArts(scene,floor);
+const spell=id=>SealGameCore.spells.find(spell=>spell.id===id);
+const center=[63,8,-57],inside=[71,8,-57],outside=[84,8,-57],direction=[0,0,-1];
+for(const id of ['wood-reflect','ice-reflect']){
+  assert.equal(spell(id).duration,75);
+  assert.equal(spell(id).cooldown,75);
+  assert.ok(!spell(id).oncePerMatch);
+}
+const wood=zones.open('woodseed','player',center,spell('wood-reflect').duration);
+assert.equal(nature.cast('player',spell('wood-reflect'),center,direction,[],[],[],outside,undefined,wood),true);
+const garden=nature.wood.garden('player');
+assert.deepEqual(garden.p,center);
+assert.ok(garden.plants.length>20&&garden.plants.every(plant=>insideSpellZone(wood,plant.p)));
+assert.ok(new Set(garden.plants.map(plant=>plant.kind)).size>=4);
+assert.equal(garden.plants.filter(plant=>plant.p[0]>center[0]).length>5,true);
+assert.equal(garden.plants.filter(plant=>plant.p[0]<center[0]).length>5,true);
+
+zones.render(false);
+assert.equal(zones.state()[0].expansion,.08,'the dome starts small');
+zones.advance(.5);zones.render(false);
+assert.equal(zones.state()[0].expansion,1);
+const snow=zones.open('snowstorm','player',center,spell('ice-reflect').duration);
+assert.equal(wood.life,0,'a new sealed arena replaces the current one');
+assert.equal(nature.cast('player',spell('ice-reflect'),center,direction,[],[],[],outside,undefined,snow),true);
+nature.advance(40,[]);
+assert.ok(snow.density>0);
+assert.ok(nature.slowAt('enemy',inside)<1);
+assert.equal(nature.slowAt('enemy',outside),1);
+assert.equal(nature.slowAt('player',inside),1);
+assert.equal(nature.canCast('player',spell('ice-orb'),outside),false);
+nature.visuals([],[],null);
+assert.equal(nature.snowfall.root.visible,false,'the training arena layer does not show on the map');
+assert.ok(insideSpellZone(snow,zones.limit('player',inside,outside)));
+assert.equal(zones.limit('enemy',outside,[90,8,-57])[0],90);
+assert.ok(!insideSpellZone(snow,zones.limit('enemy',outside,inside)),'outside actors cannot cross in');
+assert.ok(insideSpellZone(snow,zones.limit('enemy',inside,outside)));
+const tangent=zones.limit('enemy',[78.95,8,-57],[78.98,8,-56]);
+assert.ok(tangent[2]>-56.9&&insideSpellZone(snow,tangent));
+
+const fogDuration=spell('ice-volley').duration,fog=zones.open('icefog','player',center,fogDuration);
+assert.equal(nature.cast('player',spell('ice-volley'),center,direction,[],[],[],outside,undefined,fog),true);
+assert.equal(nature.hidden('player',inside),true);
+assert.equal(nature.hidden('player',outside),false);
+assert.equal(zones.state().find(z=>z.style==='icefog').layers,5);
+zones.advance(fogDuration);nature.advance(fogDuration,[]);
+assert.equal(nature.hidden('player',inside),false);
+zones.advance(75);nature.advance(75,[]);
+assert.equal(zones.arena(),null);
+assert.equal(nature.weather('player'),undefined);
+assert.equal(nature.wood.garden('player'),undefined);
+
+const overlay={style:{setProperty(){}},classList:{toggle(){},remove(){}}};
+globalThis.document={getElementById:()=>overlay,querySelector:()=>({innerHTML:''}),body:{classList:overlay.classList}};
+const dark=new DarkDomain({scene,environment:[]});
+const domainDuration=spell('dark-domain').duration,domain=zones.open('domain','player',center,domainDuration);
+dark.beginRegional(domain);
+assert.equal(dark.usableAt(inside),true);
+assert.equal(dark.usableAt(outside),false);
+assert.equal(dark.intro.state().coating,false);
+assert.ok(insideSpellZone(domain,zones.limit('enemy',inside,outside)));
+zones.advance(domainDuration);dark.advance(domainDuration,domainDuration);
+assert.equal(dark.active,false);
+zones.reset();nature.reset();dark.reset();
+assert.deepEqual(zones.state(),[]);
+assert.ok(!scene.children.some(root=>root.name.startsWith('field-zone-')));
+const classes=new Set(),styles=new Map(),counter={textContent:''};
+const icon={classList:{toggle:(key,on)=>on?classes.add(key):classes.delete(key)},
+  style:{getPropertyValue:key=>styles.get(key),setProperty:(key,value)=>styles.set(key,value)},
+  dataset:{},querySelector:()=>counter,getAttribute:()=>'',setAttribute(){}};
+const cast=spell('fire-volley');
+updateSpellAvailability(icon,cast,cast.cooldown/2,100,true);
+assert.ok(classes.has('on-cooldown')&&counter.textContent&&styles.get('--cooldown-sweep')==='180.00deg');
+updateSpellAvailability(icon,cast,0,0,false);
+assert.ok(classes.has('chakra-missing')&&!classes.has('on-cooldown')&&!counter.textContent);
+updateSpellAvailability(icon,cast,0,100,false);
+assert.ok(classes.has('spell-blocked')&&!classes.has('chakra-missing'));
+updateSpellAvailability(icon,cast,0,100,true);
+assert.ok(!classes.has('spell-unavailable')&&!classes.has('spell-blocked'));
+
+globalThis.innerWidth=1000;globalThis.innerHeight=700;
+delete globalThis.document;
+const world=createAdventureScene(),journey=newJourney();
+journey.position=[0,7];world.load('nameless',journey);
+const oldLand=world.scene.children[0],base=world.hero.root.position.clone();
+const zone={center:[base.x,base.y,base.z],radius:16,ground:base.y+.3,life:75};
+const layer=new T.Group();world.scene.add(layer);world.setSpellArena(zone);
+world.renderSpellArena(layer,false,()=>{
+  assert.equal(oldLand.visible,false);
+  assert.equal(world.scene.background.getHex(),0);
+  assert.equal(layer.visible,true);
+});
+assert.equal(oldLand.visible,true);
+assert.ok(world.traceSolid([base.x,zone.ground+2,base.z],[base.x+30,zone.ground+2,base.z]));
+assert.equal(world.vision.sees({x:base.x,y:base.y,z:base.z},{x:base.x+20,y:base.y,z:base.z}),false);
+world.moveHero(35,0);assert.ok(world.hero.root.position.x-base.x<16);
+world.setSpellArena(null);
+assert.equal(world.spellArena,null);
+assert.notEqual(world.scene.background.getHex(),0);
+console.log('PASS: caster-centered wood and snow, boundary collision and sliding, area-only slow and fog, local dark domain and expiration.');

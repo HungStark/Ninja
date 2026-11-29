@@ -31,6 +31,9 @@ export function projectileMotionStep(shot,dt,fields,fieldStep){
   const distance=profiled?flightDistanceAt(time+dt,speed)-before:speed*dt;
   const average=shot.v.map(v=>v*distance/(speed*dt));
   const field=fieldStep(shot.p,average,dt,shot.owner,fields),next=time+field.travelTime;
-  const travelled=profiled?flightDistanceAt(next,speed)-before:speed*field.travelTime;
-  return {travelTime:travelled/speed,motionTime:next,distance:travelled,slowFactor:field.slowFactor,speedRatio:profiled?flightSpeedRatio(next,speed):1};
+  const fullDistance=profiled?flightDistanceAt(next,speed)-before:speed*field.travelTime;
+  const remaining=Number.isFinite(shot.fieldRange)?Math.max(0,shot.fieldRange-(shot.motionDistance||0)):Infinity;
+  const travelled=Math.min(fullDistance,remaining);
+  const motionTime=travelled===fullDistance?next:profiled?flightTimeAt(before+travelled,speed):time+travelled/speed;
+  return {travelTime:travelled/speed,motionTime,distance:travelled,slowFactor:field.slowFactor,speedRatio:profiled?flightSpeedRatio(motionTime,speed):1};
 }

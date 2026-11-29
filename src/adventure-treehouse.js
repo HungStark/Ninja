@@ -6,9 +6,10 @@ import {sceneryGeometry} from './fantasy-scenery.js';
 export function buildTreeHouse(c,route){
   const {box,cyl,mesh,M,land}=c,p=route.platform,y=route.toY,root=new T.Group();root.name='central-tree-house';land.add(root);
   const wood=M('#61503a'),edge=M('#443c2d'),planks=[M('#8c7958'),M('#9b8661'),M('#82704f')],bark=M('#655039').clone(),plaster=M('#c9bb8f'),roof=M('#344634'),leaves=['#315d35','#3e6b36','#47733b'].map(color=>M(color).clone());
-  const beam=(a,b,r=.13,material=wood)=>{const start=new T.Vector3(...a),end=new T.Vector3(...b),d=end.clone().sub(start),o=mesh(new T.CylinderGeometry(r*.8,r,d.length(),6),material,root,...start.clone().add(end).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o;};
+  bark.userData.vegetationCutaway=true;for(const leaf of leaves)leaf.userData.vegetationCutaway=true;
+  const beam=(a,b,r=.13,material=wood)=>{const start=new T.Vector3(...a),end=new T.Vector3(...b),d=end.clone().sub(start),o=mesh(new T.CylinderGeometry(r*.8,r,d.length(),6),material,root,...start.clone().add(end).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());if(material===bark)o.userData.blocksSight=false;return o;};
   const trunkGeo=new T.CylinderGeometry(.7,3.25,38,9,7),vertices=trunkGeo.attributes.position;
-  for(let k=0;k<vertices.count;k++){const h=vertices.getY(k)+19;vertices.setX(k,vertices.getX(k)+Math.sin(h*.07)*.8);vertices.setZ(k,vertices.getZ(k)+Math.sin(h*.09)*.45);}trunkGeo.computeVertexNormals();mesh(trunkGeo,bark,root,p.x,19,p.z).name='ancient-tree-trunk';
+  for(let k=0;k<vertices.count;k++){const h=vertices.getY(k)+19;vertices.setX(k,vertices.getX(k)+Math.sin(h*.07)*.8);vertices.setZ(k,vertices.getZ(k)+Math.sin(h*.09)*.45);}trunkGeo.computeVertexNormals();const trunk=mesh(trunkGeo,bark,root,p.x,19,p.z);trunk.name='ancient-tree-trunk';trunk.userData.blocksSight=false;
   for(let k=0;k<7;k++){const a=k*2.4;beam([p.x,2,p.z],[p.x+Math.sin(a)*4,.1,p.z+Math.cos(a)*4],.72,bark);}
   for(let k=0;k<7;k++){const a=k*2.4,ex=p.x+Math.sin(a)*(7+k%2*2),ez=p.z+Math.cos(a)*(6+k%3),ey=27+k%3*2;beam([p.x,23+k*.4,p.z],[ex,ey,ez],.85,bark);beam([ex,ey,ez],[ex+Math.cos(a)*3,ey+4,ez-Math.sin(a)*2],.38,bark);
     const crown=mesh(sceneryGeometry('layered-crown'),leaves[k%3],root,ex,ey+3.8,ez);crown.scale.set(6.5,5.4,6);crown.userData.noCollision=true;

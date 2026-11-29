@@ -55,24 +55,13 @@ let opening=newJourney();opening.story.fieldRouteRevision=FIELD_ROUTE_REVISION;
 promiseMother(opening);chooseStarter(opening,'water-barrier');world.load('nameless',opening);
 assert.equal(campaignObjective(opening).targetKind,'intro-guardian');
 assert.equal(fieldMission(opening),null);
-assert.equal(world.fieldRoute.state().entry.bridgeQuest,true);
-assert.ok(world.scene.getObjectByName('bridge-repair-site'));
-playTask(opening);
-opening=readJourney({getItem:()=>JSON.stringify(opening)});
-assert.equal(bridgeMission(opening).step,1,'save remembers the optional field task');
-world.load('nameless',opening);
-for(let i=1;i<FIELD_ROUTE.opening.steps.length;i++)playTask(opening);
-assert.equal(campaignObjective(opening).targetKind,'intro-guardian');
-assert.ok(world.scene.getObjectByName('bridge-reinforced'));
-assert.equal(opening.gold,35);
-const walkers=world.residentRouteState();
-assert.ok(walkers.length>=2);
-world.hero.root.position.set(0,world.heightAt(0,0),0);
-for(let i=0;i<48;i++)world.update(.25,false);
-assert.ok(world.residentRouteState().some((w,i)=>Math.hypot(w.position[0]-walkers[i].position[0],w.position[2]-walkers[i].position[2])>1));
-const paused=world.residentRouteState().map(w=>w.position);
-world.update(2,false,false,true);
-assert.deepEqual(world.residentRouteState().map(w=>w.position),paused);
+assert.equal(world.fieldRoute.state(),null,'the opening leads directly to the guardian');
+opening.story.fieldMissions={'nameless:road':{step:FIELD_ROUTE.opening.steps.length}};
+opening=readJourney({getItem:()=>JSON.stringify(opening)});world.load('nameless',opening);
+assert.ok(bridgeMission(opening).complete);assert.ok(world.scene.getObjectByName('bridge-reinforced'));
+assert.equal(world.fieldRoute.state(),null,'completed bridge scenery survives migration without a quest giver');
+assert.deepEqual(world.residentRouteState(),[]);
+assert.ok(world.residentsState().every(p=>p.id==='nameless-resident-war-cemetery'));
 
 for(const key of Object.keys(FIELD_ROUTE.events)){
   const save=structuredClone(fixtures[key]);
@@ -121,4 +110,4 @@ for(const key of Object.keys(FIELD_ROUTE.events)){
   const result=advanceVillageEvent(save,save.village,event.step,{choiceIndex:Math.max(0,event.choices?.findIndex(c=>c.correct)??0),victory:!!event.battle});
   assert.equal(result.ok,true,key);
 }
-console.log('PASS: Vô Danh rescue, mobile task paths, chase, hold and escort behavior, persistent progress, moving residents, and field actions across all ten villages.');
+console.log('PASS: Vô Danh rescue, mobile task paths, chase, hold and escort behavior, persistent progress, story cast, and field actions across all ten villages.');

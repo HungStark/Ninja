@@ -7,6 +7,7 @@ import { WoodGarden } from './wood-garden.js';
 import { IceSupportVfx } from './ice-support-vfx.js';
 import { SnowfallVfx } from './snowfall-vfx.js';
 import {cancelSpellDamage,waveContactTime} from './spell-clashes.js';
+import {insideSpellZone} from './field-spell-zones.js';
 const clamp=v=>Math.max(0,Math.min(1,v)),add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,s)=>a.map(v=>v*s),length=v=>Math.hypot(...v),unit=v=>mul(v,1/(length(v)||1));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
 const hash=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v);};
@@ -29,23 +30,31 @@ export class NatureArts {
   weather(owner){return this.snow.find(s=>s.owner===owner);}
   growth(owner){return this.wood.growth(owner);}
   multiplier(owner){return 1+this.growth(owner)*2;}
-  snowAmount(owner){return this.weather(owner)?.amount||0;}
-  snowReady(owner){return !!this.weather(owner)&&this.snowAmount(owner)+1e-6>=(globalThis.SealGameCore?.spells.find(s=>s.style==='snowball')?.snowCost??35);}
+  inSnow(owner,pos){const snow=this.weather(owner);return !!snow&&(!pos||insideSpellZone(snow.region,pos));}
+  snowAmount(owner,pos){return this.inSnow(owner,pos)?this.weather(owner).amount:0;}
+  snowReady(owner,pos){return !!this.weather(owner)&&this.snowAmount(owner,pos)+1e-6>=(globalThis.SealGameCore?.spells.find(s=>s.style==='snowball')?.snowCost??35);}
   blizzard(owner){return this.blizzards.find(b=>b.owner===owner&&b.life>1e-7);}
   snowRate(owner){return this.blizzard(owner)?.multiplier??1;}
-  slowAt(owner){return 1-Math.min(.45,Math.max(0,...this.snow.filter(s=>s.owner!==owner).map(s=>s.amount*(s.spell.slowPerSnow??.005))));}
-  canCast(owner,spell){if(spell.element==='wood')return this.wood.canCast(owner,spell);if(spell.style==='snowstorm'&&this.weather(owner))return false;if(spell.requiresSnow&&!this.weather(owner))return false;if(spell.snowCost&&(!this.weather(owner)||this.snowAmount(owner)+1e-6<spell.snowCost))return false;return !spell.requiresSnowFull||this.snowReady(owner);}
+  slowAt(owner,pos){return 1-Math.min(.45,Math.max(0,...this.snow.filter(s=>s.owner!==owner&&insideSpellZone(s.region,pos)).map(s=>s.amount*(s.spell.slowPerSnow??.005))));}
+  canCast(owner,spell,pos){
+    if(spell.element==='wood')return this.wood.canCast(owner,spell,pos);
+    const snow=this.weather(owner),inside=this.inSnow(owner,pos);
+    if(spell.style==='snowstorm'&&snow)return false;
+    if(spell.requiresSnow&&!inside)return false;
+    if(spell.snowCost&&(!inside||this.snowAmount(owner,pos)+1e-6<spell.snowCost))return false;
+    return !spell.requiresSnowFull||this.snowReady(owner,pos);
+  }
   empower(owner,spell){return this.wood.empower(owner,spell);}
-  hidden(owner){return this.fogs.some(f=>f.owner===owner)||!!this.buried(owner);}
+  hidden(owner,pos){return this.fogs.some(f=>f.owner===owner&&insideSpellZone(f.region,pos))||!!this.buried(owner);}
   buried(){return null;}
-  perceivedPosition(observer,actors){const victim=actors.find(a=>a.owner!==observer&&a.fighter.hp>0)||actors.find(a=>a.owner!==observer),fog=victim&&this.fogs.find(f=>f.owner===victim.owner);return fog?[fog.p[0],fog.p[1]+1.72,fog.p[2]]:victim?.pos;}
-  cast(owner,spell,pos,dir,actors,walls=[],shots=[],aimPoint,targetId){
-    if(!this.canCast(owner,spell))return false;
-    if(spell.element==='wood')return this.wood.cast(owner,spell,pos,dir,actors,walls,shots,aimPoint);
+  perceivedPosition(observer,actors){const victim=actors.find(a=>a.owner!==observer&&a.fighter.hp>0)||actors.find(a=>a.owner!==observer),fog=victim&&this.fogs.find(f=>f.owner===victim.owner&&insideSpellZone(f.region,victim.pos));return fog?[fog.p[0],fog.p[1]+1.72,fog.p[2]]:victim?.pos;}
+  cast(owner,spell,pos,dir,actors,walls=[],shots=[],aimPoint,targetId,region){
+    if(!this.canCast(owner,spell,pos))return false;
+    if(spell.element==='wood')return this.wood.cast(owner,spell,pos,dir,actors,walls,shots,aimPoint,region);
     const target=spell.style==='snowball'?actors.find(a=>a.owner!==owner&&a.fighter.hp>0&&(targetId===undefined||(a.id??a.owner)===targetId)):null;
-    if(spell.style==='snowball'&&!target)return false;
+    if(spell.style==='snowball'&&!target&&!aimPoint)return false;
     if(spell.snowCost)this.weather(owner).amount=Math.max(0,this.weather(owner).amount-spell.snowCost);
-    if(spell.style==='snowstorm'){this.snow.push({owner,spell,age:0,amount:0,consumed:false});return true;}
+    if(spell.style==='snowstorm'){this.snow.push({owner,spell,region,age:0,amount:0,consumed:false});return true;}
     if(spell.style==='blizzard'){
       const previous=this.blizzards.find(b=>b.owner===owner);if(previous)this.blizzards.splice(this.blizzards.indexOf(previous),1);
       this.blizzards.push({owner,life:spell.duration,duration:spell.duration,multiplier:spell.snowMultiplier,age:0});return true;
@@ -57,12 +66,19 @@ export class NatureArts {
     }
     if(spell.style==='icefog'){
       for(const f of [...this.fogs])if(f.owner===owner){this.iceSupport.dispose(f.root);this.fogs.splice(this.fogs.indexOf(f),1);}
+      if(region){
+        const root=this.group(),source=this.avatars[owner],decoy=source?cloneActor(source):new T.Group();
+        const side=unit([-dir[2],0,dir[0]]),p=add(pos,mul(side,4));
+        p[1]=this.floor(p[0],p[2]);decoy.position.fromArray(p);decoy.visible=false;root.add(decoy);
+        this.fogs.push({root,owner,p,decoy,region,age:0,life:spell.duration});return true;
+      }
       const p=[Math.max(-6,Math.min(6,pos[0]+(pos[0]>2?-4.3:4.3))),this.floor(pos[0],pos[2]),pos[2]+(owner==='player'?-1.2:1.2)];
       const actor=actors.find(a=>a.owner===owner),fog=this.iceSupport.createMist(owner,(actor?.height||3.01)/2),source=this.avatars[owner],decoy=source?cloneActor(source):new T.Group();fog.root.add(decoy);this.scene.add(fog.root);decoy.visible=false;decoy.rotation.set(0,owner==='player'?Math.PI:0,0);
       this.fogs.push({...fog,owner,p,decoy,age:0,life:spell.duration});return true;
     }
     if(spell.style==='snowball'){
-      let axis=unit([target.pos[0]-pos[0],0,target.pos[2]-pos[2]]);if(length(axis)<.5)axis=[0,0,-1];
+      const point=target?.pos||aimPoint;
+      let axis=unit([point[0]-pos[0],0,point[2]-pos[2]]);if(length(axis)<.5)axis=[0,0,-1];
       const p=add(pos,mul(axis,8)),root=this.group(),spin=new T.Group();root.add(spin);
       const material=this.white.clone();this.mesh(spin,'snow',material,[0,0,0],[spell.radius,spell.radius,spell.radius]);
       for(let i=0;i<24;i++){const a=i*2.399,y=1-2*(i+.5)/24,r=Math.sqrt(1-y*y);this.mesh(spin,'sphere',i%3?material:this.blue,[Math.cos(a)*r*spell.radius*.94,y*spell.radius*.94,Math.sin(a)*r*spell.radius*.94],[.45,.35,.45]);}
@@ -71,7 +87,7 @@ export class NatureArts {
       // Gather loose clumps nearby; the ground cover, drifts and falling flakes remain.
       for(let i=0;i<60;i++){const a=i*2.399,r=2+hash(i+70)*6,origin=[p[0]+Math.cos(a)*r,0,p[2]+Math.sin(a)*r];origin[1]=this.floor(origin[0],origin[2])+.1;const m=this.mesh(gather,'snow',i%4?this.white:this.blue,origin,[.12,.12,.12]);chunks.push({m,origin,delay:hash(i+260)*.3});}
       spin.scale.setScalar(.04);
-      this.balls.push({owner,element:'ice',style:'snowball',spell,damage:spell.damage,targetId:target.id??target.owner,root,spin,material,p,axis,gather,chunks,gatherTime:1,phase:'gathering',age:0,travel:0,range:spell.range??64});return true;
+      this.balls.push({owner,element:'ice',style:'snowball',spell,damage:spell.damage,targetId:target?(target.id??target.owner):null,root,spin,material,p,axis,gather,chunks,gatherTime:1,phase:'gathering',age:0,travel:0,range:spell.range??64});return true;
     }
     return null;
   }
@@ -100,6 +116,11 @@ export class NatureArts {
     let b=this.bindings.find(b=>b.owner===actor.owner);if(!b){const root=this.group();for(let i=0;i<8;i++){const a=i*Math.PI/4;this.mesh(root,'cone',this.ice,[Math.cos(a)*.65,1.25,Math.sin(a)*.65],[.32,2.7,.32]);}b={owner:actor.owner,root,fighter:actor.fighter};this.bindings.push(b);}return b;
   }
   removeIceWall(effect,walls){const i=walls.indexOf(effect.wall);if(i>=0)walls.splice(i,1);this.iceSupport.dispose(effect.root);this.iceWalls.splice(this.iceWalls.indexOf(effect),1);}
+  pruneDomains(walls=[]){
+    this.wood.pruneDomains(walls);
+    this.snow=this.snow.filter(s=>s.region?s.region.life>0:s.age<(s.spell.duration??Infinity));
+    this.blizzards=this.blizzards.filter(b=>this.weather(b.owner));
+  }
   removeBall(ball){ball.root.removeFromParent();ball.gather.removeFromParent();ball.material.dispose();this.balls.splice(this.balls.indexOf(ball),1);}
   shatter(ball){
     if(!this.balls.includes(ball))return;
@@ -112,7 +133,8 @@ export class NatureArts {
     if(dt<=0)return null;this.time+=dt;
     this.wood.advance(dt,actors,walls,impact);
     const windyTime=Math.max(0,...this.blizzards.map(b=>Math.min(dt,b.life)));this.snowfallTime+=dt+windyTime*.8;this.snowWindTime+=windyTime*1.1;
-    for(const s of this.snow){const boost=this.blizzard(s.owner),boostedTime=boost?Math.min(dt,boost.life):0;s.age+=dt;s.amount=Math.min(s.spell.snowTime,s.amount+dt+boostedTime*((boost?.multiplier??1)-1));}
+    for(const s of this.snow){const boost=this.blizzard(s.owner),boostedTime=boost?Math.min(dt,boost.life):0;s.age+=dt;s.amount=Math.min(s.spell.snowTime,s.amount+dt+boostedTime*((boost?.multiplier??1)-1));if(s.region)s.region.density=clamp(s.amount/s.spell.snowTime);}
+    this.pruneDomains(walls);
     for(const b of [...this.blizzards]){b.age+=dt;b.life=Math.max(0,b.life-dt);if(b.life<=1e-7)this.blizzards.splice(this.blizzards.indexOf(b),1);}
     for(const b of [...this.snowBursts]){b.age+=dt;b.life-=dt;if(b.life<=0){b.root.removeFromParent();b.material.dispose();this.snowBursts.splice(this.snowBursts.indexOf(b),1);}}
     for(const f of [...this.fogs]){f.age+=dt;f.life-=dt;if(f.life<=1e-6){this.iceSupport.dispose(f.root);this.fogs.splice(this.fogs.indexOf(f),1);}}
@@ -121,14 +143,15 @@ export class NatureArts {
     for(const b of [...this.balls]){
       if(!this.balls.includes(b))continue;
       const target=actors.find(a=>(a.id??a.owner)===b.targetId&&a.owner!==b.owner&&a.fighter.hp>0);
-      if(!target){this.removeBall(b);continue;}
+      if(!target&&b.targetId!==null){this.removeBall(b);continue;}
       b.age+=dt;let motionDt=dt;
       if(b.phase==='gathering'){
         if(b.age+1e-6<b.gatherTime)continue;
         b.phase='rolling';b.gather.removeFromParent();motionDt=Math.max(0,b.age-b.gatherTime);
       }
-      const heading=unit([target.pos[0]-b.p[0],0,target.pos[2]-b.p[2]]);if(length(heading)>.5)b.axis=heading;
-      const before=[...b.p],step=Math.min(b.spell.speed*motionDt,b.range-b.travel,Math.hypot(target.pos[0]-b.p[0],target.pos[2]-b.p[2]));b.old=before;b.travel+=step;b.p[0]+=b.axis[0]*step;b.p[2]+=b.axis[2]*step;b.p[1]=this.floor(b.p[0],b.p[2])+b.spell.radius;b.spin.rotation.x+=b.axis[2]*step/b.spell.radius;b.spin.rotation.z-=b.axis[0]*step/b.spell.radius;
+      const distanceToTarget=target?Math.hypot(target.pos[0]-b.p[0],target.pos[2]-b.p[2]):Infinity;
+      if(target&&distanceToTarget>.5)b.axis=[(target.pos[0]-b.p[0])/distanceToTarget,0,(target.pos[2]-b.p[2])/distanceToTarget];
+      const before=[...b.p],step=Math.min(b.spell.speed*motionDt,b.range-b.travel,distanceToTarget);b.old=before;b.travel+=step;b.p[0]+=b.axis[0]*step;b.p[2]+=b.axis[2]*step;b.p[1]=this.floor(b.p[0],b.p[2])+b.spell.radius;b.spin.rotation.x+=b.axis[2]*step/b.spell.radius;b.spin.rotation.z-=b.axis[0]*step/b.spell.radius;
       const delta=sub(b.p,before),length2=delta.reduce((n,v)=>n+v*v,0);let first=null;
       for(const victim of actors){
         if(victim.owner===b.owner||victim.fighter.hp<=0)continue;
@@ -164,9 +187,13 @@ export class NatureArts {
   }
   visuals(shots,actors,camera,quality=1,reducedMotion=false){
     this.wood.visuals(actors,reducedMotion,camera,quality);
-    const snow=Math.max(0,...this.snow.map(s=>clamp(s.amount/s.spell.snowTime))),snowing=this.snow.length>0,boosted=this.blizzards.length>0;
+    const arenaSnow=this.snow.filter(s=>!s.region),snow=Math.max(0,...arenaSnow.map(s=>clamp(s.amount/s.spell.snowTime))),snowing=arenaSnow.length>0,boosted=this.blizzards.length>0;
     this.snowfall.update({snowing,amount:snow,time:this.time,fallTime:this.snowfallTime,boosted,quality,reducedMotion,camera});
-    for(const f of this.fogs){const actor=actors.find(a=>a.owner===f.owner);if(actor)this.iceSupport.updateMist(f,actor,camera,this.time,reducedMotion,this.floor);}
+    for(const f of this.fogs){
+      const actor=actors.find(a=>a.owner===f.owner);
+      if(f.region){f.decoy.visible=!!actor&&insideSpellZone(f.region,actor.pos)&&f.age>.18;f.decoy.scale.setScalar(ease((f.age-.18)/.22));}
+      else if(actor)this.iceSupport.updateMist(f,actor,camera,this.time,reducedMotion,this.floor);
+    }
     for(const e of this.iceWalls)this.iceSupport.updateWall(e,this.time,reducedMotion);
     this.haze.visible=false;
     for(const b of this.balls){b.root.position.fromArray(b.p);b.spin.scale.setScalar(b.phase==='gathering'?.04+.96*Math.pow(clamp(b.age/b.gatherTime),.72):1);if(b.phase==='gathering')for(const c of b.chunks){const t=clamp((b.age-c.delay)/(b.gatherTime-c.delay)),pull=t*t*t,v=add(c.origin,mul(sub(b.p,c.origin),pull));v[1]+=Math.sin(t*Math.PI)*(.7+Math.hypot(c.origin[0]-b.p[0],c.origin[2]-b.p[2])*.15);c.m.position.fromArray(v);c.m.scale.setScalar((.15+.4*Math.sin(t*Math.PI))*(1-.7*t));c.m.visible=t<1&&length(sub(v,camera?camera.position.toArray():actors[0].pos))>3.2;c.m.rotation.x=reducedMotion?0:b.age*3;}}
@@ -187,7 +214,7 @@ export class NatureArts {
     snowVisual:{flakes:this.environment.visible?this.flakes.geometry.drawRange.count:0,boosted:this.blizzards.length>0,fallSpeed:this.blizzards.length?1.8:1,wind:this.blizzards.length?1.1:0,groundOpacity:this.cover.material.opacity,drifts:this.environment.visible?this.drifts.filter(d=>d.m.visible).length:0,...this.snowfall.state()},
     snowBursts:this.snowBursts.map(b=>({owner:b.owner,age:b.age,life:b.life,position:b.root.position.toArray(),fragments:b.fragments.length})),iceWalls:[],
     iceGather:[...this.shots].filter(([s])=>s.style==='icebind'&&s.phase==='blooming').map(([s,r])=>({owner:s.owner,progress:clamp(s.releaseAge/s.releaseAt),flakes:r.userData.bind.flakes.count,crystalScale:r.userData.bind.core.scale.x})),
-    fogs:this.fogs.map(f=>({owner:f.owner,life:f.life,position:[...f.p],coverPosition:f.cover.position.toArray(),insideView:f.owner==='player',decoyVisible:f.decoy.visible,cloudCount:f.clouds.count,field:{...f.bounds,height:f.height}})),
+    fogs:this.fogs.map(f=>({owner:f.owner,life:f.life,position:[...f.p],coverPosition:f.cover?.position.toArray()||[...f.region.center],insideView:f.owner==='player',decoyVisible:f.decoy.visible,cloudCount:f.clouds?.count||f.region.root.children.length,field:f.region?{center:[...f.region.center],radius:f.region.radius}:{...f.bounds,height:f.height}})),
     balls:this.balls.map(b=>({owner:b.owner,targetId:b.targetId,phase:b.phase,position:[...b.p],direction:[...b.axis],travel:b.travel,range:b.range,age:b.age,gatherTime:b.gatherTime,gatherProgress:clamp(b.age/b.gatherTime),gatherChunks:b.phase==='gathering'?b.chunks.filter(c=>c.m.visible).length:0,radius:b.spell.radius,damage:b.damage,snowCost:b.spell.snowCost})),
     bindings:this.bindings.map(b=>b.owner),hidden:{player:this.hidden('player'),enemy:this.hidden('enemy')},snowVisible:this.environment.visible
   };}

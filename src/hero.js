@@ -4,6 +4,7 @@ import {sculptedSurface,litCharacterMaterial} from './fantasy-scenery.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from 'three/addons/utils/SkeletonUtils.js';
+import {poses} from './poses.js';
 import {createArmorWardrobe} from './hero-armor.js';
 import {createArmguardModel} from './armguard-model.js';
 import {createShurikenPouch,disposeShurikenPouch} from './shuriken-pouch.js';
@@ -185,6 +186,8 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
       const bind=bone=>bone?{bone,base:bone.quaternion.clone(),position:bone.position.clone()}:null;
       avatarPose={hips:bind(bones.hips),spine:bind(bones.spine),chest:bind(bones.chest),head:bind(visual.getObjectByName('J_Bip_C_Head')),scale,legLength:(bones.knees[0]?.position.length()||.393)+(bones.feet[0]?.position.length()||.46)};
       for(const part of ['arms','elbows','hands','legs','knees','feet'])avatarPose[part]=bones[part].map(bind);
+      avatarPose.fingers=['L','R'].map(side=>['Index','Middle','Ring','Little','Thumb'].map(name=>
+        [1,2,3].map(j=>bind(visual.getObjectByName('J_Bip_'+side+'_'+name+j)))));
       visual.traverse(o=>{if(o.morphTargetDictionary?.Fcl_EYE_Close!==undefined)eyeMeshes.push(o);if(o.morphTargetDictionary?.MapleFlutter!==undefined)clothMeshes.push(o);});setEyeOpening(eyeOpening);
       root.add(visual);body.visible=false;root.userData.referenceAppearance=true;outlineMeshes(visual);
       // The armor is fitted to a standing character, rather than the source T-pose.
@@ -226,7 +229,30 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
     const apply=(entry,x,z)=>{if(entry)entry.bone.quaternion.copy(entry.base).premultiply(new T.Quaternion().setFromEuler(new T.Euler(x,0,z)));};
     if(!avatarPose)return;apply(avatarPose.legs[i],hip,spread);apply(avatarPose.knees[i],knee,0);apply(avatarPose.feet[i],ankle,-spread);
   }
-  let carrying=false;const combatMotion=createHeroCombatMotion();
+  let carrying=false,posedFingers=false;const combatMotion=createHeroCombatMotion();
+  const wristRotation=new T.Quaternion(),parentRotation=new T.Quaternion(),jointRotation=new T.Quaternion(),jointAngles=new T.Euler();
+  function poseSealHand(i,sign,weight){
+    const side=i===0?1:-1,wrist=avatarPose.hands[i];
+    if(wrist){
+      wrist.bone.quaternion.copy(wrist.base);
+      if(sign){
+        // The model's straight fingers point along local X. Turn them upward and face the palms inward.
+        root.getWorldQuaternion(wristRotation);
+        wristRotation.multiply(jointRotation.setFromEuler(jointAngles.set(sign.r[0]*.65,side*sign.r[1],side*(Math.PI/2-sign.r[2]*.52),'YXZ')));
+        wristRotation.multiply(jointRotation.setFromEuler(jointAngles.set(Math.PI,0,0)));
+        wrist.bone.parent.getWorldQuaternion(parentRotation).invert();
+        wrist.bone.quaternion.slerp(parentRotation.multiply(wristRotation),weight);
+      }
+    }
+    avatarPose.fingers[i].forEach((chain,f)=>chain.forEach((joint,j)=>{
+      if(!joint)return;
+      joint.bone.quaternion.copy(joint.base);
+      if(!sign)return;
+      const bend=f===4?sign.thumb*.65:sign.curl[f]*(sign.curlJoints?.[j]??1);
+      const spread=j===0&&f<4?(1.5-f)*sign.spread:0;
+      joint.bone.quaternion.multiply(jointRotation.setFromEuler(jointAngles.set(0,-side*spread*weight,-side*bend*weight)));
+    }));
+  }
   function update(time,moving,velocity=null,dt=1/60,sprinting=false,combatOptions=null){
     for(const mesh of clothMeshes)mesh.morphTargetInfluences[mesh.morphTargetDictionary.MapleFlutter]=(.5+.5*Math.sin(time*(moving?4.5:2.4)))*(moving?.9:.28);
     const state=motion.update(time,moving,velocity,dt,sprinting,root.rotation.y,airborne);({localX,localZ,stride,sprintBlend}=state);
@@ -277,6 +303,11 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
         reachResidentHand(root,upper,lower,hand,combat.hands[i],side,[side*.8,1.65,.25]);
         upper.quaternion.slerpQuaternions(upperBefore,upper.quaternion.clone(),combatWeight);lower.quaternion.slerpQuaternions(lowerBefore,lower.quaternion.clone(),combatWeight);upper.updateWorldMatrix(true,true);
       }
+    }
+    if(avatarPose){
+      const sign=!carrying&&!airborne&&combat?.hands?poses[combat.pose]:null;
+      if(sign||posedFingers)for(let i=0;i<2;i++)poseSealHand(i,sign,combatWeight);
+      posedFingers=!!sign;
     }
   }
   function airPose(v){setAirborne(true,v);legs.forEach((l,i)=>{l.pivot.rotation.x=-.3;l.pivot.rotation.z=0;l.knee.rotation.x=(v>0?.65:.38)+(i===0?.1:0);l.foot.rotation.x=-l.pivot.rotation.x-l.knee.rotation.x;avatarLeg(i,l.pivot.rotation.x,l.knee.rotation.x,l.foot.rotation.x);});arms.forEach((a,i)=>{a.pivot.rotation.x=-.6;a.pivot.rotation.z=-a.side*.22;a.elbow.rotation.x=-.35;avatarArm(i,-.6,i===0?.22:-.22,.35);});}

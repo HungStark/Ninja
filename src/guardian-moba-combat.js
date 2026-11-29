@@ -258,14 +258,14 @@ export function createGuardianBossCombat(scene,extension={}){
   if(design.arsenal&&!action&&recoveryEnd&&wait>0){
    const b=bounds(),left=Math.max(b.minX+3,home[0]-4),right=Math.min(b.maxX-3,home[0]+4),destination=[patrolDirection>0?right:left,0,home[2]];
    if(distance(body,destination)<.3){patrolDirection*=-1;destination[0]=patrolDirection>0?right:left;}
-   const speed=Math.max(2,Math.min(4,(passive.moveSpeed||2)*ENEMY_MOVE_MULTIPLIER)),moved=moveBody(destination,speed,dt);
+   const speed=Math.max(2,Math.min(4,(passive.moveSpeed||2)*ENEMY_MOVE_MULTIPLIER))*(ctx?.movementMultiplier||1),moved=moveBody(destination,speed,dt);
    if(moved<speed*dt*.15)patrolDirection*=-1;blockedTime=0;return;
   }
   const d=distance(body,t.pos),range=passive.engageRange||8,melee=['lightning','dark','ice','earth'].includes(id),casting=!!action;
   let destination=[...body];
   if(d>range+1.4)destination=[...t.pos];else if(!melee&&d<range*.65)destination=add(body,mul(unit(flat(sub(body,t.pos))),4));
   else if(!melee&&!casting){const theta=angle(body,t.pos)+(Math.floor(clock/3)%2?1:-1)*Math.PI/2;destination=add(body,[Math.sin(theta)*1.5,0,Math.cos(theta)*1.5]);}
-  let speed=(passive.moveSpeed||2)*ENEMY_MOVE_MULTIPLIER;
+  let speed=(passive.moveSpeed||2)*ENEMY_MOVE_MULTIPLIER*(ctx?.movementMultiplier||1);
   if(id==='water'&&all('puddle').some(e=>overlaps(e,body)))speed*=1+passive.speedBoost;
   if(id==='wind')speed*=1+speedStacks*passive.speedPerCast;
   if(id==='dark'&&hidden())speed*=1+passive.speedBoost;

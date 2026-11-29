@@ -6,7 +6,7 @@ for(const [name,key] of [['fire-dragon-roar','FIRE_DRAGON_ROAR_BASE64'],['wind-w
  const recording=(await fs.readFile('assets/audio/'+name+'.mp3')).toString('base64');
  await fs.writeFile('assets/audio/'+name+'.js','// Generated from '+name+'.mp3 by tools/build.mjs.\nexport const '+key+'='+JSON.stringify(recording)+';\n');
 }
-const options={entryPoints:['src/main.js'],bundle:true,format:'iife',target:'es2020',minify:true,legalComments:'eof'};
+const options={entryPoints:['src/main.js'],bundle:true,format:'iife',target:'es2020',minify:true,legalComments:'eof',loader:{'.glb':'binary'}};
 await atomicWriteFile('game.js',(await build({...options,outfile:'game.js',write:false})).outputFiles[0].text);
 const missing=new Set();await atomicWriteFile('game.en.js',(await build({...options,outfile:'game.en.js',write:false,plugins:[englishPlugin(missing)]})).outputFiles[0].text);
 const core=localizeSource(await fs.readFile('game-core.js','utf8'),'game-core.js',missing);

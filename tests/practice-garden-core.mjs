@@ -30,8 +30,15 @@ for(const owner of ['player','enemy']){
   }
 }
 const view=createPracticeOverhead(new T.Scene()),config={enabled:true,active:true,available:true,position:[0,1.72,7],target:[0,0,-24],heightAt:()=>0};
-for(const style of ['woodseed','ignite','discharge','aircombo','earthcraterspikes','waterbubbles','vinebind','shadowclone','domain','shadowdive','flowerpoison','snowstorm','blizzard','icefog']){
+for(const style of ['woodseed','ignite','discharge','aircombo','earthcraterspikes','waterbubbles','vinebind','shadowclone','shadowcommand','domain','shadowdive','flowerpoison','snowstorm','snowball','blizzard','icefog']){
   assert.equal(practiceSpellNeedsAim({style}),false);view.update({...config,spell:{style}});assert.equal(view.state().preview,null);assert.equal(view.state().visible,false);
 }
-for(const style of ['volley','windslash','meteor','earthgravity','earthquake','lightdome','bamboostab','shadowcommand','walnutwall']){view.update({...config,spell:{style}});assert.ok(view.state().preview,'aimed skills retain their preview');}
+for(const style of ['volley','windslash','meteor','earthgravity','earthquake','lightdome','bamboostab','walnutwall']){view.update({...config,spell:{style}});assert.ok(view.state().preview,'aimed skills retain their preview');}
+for(const style of ['woodseed','snowstorm','domain']){
+  const aimPoint=[10,0,8],domainRadius=16;
+  view.update({...config,spell:{style},aimPoint,domainRadius});
+  assert.equal(view.state().preview.kind,'self');
+  assert.equal(view.state().preview.radius,domainRadius);
+  assert.deepEqual(view.state().preview.target,config.position);
+}
 console.log('PASS: both owners, twelve evenly spaced 6 × 2 flowers and full mature poison coverage, unchanged damage/radius, direction-independent garden, small-front/tall-back crowns within enemy side, own-corner walnut and automatic-vs-aimed previews.');

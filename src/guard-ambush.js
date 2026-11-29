@@ -2,7 +2,7 @@ import * as T from 'three';
 import {insidePlot} from './village-zoning.js';
 
 export const GUARD_ALERT_RADIUS=10,GUARD_RUN_SPEED=8;
-export function createGuardAmbush({entry,char,land,physics,heightAt,blocked,findPath,smoke}){
+export function createGuardAmbush({entry,char,land,physics,heightAt,blocked,findPath,smoke,hasSight=()=>true}){
   const standing=entry.occupation||['guardian','gate','jailer'].includes(entry.guardRole),home={x:entry.x,y:entry.y,z:entry.z},disguise=new T.Group();disguise.name='guard-disguise-'+entry.disguise;disguise.position.set(home.x,home.y,home.z);land.add(disguise);entry.revealed=standing;char.root.visible=standing;disguise.visible=!standing;
   const mesh=(geometry,color,x,y,z)=>{const object=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness:1,flatShading:true}));object.position.set(x,y,z);object.castShadow=true;object.receiveShadow=true;disguise.add(object);return object;};
   if(standing){/* Gate and guardian sentries stand openly at their posts. */}
@@ -19,11 +19,14 @@ export function createGuardAmbush({entry,char,land,physics,heightAt,blocked,find
   function update(dt,{hero,enabled=true,riding=false,surface=null}){
     moving=false;velocity={x:0,z:0};if(!enabled||riding||surface||entry.courtBounds&&!insidePlot(entry.courtBounds,hero.x,hero.z,-1))return false;
     const p=char.root.position,d=Math.hypot(p.x-hero.x,p.z-hero.z,p.y-hero.y);let revealed=false;
-    if(phase==='guarding'&&d<=GUARD_ALERT_RADIUS)phase='chasing';
-    if(phase==='hidden'&&d<=GUARD_ALERT_RADIUS)revealed=reveal();
+    const seesHero=d<=GUARD_ALERT_RADIUS&&hasSight(p,hero);
+    if(phase==='caught'&&!seesHero){phase='guarding';path=[];lastTarget=null;}
+    if(phase==='guarding'&&seesHero)phase='chasing';
+    if(phase==='hidden'&&seesHero)revealed=reveal();
     if(phase==='revealing'){age+=dt;if(age>=.14){disguise.visible=false;char.root.visible=true;solid.top=-1000;solid.bottom=-1001;}if(age<.6)return revealed;phase='chasing';}
     if(phase==='chasing'){
-      if(d<1.9&&Math.abs(p.y-hero.y)<2.5){phase='caught';return revealed;}
+      if(!seesHero){path=[];lastTarget=null;phase='guarding';return revealed;}
+      if(d<4.5&&Math.abs(p.y-hero.y)<2.5){phase='caught';return revealed;}
       replan-=dt;
       if(replan<=0&&(!lastTarget||Math.hypot(hero.x-lastTarget.x,hero.z-lastTarget.z)>1||!path.length)){
         replan=.55;lastTarget={x:hero.x,z:hero.z};

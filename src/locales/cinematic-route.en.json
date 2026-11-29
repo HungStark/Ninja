@@ -25,7 +25,7 @@
     "escortDestination": "Escort destination",
     "waitingEscort": "Return to the person waiting for you",
     "escortUnavailable": "The route to the meeting point is blocked. Re-enter the area to try again.",
-    "escortClear": "Press E to clear the obstacle",
+    "escortClear": "Press H to clear the obstacle",
     "walkThroughGate": "Walk through the gate"
   },
   "openings": {

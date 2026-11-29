@@ -58,7 +58,7 @@ export class EarthArts {
   target(owner,pos,dir,actors){
     const victim=actors.find(a=>a.owner!==owner&&a.fighter.hp>0),axis=unit(dir);
     if(victim){const delta=sub(victim.pos,pos),along=delta.reduce((sum,v,i)=>sum+v*axis[i],0),off=Math.hypot(...sub(delta,mul(axis,along)));if(along>0&&along<55&&off<1.2+actorHitPadding(victim))return [victim.pos[0],this.heightAt(victim.pos[0],victim.pos[2]),victim.pos[2]];}
-    const reach=axis[1]<-.025?clamp(-pos[1]/axis[1],6,55):31,p=add(pos,mul(axis,reach));p[1]=this.heightAt(p[0],p[2]);return p;
+    const reach=axis[1]<-.025?clamp((this.heightAt(pos[0],pos[2])-pos[1])/axis[1],6,55):31,p=add(pos,mul(axis,reach));p[1]=this.heightAt(p[0],p[2]);return p;
   }
   cast(owner,spell,pos,dir,actors,walls=[],aimPoint){
     const kind={earthspikes:'spikes',earthcraterspikes:'craterspikes',earthquake:'quake',earthwall:'wall',earthgravity:'gravity'}[spell.style];
@@ -176,7 +176,7 @@ export class EarthArts {
         const height=T.MathUtils.lerp(moving,residual,ease((e.age-e.spell.duration+.15)/.3));h+=height*(1-ease(d/e.spell.radius))*ease(e.age/.2)*fade;
       }else if(e.kind==='spikes'){let ridge=this.trailHeight(e,x,z);for(const n of e.nodes){const r=Math.hypot(x-n.p[0],z-n.p[2]);if(r<.95)ridge=Math.max(ridge,.35*(1-ease(r/.95))*clamp(this.spikeHeight(e,n)/.35));}h+=ridge;}
     }
-    return clamp(h,-4,2.5);
+    return (this.baseHeight?.(x,z)||0)+clamp(h,-4,2.5);
   }
   solidHeightAt(x,z){let height=this.heightAt(x,z);for(const e of this.effects)if(['spikes','craterspikes'].includes(e.kind))for(const n of e.nodes){const r=Math.hypot(x-n.p[0],z-n.p[2]);if(r<.7)height=Math.max(height,this.heightAt(x,z,e)+.14+this.spikeHeight(e,n)*(1-r/.7));}return height;}
   captured(owner){return this.effects.find(e=>e.capture?.owner===owner&&e.age<e.landTime);}

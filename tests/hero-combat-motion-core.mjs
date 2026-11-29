@@ -17,6 +17,6 @@ hero.root.updateMatrixWorld(true);for(const a of hero.arms){const p=hero.root.wo
 hero.update(0,false,null,.15,false,{pose:0});const extendedHands=hero.combatState().hands;assert.ok(extendedHands[0][0]-extendedHands[1][0]>.7,'Hands reopen by 0.3 seconds');
 hero.resetCombat();
 const snow=new NatureArts(new T.Scene()),spell=SealGameCore.spells.find(s=>s.id==='ice-orb');assert.equal(spell.speed,6.2);
-const weather=SealGameCore.spells.find(s=>s.id==='ice-reflect');snow.cast('player',weather,[0,1.72,0],[1,0,0],[]);snow.advance(35,[]);snow.cast('player',spell,[0,1.72,0],[1,0,0],[]);
+const weather=SealGameCore.spells.find(s=>s.id==='ice-reflect');snow.cast('player',weather,[0,1.72,0],[1,0,0],[]);snow.advance(35,[]);snow.cast('player',spell,[0,1.72,0],[1,0,0],[],[],[],[16,1.72,0]);
 const ball=snow.balls[0];assert.equal(ball.gatherTime,1);snow.advance(.999,[]);assert.equal(ball.phase,'gathering');snow.advance(.001,[]);assert.equal(ball.phase,'rolling');const x=ball.p[0];snow.advance(.5,[]);assert.ok(Math.abs(ball.p[0]-x-3.1)<1e-6);
 console.log('PASS: draw/windup/throw/recovery, distinct cast gestures, crouched dash with trailing arms, 5m dash, one-second snow gathering and doubled rolling speed.');
