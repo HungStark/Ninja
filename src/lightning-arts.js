@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {addSpellModel} from './spell-models.js';
 import { vfxToon } from './vfx-materials.js';
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -25,7 +26,8 @@ function impactArcGeometry(){
 }
 
 export class LightningArts {
-  constructor(scene) {
+  constructor(scene, spellModels) {
+    this.spellModels = spellModels;
     this.scene=scene;this.shots=new Map();this.fields=new Map();this.shields=new Map();this.bursts=[];
     this.impactRing=new T.TorusGeometry(1,.026,4,32);
     this.impactArcs=impactArcGeometry();
@@ -71,6 +73,7 @@ export class LightningArts {
   }
   lance() {
     const g=new T.Group();
+    if (addSpellModel(g,this.spellModels,'StormJavelin')) return g;
     const shaft=this.mesh(g,new T.CylinderGeometry(.085,.085,8,8),this.violet,[0,0,-.4]);shaft.rotation.x=Math.PI/2;
     const core=this.mesh(g,new T.CylinderGeometry(.025,.025,8,6),this.white,[0,0,-.4]);core.rotation.x=Math.PI/2;
     const tip=this.mesh(g,new T.ConeGeometry(.38,1.9,6),this.violet,[0,0,4.4]);tip.rotation.x=Math.PI/2;
@@ -79,12 +82,16 @@ export class LightningArts {
     return g;
   }
   bird() {
-    const g=new T.Group();this.sphere(g,[0,0,0],[.38,.4,1.05],this.birdBody);this.sphere(g,[0,.25,1],[.3,.32,.4],this.birdBody);
-    const beak=this.mesh(g,new T.ConeGeometry(.13,.7,6),this.white,[0,.24,1.52]);beak.rotation.x=Math.PI/2;
-    for(const side of [-1,1])this.sphere(g,[side*.23,.31,1.2],[.065,.065,.07],this.white);
+    const g=new T.Group(),raptor=addSpellModel(g,this.spellModels,'StormRaptorBody');
     const wings=[];g.userData.wings=wings;
+    if (!raptor) {
+      this.sphere(g,[0,0,0],[.38,.4,1.05],this.birdBody);this.sphere(g,[0,.25,1],[.3,.32,.4],this.birdBody);
+      const beak=this.mesh(g,new T.ConeGeometry(.13,.7,6),this.white,[0,.24,1.52]);beak.rotation.x=Math.PI/2;
+      for(const side of [-1,1])this.sphere(g,[side*.23,.31,1.2],[.065,.065,.07],this.white);
+    }
     for(const side of [-1,1]) {
       const wing=new T.Group();wing.position.set(side*.25,.06,.25);wing.scale.x=side;g.add(wing);wings.push(wing);
+      if (addSpellModel(wing,this.spellModels,'StormRaptorWing')) continue;
       const shape=new T.Shape();shape.moveTo(0,.2);shape.lineTo(1.3,.7);shape.lineTo(3.1,-.7);shape.lineTo(1.9,-.8);shape.lineTo(1.2,-1.35);shape.lineTo(.4,-.7);shape.closePath();
       const geo=new T.ShapeGeometry(shape);geo.rotateX(Math.PI/2);this.mesh(wing,geo,this.birdBody);
       this.arc(wing,[[0,0,.2],[.8,.05,.6],[1.3,0,.7],[2.1,.08,.15],[3.1,0,-.7],[1.9,0,-.8],[1.2,0,-1.35],[.4,0,-.7],[0,0,.2]],.035);
@@ -93,8 +100,10 @@ export class LightningArts {
         this.arc(wing,[[x,0,z],[x+.25,.07,z-.25],[x+.1,0,z-.85],[x+.3,-.05,z-1.3]],.025,i%2?this.white:this.violet);
       }
     }
-    for(let i=0;i<3;i++)this.arc(g,[[0,0,-.6],[(i-1)*.2,.08,-1.2],[(i-1)*.45,0,-2.3],[(i-1)*.3,.1,-3.4]],.035);
-    this.arc(g,[[0,.4,1.1],[.12,.45,.5],[-.1,.44,0],[.1,.4,-.7],[0,.25,-1.1]],.035);
+    if (!raptor) {
+      for(let i=0;i<3;i++)this.arc(g,[[0,0,-.6],[(i-1)*.2,.08,-1.2],[(i-1)*.45,0,-2.3],[(i-1)*.3,.1,-3.4]],.035);
+      this.arc(g,[[0,.4,1.1],[.12,.45,.5],[-.1,.44,0],[.1,.4,-.7],[0,.25,-1.1]],.035);
+    }
     return g;
   }
   birdSummon() {
@@ -113,10 +122,12 @@ export class LightningArts {
     const fieldShell=this.shell.clone();fieldShell.uniforms.uStrength.value=.3;
     const boundary=this.mesh(g,new T.CylinderGeometry(1,1,1,48,6,true),fieldShell,[0,f.height/2,0],[f.radius,f.height,f.radius]);boundary.userData.ownedMaterial=true;g.userData.shell=fieldShell;
     const rings=new T.Group();g.add(rings);g.userData.rings=rings;
+    const seal=addSpellModel(rings,this.spellModels,'StormSeal');
+    if(seal)seal.scale.set(f.radius,1,f.radius);
     for(const r of [.4,.72,1]){const m=this.mesh(rings,new T.TorusGeometry(f.radius*r,.035,6,80),this.violet,[0,.05,0]);m.rotation.x=Math.PI/2;}
     const arcs=new T.Group();g.add(arcs);g.userData.arcs=arcs;
-    for(let i=0;i<10;i++) {
-      const a=i*Math.PI/5,x=Math.cos(a)*f.radius,z=Math.sin(a)*f.radius;
+    for(let i=0,count=seal?6:10;i<count;i++) {
+      const a=i*2*Math.PI/count,x=Math.cos(a)*f.radius,z=Math.sin(a)*f.radius;
       this.arc(arcs,Array.from({length:9},(_,j)=>[x+Math.sin(j*3+i)*.18,j*f.height/10,z+Math.cos(j*4+i)*.18]),.026,this.violet);
     }
     return g;
@@ -136,7 +147,17 @@ export class LightningArts {
     for(let i=0;i<5;i++)this.arc(charge,Array.from({length:12},(_,j)=>[-6+j*1.05,-1.5+Math.sin(j*2+i)*.6,(i-2)*1.1+Math.sin(j*2.7+i)*.8]),.055,chargeMaterial,i===0);
     const marker=this.mesh(g,new T.TorusGeometry(s.blastRadius,.04,6,80),this.violet,[0,.04,0]);marker.rotation.x=Math.PI/2;g.userData.marker=marker;
     const bolt=new T.Group();g.add(bolt);g.userData.bolt=bolt;
-    const height=s.cloudPoint[1]-s.target[1],path=Array.from({length:25},(_,i)=>[i===0||i===24?0:Math.sin(i*2.39)*1.05,height*(1-i/24),i===0||i===24?0:Math.cos(i*3.7)*.65]);
+    const height=s.cloudPoint[1]-s.target[1];
+    const model=addSpellModel(bolt,this.spellModels,'StormSkyBolt');
+    if (model) {
+      model.scale.y=height;
+      const material=model.material.clone();
+      material.transparent=true;material.depthWrite=false;
+      model.material=material;model.userData.ownedMaterial=true;
+      g.userData.boltMaterials=[material];
+      return g;
+    }
+    const path=Array.from({length:25},(_,i)=>[i===0||i===24?0:Math.sin(i*2.39)*1.05,height*(1-i/24),i===0||i===24?0:Math.cos(i*3.7)*.65]);
     const core=glow('#eff7ff',1),halo=glow('#9778ff',.45);core.color.multiplyScalar(2);halo.color.multiplyScalar(1.8);g.userData.boltMaterials=[core,halo];
     this.arc(bolt,path,.16,core,true);this.arc(bolt,path,.43,halo,true);
     for(let i=0;i<5;i++) {
@@ -160,7 +181,7 @@ export class LightningArts {
     burst.g.removeFromParent();burst.material.dispose();
   }
   remove(g) {
-    this.scene.remove(g);g.traverse(o=>{o.geometry?.dispose();if(o.isInstancedMesh)o.dispose();if(o.userData.ownedMaterial)o.material.dispose();});
+    this.scene.remove(g);g.traverse(o=>{if(!o.userData.sharedSpellGeometry)o.geometry?.dispose();if(o.isInstancedMesh)o.dispose();if(o.userData.ownedMaterial)o.material.dispose();});
   }
   sync(map,live,make,update) {
     const set=new Set(live);for(const [key,g] of map)if(!set.has(key)){this.remove(g);map.delete(key);}
@@ -177,7 +198,7 @@ export class LightningArts {
         g.userData.chargeMaterial.opacity=.12+clamp(flicker)*.8;
         g.userData.bolt.visible=strikeAge>=0&&strikeAge<.56;
         const fade=clamp(1-Math.max(0,strikeAge-.12)/.44);
-        g.userData.boltMaterials[0].opacity=fade*.9;g.userData.boltMaterials[1].opacity=fade*.4;
+        g.userData.boltMaterials.forEach((material,i)=>{material.opacity=fade*(i?.4:.9);});
         g.userData.marker.visible=strikeAge<.85;
         return;
       }

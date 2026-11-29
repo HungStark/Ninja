@@ -35,6 +35,7 @@ import {damageMultiplierFor} from './equipment.js';
 import * as T from "three";
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import domainModelBytes from '../assets/spell-domain-models.glb';
+import spellModelBytes from '../assets/spell-models.glb';
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
@@ -100,8 +101,12 @@ async function main() {
   renderer.autoClear = false;
   renderer.info.autoReset = false;
   const world=createWorld();
-  const [hands,domainAsset]=await Promise.all([createHands(),new GLTFLoader().parseAsync(domainModelBytes.buffer,'')]);
+  const modelLoader=new GLTFLoader();
+  const [hands,domainAsset,spellAsset]=await Promise.all([
+    createHands(),modelLoader.parseAsync(domainModelBytes.buffer,''),modelLoader.parseAsync(spellModelBytes.buffer,''),
+  ]);
   const domainModels=new Map(domainAsset.scene.children.map(model=>[model.name,model]));
+  const spellModels=new Map(spellAsset.scene.children.map(model=>[model.name,model]));
   const practiceHandInset=createPracticeHandInset(renderer,hands);
   const scene = new T.Group();
   scene.name='combat-actors-and-effects';world.scene.add(scene);
@@ -143,7 +148,7 @@ async function main() {
   const camera3d = new T.PerspectiveCamera(baseFov, innerWidth / innerHeight, 0.05, 220), handCamera = new T.PerspectiveCamera(baseFov, innerWidth / innerHeight, 0.02, 10);
   camera3d.rotation.order = "YXZ";
   let enemyCastPoint=null;const ninjaWarnings=createNinjaTelegraphs(scene,{showGuides:false});
-  const effects = new FireEffects(scene), shots = [], particles = [], salvos = [], walls = [], fields = [];
+  const effects = new FireEffects(scene,spellModels), shots = [], particles = [], salvos = [], walls = [], fields = [];
   const cameraImpacts = new CameraImpacts();
   let cameraReaction = cameraImpacts.sample();
   const reactionPosition = new T.Vector3(), reactionRotation = new T.Quaternion(), reactionEuler = new T.Euler();
@@ -332,8 +337,8 @@ async function main() {
   const playerShield = new T.Mesh(new T.SphereGeometry(1, 24, 16), new T.MeshBasicMaterial({ color: '#a6edff', transparent: true, opacity: .09, wireframe: true, depthWrite: false }));
   playerShield.scale.set(1.05, 1.5, 1.05); scene.add(playerShield);
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const darkDomain = new DarkDomain({...world,scene},reducedMotion);
-  const fieldZones=createFieldSpellZones(scene,(x,z)=>adventure.world.combatFloor(x,z,adventure.world.hero.root.position.y),domainModels);
+  const darkDomain = new DarkDomain({...world,scene,spellModels},reducedMotion);
+  const fieldZones=createFieldSpellZones(scene,(x,z)=>adventure.world.combatFloor(x,z,adventure.world.hero.root.position.y),new Map([...domainModels,...spellModels]));
   function syncFieldArena(syncOpponents=false){
     if(!adventure)return;
     const zone=fieldZones.arena(),map=adventure.world;
@@ -359,11 +364,11 @@ async function main() {
     return zone;
   }
   function activateFieldDomain(owner,pos,duration){return darkDomain.beginRegional(openFieldZone('domain',owner,pos,duration));}
-  const windArts = new WindArts(scene,{onSlash:owner=>gameAudio.windSlash(owner!=='player')});
+  const windArts = new WindArts(scene,{onSlash:owner=>gameAudio.windSlash(owner!=='player'),spellModels});
   const waterBubbles = new WaterBubbles(scene);
-  const earthArts = new EarthArts(scene);
-  const lightArts = new LightArts(scene,intersectFireWall,traceCombatTerrain);
-  const natureArts=new NatureArts(scene,(x,z)=>earthArts.heightAt(x,z),{player:playerAvatar.group,enemy:opponent.group},intersectFireWall,world.plantReferenceHeight,{snowSurfaces:()=>world.environment,domainModels,gardenBounds:owner=>boundedCombat()?{own:practiceMovementBounds(owner,0),opponent:practiceMovementBounds(owner==='player'?'enemy':'player',0)}:null});
+  const earthArts = new EarthArts(scene,spellModels);
+  const lightArts = new LightArts(scene,intersectFireWall,traceCombatTerrain,spellModels);
+  const natureArts=new NatureArts(scene,(x,z)=>earthArts.heightAt(x,z),{player:playerAvatar.group,enemy:opponent.group},intersectFireWall,world.plantReferenceHeight,{snowSurfaces:()=>world.environment,domainModels,spellModels,gardenBounds:owner=>boundedCombat()?{own:practiceMovementBounds(owner,0),opponent:practiceMovementBounds(owner==='player'?'enemy':'player',0)}:null});
   // The Wind Spirit's cinematic view is independent of the practice view choice.
   let windCameraEnabled=false,windView=null;
   let quality = 1;

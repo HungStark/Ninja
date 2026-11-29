@@ -7,7 +7,7 @@ import { ShurikenVisuals } from './shuriken.js';
 import { FlightBurstEffects } from './flight-burst-vfx.js';
 import { ElementalStatusEffects } from './elemental-status-vfx.js';
 export class FireEffects {
-  constructor(scene) {
+  constructor(scene, spellModels) {
     this.scene = scene;
     this.time = 0;
     this.quality = 1;
@@ -15,10 +15,10 @@ export class FireEffects {
     this.rings = [];
     this.objects = [];
     this.glow = glowTexture();
-    this.arts = new FireArts(scene, this.glow);
+    this.arts = new FireArts(scene, this.glow, spellModels);
     this.elemental=new ElementalStatusEffects(scene,this.arts.flameTexture);
-    this.waterArts = new WaterArts(scene);
-    this.lightningArts = new LightningArts(scene);
+    this.waterArts = new WaterArts(scene, spellModels);
+    this.lightningArts = new LightningArts(scene, spellModels);
     this.shurikens=new ShurikenVisuals(scene);
     this.flightBursts=new FlightBurstEffects(scene);
     this.smokeMap = smokeTexture();

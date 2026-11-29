@@ -1,10 +1,12 @@
 import * as T from 'three';
+import {addSpellModel} from './spell-models.js';
 import { vfxToon } from './vfx-materials.js';
 import { wornSailGeometry, wornFlagGeometry, sailPatchGeometry, sailStitchesGeometry } from './worn-sail.js';
 
 // Water has its own surfaces, foam and solid summoned ship, independent of the fire effects.
 export class WaterArts {
-  constructor(scene) {
+  constructor(scene, spellModels) {
+    this.spellModels = spellModels;
     this.scene = scene;
     this.shots = new Map(); this.walls = new Map(); this.shields = new Map(); this.prisons = new Map();
     this.water = new T.ShaderMaterial({
@@ -92,6 +94,11 @@ export class WaterArts {
     const g = new T.Group();
     this.sphere(g, [0, 0, 0], prison ? [1.45, 1.9, 1.45] : [1.25, 1.7, 1.25]);
     const rings = new T.Group(); g.add(rings); g.userData.rings = rings;
+    const cage = addSpellModel(rings, this.spellModels, prison ? 'TidalCage' : 'TidalGuard');
+    if (cage) {
+      cage.scale.set(...(prison ? [1.48, 1.94, 1.48] : [1.28, 1.76, 1.28]));
+      return g;
+    }
     for (let i = 0; i < 3; i++) {
       const ring = this.mesh(rings, new T.TorusGeometry(prison ? 1.48 : 1.28, .025, 6, 64), this.foam);
       ring.rotation.set(Math.PI / 2 + i * .6, i * 1.1, 0); ring.scale.y = 1.25;
@@ -109,57 +116,59 @@ export class WaterArts {
   }
   boat() {
     const g = new T.Group();
-    const hull = new T.Shape();
-    hull.moveTo(0, 2.8); hull.bezierCurveTo(1.5, 1.6, 1.6, -1.6, 1.1, -2.5);
-    hull.lineTo(-1.1, -2.5); hull.bezierCurveTo(-1.6, -1.6, -1.5, 1.6, 0, 2.8);
-    const geo = new T.ExtrudeGeometry(hull, { depth: .95, bevelEnabled: true, bevelThickness: .22, bevelSize: .16, bevelSegments: 2, steps: 1 });
-    geo.rotateX(Math.PI / 2); geo.translate(0, .4, 0);
-    this.mesh(g, geo, this.wood);
-    // The deck clears the hull's upper bevel instead of disappearing inside its cap.
-    this.mesh(g, new T.BoxGeometry(2.1, .12, 4.2), this.deck, [0, .60, -.15]);
-    // Broad boards and a few uneven repairs remain readable from the overhead camera.
-    for (let i = 0; i < 11; i++) {
-      const z = -2.08 + i * .38;
-      const board = this.mesh(g, new T.BoxGeometry(2.04 - (i % 3) * .045, .016, .355), i % 4 === 1 ? this.weatheredWood : this.deck, [0, .668, z]);
-      board.rotation.y = (i % 3 - 1) * .008;
-      this.mesh(g, new T.BoxGeometry(1.97, .008, .014), this.seams, [0, .68, z + .18]);
-    }
-    for (const [x, z, angle] of [[-.65, 1.45, .25], [.64, -.85, -.14]]) {
-      const repair = this.mesh(g, new T.BoxGeometry(.38, .025, .78), this.weatheredWood, [x, .692, z]);
-      repair.rotation.y = angle;
-    }
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 5; i++) {
-        const height = .5 - (i % 3) * .025, length = side === -1 && i === 3 ? .34 : .78;
-        const rail = new T.BoxGeometry(.1, height, length), p = rail.attributes.position;
-        for (let j = 0; j < p.count; j++) if (p.getY(j) > 0 && p.getZ(j) > 0 && p.getX(j) * side > 0) p.setY(j, p.getY(j) - .07);
-        rail.computeVertexNormals();
-        this.mesh(g, rail, i === 3 ? this.weatheredWood : this.wood, [side * 1.06, .47 + height / 2, -1.78 + i * .83]);
+    if (!addSpellModel(g, this.spellModels, 'TideCorsair')) {
+      const hull = new T.Shape();
+      hull.moveTo(0, 2.8); hull.bezierCurveTo(1.5, 1.6, 1.6, -1.6, 1.1, -2.5);
+      hull.lineTo(-1.1, -2.5); hull.bezierCurveTo(-1.6, -1.6, -1.5, 1.6, 0, 2.8);
+      const geo = new T.ExtrudeGeometry(hull, { depth: .95, bevelEnabled: true, bevelThickness: .22, bevelSize: .16, bevelSegments: 2, steps: 1 });
+      geo.rotateX(Math.PI / 2); geo.translate(0, .4, 0);
+      this.mesh(g, geo, this.wood);
+      // The deck clears the hull's upper bevel instead of disappearing inside its cap.
+      this.mesh(g, new T.BoxGeometry(2.1, .12, 4.2), this.deck, [0, .60, -.15]);
+      // Broad boards and a few uneven repairs remain readable from the overhead camera.
+      for (let i = 0; i < 11; i++) {
+        const z = -2.08 + i * .38;
+        const board = this.mesh(g, new T.BoxGeometry(2.04 - (i % 3) * .045, .016, .355), i % 4 === 1 ? this.weatheredWood : this.deck, [0, .668, z]);
+        board.rotation.y = (i % 3 - 1) * .008;
+        this.mesh(g, new T.BoxGeometry(1.97, .008, .014), this.seams, [0, .68, z + .18]);
       }
-      for (let i = 0; i < 3; i++) {
-        const cannon = this.mesh(g, new T.CylinderGeometry(.12, .15, .65, 12), this.dark, [side * 1.2, .72, -.9 + i * .9]);
-        cannon.rotation.z = Math.PI / 2;
+      for (const [x, z, angle] of [[-.65, 1.45, .25], [.64, -.85, -.14]]) {
+        const repair = this.mesh(g, new T.BoxGeometry(.38, .025, .78), this.weatheredWood, [x, .692, z]);
+        repair.rotation.y = angle;
       }
-    }
-    this.mesh(g, new T.CylinderGeometry(.07, .12, 4.7, 12), this.wood, [0, 2.65, 0]);
-    this.mesh(g, new T.BoxGeometry(3.15, .08, .08), this.deck, [0, 4.35, 0]);
-    this.mesh(g, wornSailGeometry(), this.sail, [0, 3.05, .04]);
-    for (const face of [-1, 1]) {
-      this.mesh(g, sailPatchGeometry(face), this.sailPatch, [0, 3.05, .04]);
-      const stitches = new T.LineSegments(sailStitchesGeometry(face), this.stitches);
-      stitches.position.set(0, 3.05, .04); g.add(stitches);
-    }
-    // A skull and crossed bones make the summoned ship unmistakably a pirate ship.
-    for (const face of [-1, 1]) {
-      const z = face > 0 ? .32 : -.09;
-      this.sphere(g, [0, 3.3, z], [.32, .3, .045], this.foam);
-      for (const side of [-1, 1]) this.sphere(g, [side * .12, 3.33, z + face * .05], [.06, .075, .02], this.dark);
-      this.mesh(g, new T.BoxGeometry(.28, .16, .06), this.foam, [0, 3.04, z]);
       for (const side of [-1, 1]) {
-        const bone = this.mesh(g, new T.BoxGeometry(.9, .055, .05), this.foam, [0, 2.8, z]); bone.rotation.z = side * .45;
+        for (let i = 0; i < 5; i++) {
+          const height = .5 - (i % 3) * .025, length = side === -1 && i === 3 ? .34 : .78;
+          const rail = new T.BoxGeometry(.1, height, length), p = rail.attributes.position;
+          for (let j = 0; j < p.count; j++) if (p.getY(j) > 0 && p.getZ(j) > 0 && p.getX(j) * side > 0) p.setY(j, p.getY(j) - .07);
+          rail.computeVertexNormals();
+          this.mesh(g, rail, i === 3 ? this.weatheredWood : this.wood, [side * 1.06, .47 + height / 2, -1.78 + i * .83]);
+        }
+        for (let i = 0; i < 3; i++) {
+          const cannon = this.mesh(g, new T.CylinderGeometry(.12, .15, .65, 12), this.dark, [side * 1.2, .72, -.9 + i * .9]);
+          cannon.rotation.z = Math.PI / 2;
+        }
       }
+      this.mesh(g, new T.CylinderGeometry(.07, .12, 4.7, 12), this.wood, [0, 2.65, 0]);
+      this.mesh(g, new T.BoxGeometry(3.15, .08, .08), this.deck, [0, 4.35, 0]);
+      this.mesh(g, wornSailGeometry(), this.sail, [0, 3.05, .04]);
+      for (const face of [-1, 1]) {
+        this.mesh(g, sailPatchGeometry(face), this.sailPatch, [0, 3.05, .04]);
+        const stitches = new T.LineSegments(sailStitchesGeometry(face), this.stitches);
+        stitches.position.set(0, 3.05, .04); g.add(stitches);
+      }
+      // A skull and crossed bones make the summoned ship unmistakably a pirate ship.
+      for (const face of [-1, 1]) {
+        const z = face > 0 ? .32 : -.09;
+        this.sphere(g, [0, 3.3, z], [.32, .3, .045], this.foam);
+        for (const side of [-1, 1]) this.sphere(g, [side * .12, 3.33, z + face * .05], [.06, .075, .02], this.dark);
+        this.mesh(g, new T.BoxGeometry(.28, .16, .06), this.foam, [0, 3.04, z]);
+        for (const side of [-1, 1]) {
+          const bone = this.mesh(g, new T.BoxGeometry(.9, .055, .05), this.foam, [0, 2.8, z]); bone.rotation.z = side * .45;
+        }
+      }
+      this.mesh(g, wornFlagGeometry(), this.sail, [.42, 4.85, 0]);
     }
-    this.mesh(g, wornFlagGeometry(), this.sail, [.42, 4.85, 0]);
     g.scale.setScalar(.95);
     const wrapper = new T.Group(); wrapper.add(g);
     const wake = new T.Group(); wrapper.add(wake); wrapper.userData.wake = wake;
@@ -193,40 +202,45 @@ export class WaterArts {
   }
   wave(shot) {
     const g = new T.Group(), h = shot.height, section = new T.Shape();
-    // Closed cross-section: a deep body and an overhanging lip rolling toward the opponent.
-    section.moveTo(-3.2, 0);
-    section.bezierCurveTo(-2.5,.7,-1.7,h*.4,-1.1,h*.72);
-    section.bezierCurveTo(-.9,h*.95,.2,h*1.05,1.3,h*.93);
-    section.bezierCurveTo(2.5,h*.82,2.5,h*.62,1.2,h*.52);
-    section.bezierCurveTo(.75,h*.52,.8,h*.68,.5,h*.75);
-    section.bezierCurveTo(.1,h*.74,-.3,h*.6,-.1,h*.43);
-    section.bezierCurveTo(.2,h*.2,1.7,.4,3.1,0); section.closePath();
-    const geometry = new T.ExtrudeGeometry(section, { depth: shot.width, steps: 32, bevelEnabled: false, curveSegments: 20 });
-    const p = geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getZ(i) - shot.width / 2, p.getY(i), p.getX(i));
-    // Swapping axes flips winding; correct it so face normals also point outward.
-    for (let i = 0; i < p.count; i += 3) {
-      const b = new T.Vector3().fromBufferAttribute(p,i+1), c = new T.Vector3().fromBufferAttribute(p,i+2);
-      p.setXYZ(i+1,c.x,c.y,c.z); p.setXYZ(i+2,b.x,b.y,b.z);
-    }
-    geometry.computeVertexNormals(); this.mesh(g, geometry, this.waveWater);
+    const breaker = addSpellModel(g, this.spellModels, 'TidalBreaker');
     const crest = new T.Group(); g.add(crest); g.userData.crest = crest;
-    const foamGeo = new T.PlaneGeometry(shot.width, 1, 64, 16), fp = foamGeo.attributes.position;
-    for (let i=0;i<fp.count;i++) {
-      const t = fp.getY(i)+.5;
-      fp.setXYZ(i,fp.getX(i),h*(.96-.35*t)+Math.sin(fp.getX(i)*2.3)*.07, .55+1.5*Math.sin(t*Math.PI*.9));
-    }
-    foamGeo.computeVertexNormals(); this.mesh(crest,foamGeo,this.waveFoam);
-    const backFoam = new T.PlaneGeometry(shot.width,1,64,24), bp=backFoam.attributes.position;
-    for(let i=0;i<bp.count;i++) {
-      const t=bp.getY(i)+.5,x=bp.getX(i);
-      bp.setXYZ(i,x,h*(.94-.72*t)+Math.sin(x*1.8)*.05,-.95-1.8*t+Math.sin(x*2.7)*.04);
-    }
-    backFoam.computeVertexNormals();this.mesh(crest,backFoam,this.waveFoam);
-    for (let j=0;j<5;j++) {
-      const points=[];
-      for(let i=0;i<40;i++) { const x=-shot.width/2+i*shot.width/39; points.push(new T.Vector3(x,h*.94-j*.16+Math.sin(x*1.8+j)*.06,.8+j*.18)); }
-      this.mesh(crest,new T.TubeGeometry(new T.CatmullRomCurve3(points),80,.025+j*.007,4,false),this.foam);
+    if (breaker) {
+      breaker.scale.set(shot.width, h, 1);
+    } else {
+      // Closed cross-section: a deep body and an overhanging lip rolling toward the opponent.
+      section.moveTo(-3.2, 0);
+      section.bezierCurveTo(-2.5,.7,-1.7,h*.4,-1.1,h*.72);
+      section.bezierCurveTo(-.9,h*.95,.2,h*1.05,1.3,h*.93);
+      section.bezierCurveTo(2.5,h*.82,2.5,h*.62,1.2,h*.52);
+      section.bezierCurveTo(.75,h*.52,.8,h*.68,.5,h*.75);
+      section.bezierCurveTo(.1,h*.74,-.3,h*.6,-.1,h*.43);
+      section.bezierCurveTo(.2,h*.2,1.7,.4,3.1,0); section.closePath();
+      const geometry = new T.ExtrudeGeometry(section, { depth: shot.width, steps: 32, bevelEnabled: false, curveSegments: 20 });
+      const p = geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getZ(i) - shot.width / 2, p.getY(i), p.getX(i));
+      // Swapping axes flips winding; correct it so face normals also point outward.
+      for (let i = 0; i < p.count; i += 3) {
+        const b = new T.Vector3().fromBufferAttribute(p,i+1), c = new T.Vector3().fromBufferAttribute(p,i+2);
+        p.setXYZ(i+1,c.x,c.y,c.z); p.setXYZ(i+2,b.x,b.y,b.z);
+      }
+      geometry.computeVertexNormals(); this.mesh(g, geometry, this.waveWater);
+      const foamGeo = new T.PlaneGeometry(shot.width, 1, 64, 16), fp = foamGeo.attributes.position;
+      for (let i=0;i<fp.count;i++) {
+        const t = fp.getY(i)+.5;
+        fp.setXYZ(i,fp.getX(i),h*(.96-.35*t)+Math.sin(fp.getX(i)*2.3)*.07, .55+1.5*Math.sin(t*Math.PI*.9));
+      }
+      foamGeo.computeVertexNormals(); this.mesh(crest,foamGeo,this.waveFoam);
+      const backFoam = new T.PlaneGeometry(shot.width,1,64,24), bp=backFoam.attributes.position;
+      for(let i=0;i<bp.count;i++) {
+        const t=bp.getY(i)+.5,x=bp.getX(i);
+        bp.setXYZ(i,x,h*(.94-.72*t)+Math.sin(x*1.8)*.05,-.95-1.8*t+Math.sin(x*2.7)*.04);
+      }
+      backFoam.computeVertexNormals();this.mesh(crest,backFoam,this.waveFoam);
+      for (let j=0;j<5;j++) {
+        const points=[];
+        for(let i=0;i<40;i++) { const x=-shot.width/2+i*shot.width/39; points.push(new T.Vector3(x,h*.94-j*.16+Math.sin(x*1.8+j)*.06,.8+j*.18)); }
+        this.mesh(crest,new T.TubeGeometry(new T.CatmullRomCurve3(points),80,.025+j*.007,4,false),this.foam);
+      }
     }
     const sprayGeo=new T.BufferGeometry(), count=160;
     sprayGeo.setAttribute('position',new T.BufferAttribute(new Float32Array(count*3),3));
@@ -277,6 +291,8 @@ export class WaterArts {
   wall(wall) {
     const g = new T.Group();
     this.mesh(g, new T.CircleGeometry(wall.radius, 64), this.water);
+    const guard = addSpellModel(g, this.spellModels, 'TidalGuard');
+    if (guard) guard.scale.setScalar(wall.radius);
     this.mesh(g, new T.TorusGeometry(wall.radius, .045, 8, 64), this.foam);
     for (const r of [.45, .72]) this.mesh(g, new T.TorusGeometry(wall.radius * r, .015, 5, 64), this.foam);
     g.position.fromArray(wall.p); g.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(...wall.normal));
@@ -286,7 +302,7 @@ export class WaterArts {
   remove(g) {
     if (g.userData.pool) this.remove(g.userData.pool);
     this.scene.remove(g);
-    g.traverse(o => { o.geometry?.dispose(); if (o.userData.ownedMaterial) o.material.dispose(); });
+    g.traverse(o => { if (!o.userData.sharedSpellGeometry) o.geometry?.dispose(); if (o.userData.ownedMaterial) o.material.dispose(); });
   }
   sync(map, live, make, update) {
     const set = new Set(live);

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {addSpellModel} from './spell-models.js';
 import { vfxToon } from './vfx-materials.js';
 import { inkMaterial, addInkOutline } from './ink-outline.js';
 
@@ -46,7 +47,8 @@ function glowTexture(){
 }
 
 export class WindSpiritModel {
-  constructor(){
+  constructor(spellModels){
+    this.spellModels=spellModels;
     this.materials={skin:vfxToon('#f3d7b6',{emissive:'#978167',emissiveIntensity:.20}),hair:vfxToon('#398558',{emissive:'#53b475',emissiveIntensity:.12}),tips:vfxToon('#b3ed9c',{emissive:'#85f28a',emissiveIntensity:.25}),cloth:vfxToon('#68bd85',{emissive:'#47d673',emissiveIntensity:.18}),wing:vfxToon('#b6efaa',{emissive:'#6bff89',emissiveIntensity:.38}),gold:vfxToon('#d4f2a3',{emissive:'#88ce79',emissiveIntensity:.18}),white:new T.MeshBasicMaterial({color:'#fff8e8'}),eye:new T.MeshBasicMaterial({color:'#163c37'}),spark:new T.MeshBasicMaterial({color:new T.Color('#93ffad').multiplyScalar(1.7),toneMapped:false})};
     this.glowMaterial=new T.SpriteMaterial({map:glowTexture(),color:'#64f58b',opacity:.22,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false});
     this.ink=inkMaterial(.28,'#346344');
@@ -95,6 +97,8 @@ export class WindSpiritModel {
       this.mesh(shoulder,'sphere','gold',[side*.31,-.125,.16],[.055,.049,.055]);
       for(const high of [true,false]){
         const pivot=new T.Group();pivot.position.set(side*.12,.23,-.13);pivot.rotation.z=-side*(high?.78:2.02);body.add(pivot);wings.push({side,high,root:pivot});
+        const wing=addSpellModel(pivot,this.spellModels,'JadeSpiritWing');
+        if(wing){wing.position.y=high?.56:.36;wing.scale.set(side*(high?1.15:.9),high?1:.68,1);continue;}
         this.mesh(pivot,'wing','wing',[0,high?.56:.36,0],[high?1.15:.9,high?1:.68,1]);
         this.mesh(pivot,'sphere','tips',[side*.12,high?.75:.47,.14],[high?.14:.10,high?.19:.13,.012],false);
         this.mesh(pivot,'sphere','gold',[-side*.14,high?.48:.25,.13],[.06,.085,.01],false);

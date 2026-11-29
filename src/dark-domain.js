@@ -1,5 +1,6 @@
 import {actorHitPadding} from './combat-size.js';
 import * as T from 'three';
+import {addSpellModel} from './spell-models.js';
 import { vfxToon } from './vfx-materials.js';
 import { DarkDomainIntro } from './dark-domain-intro.js';
 import {insideSpellZone,projectIntoSpellZone} from './field-spell-zones.js';
@@ -116,28 +117,36 @@ export class DarkDomain {
   }
   makeClone(owner,p,target,spell,rowSlot) {
     const root=new T.Group(),body=new T.Group();root.add(body);this.cloneGroup.add(root);
-    // A compact canine body with an elongated chest, muzzle, pointed ears and four legs.
-    this.mesh(body,'sphere',this.summonMaterial,[0,.66,-.06],[.29,.31,.63]);
-    this.mesh(body,'sphere',this.summonMaterial,[0,.72,.34],[.31,.36,.30]);
-    this.mesh(body,'sphere',this.summonMaterial,[0,.86,.48],[.22,.30,.24]);
-    this.mesh(body,'sphere',this.summonMaterial,[0,1.02,.61],[.25,.23,.28]);
-    this.mesh(body,'sphere',this.faceMaterial,[0,.94,.85],[.18,.13,.25]);
-    this.mesh(body,'sphere',this.summonMaterial,[0,.98,1.06],[.11,.075,.06]);
-    for(const side of [-1,1]){
-      const ear=this.mesh(body,'cone',this.summonMaterial,[side*.17,1.29,.55],[.13,.35,.12]);ear.rotation.z=side*-.18;
-      this.mesh(body,'cone',this.faceMaterial,[side*.17,1.30,.60],[.07,.23,.035]).rotation.z=side*-.18;
-      this.mesh(body,'sphere',this.dogEyeMaterial,[side*.18,1.07,.79],[.055,.033,.035]);
+    if (!addSpellModel(body,this.world.spellModels,'UmbralHound')) {
+      // A compact canine body with an elongated chest, muzzle, pointed ears and four legs.
+      this.mesh(body,'sphere',this.summonMaterial,[0,.66,-.06],[.29,.31,.63]);
+      this.mesh(body,'sphere',this.summonMaterial,[0,.72,.34],[.31,.36,.30]);
+      this.mesh(body,'sphere',this.summonMaterial,[0,.86,.48],[.22,.30,.24]);
+      this.mesh(body,'sphere',this.summonMaterial,[0,1.02,.61],[.25,.23,.28]);
+      this.mesh(body,'sphere',this.faceMaterial,[0,.94,.85],[.18,.13,.25]);
+      this.mesh(body,'sphere',this.summonMaterial,[0,.98,1.06],[.11,.075,.06]);
+      for(const side of [-1,1]){
+        const ear=this.mesh(body,'cone',this.summonMaterial,[side*.17,1.29,.55],[.13,.35,.12]);ear.rotation.z=side*-.18;
+        this.mesh(body,'cone',this.faceMaterial,[side*.17,1.30,.60],[.07,.23,.035]).rotation.z=side*-.18;
+        this.mesh(body,'sphere',this.dogEyeMaterial,[side*.18,1.07,.79],[.055,.033,.035]);
+      }
     }
     const tail=new T.Group();tail.position.set(0,.71,-.62);body.add(tail);
-    this.mesh(tail,'cone',this.summonMaterial,[0,.18,-.15],[.12,.47,.12]).rotation.x=-.65;
-    this.mesh(tail,'cone',this.summonMaterial,[0,.39,-.22],[.085,.34,.085]).rotation.x=.38;
+    if (!addSpellModel(tail,this.world.spellModels,'UmbralHoundTail')) {
+      this.mesh(tail,'cone',this.summonMaterial,[0,.18,-.15],[.12,.47,.12]).rotation.x=-.65;
+      this.mesh(tail,'cone',this.summonMaterial,[0,.39,-.22],[.085,.34,.085]).rotation.x=.38;
+    }
     const limbs=[];
     for(const side of [-1,1])for(const front of [-1,1]) {
       const leg=new T.Group();leg.position.set(side*.22,.58,front*.36);body.add(leg);
-      this.mesh(leg,'sphere',this.summonMaterial,[0,-.10,0],[.12,.23,.15]);
+      if (!addSpellModel(leg,this.world.spellModels,'UmbralHoundThigh')) {
+        this.mesh(leg,'sphere',this.summonMaterial,[0,-.10,0],[.12,.23,.15]);
+      }
       const lower=new T.Group();lower.position.set(0,-.28,front<0?-.035:0);leg.add(lower);
-      this.mesh(lower,'cylinder',this.summonMaterial,[0,-.11,0],[.065,.24,.065]);
-      this.mesh(lower,'sphere',this.faceMaterial,[0,-.23,.045],[.105,.09,.16]);
+      if (!addSpellModel(lower,this.world.spellModels,'UmbralHoundShin')) {
+        this.mesh(lower,'cylinder',this.summonMaterial,[0,-.11,0],[.065,.24,.065]);
+        this.mesh(lower,'sphere',this.faceMaterial,[0,-.23,.045],[.105,.09,.16]);
+      }
       limbs.push({phase:side*front,front,side,leg,lower});
     }
     this.summonMarks(body,'dog');
@@ -153,6 +162,10 @@ export class DarkDomain {
   canSummon(owner,max=4){return this.cloneCount(owner)<max||this.upgradable(owner).length>0;}
   makeElephant(parent){
     const body=new T.Group();parent.add(body);
+    if (addSpellModel(body,this.world.spellModels,'UmbralElephant')) {
+      this.summonMarks(body,'elephant');
+      return body;
+    }
     this.mesh(body,'sphere',this.elephantMaterial,[0,1.75,-.12],[.95,.76,1.20]);
     this.mesh(body,'sphere',this.elephantMaterial,[0,2.13,.92],[.72,.68,.75]);
     for(const side of [-1,1]){
@@ -178,28 +191,36 @@ export class DarkDomain {
   }
   upgradeClone(c,spell){
     const body=c.body;body.clear();
-    this.mesh(body,'sphere',this.summonMaterial,[0,.99,-.13],[.55,.49,.86]);
-    this.mesh(body,'sphere',this.summonMaterial,[0,1.06,.43],[.60,.55,.44]);
-    this.mesh(body,'sphere',this.summonMaterial,[0,1.25,.73],[.40,.44,.36]);
-    this.mesh(body,'sphere',this.summonMaterial,[0,1.27,.96],[.43,.36,.37]);
-    this.mesh(body,'sphere',this.faceMaterial,[0,1.15,1.21],[.33,.22,.22]);
-    for(const side of [-1,1]){
-      this.mesh(body,'sphere',this.faceMaterial,[side*.14,1.20,1.40],[.055,.035,.025]);
-      this.mesh(body,'sphere',this.dogEyeMaterial,[side*.29,1.40,1.20],[.065,.04,.035]);
-      this.mesh(body,'sphere',this.summonMaterial,[side*.48,1.45,.81],[.23,.085,.13]).rotation.z=side*.2;
-      this.mesh(body,'cone',this.hornMaterial,[side*.43,1.69,.87],[.10,.45,.10]).rotation.z=-side*.85;
-      this.mesh(body,'cone',this.hornMaterial,[side*.61,1.87,.87],[.065,.34,.065]).rotation.z=side*.22;
+    if (!addSpellModel(body,this.world.spellModels,'UmbralBull')) {
+      this.mesh(body,'sphere',this.summonMaterial,[0,.99,-.13],[.55,.49,.86]);
+      this.mesh(body,'sphere',this.summonMaterial,[0,1.06,.43],[.60,.55,.44]);
+      this.mesh(body,'sphere',this.summonMaterial,[0,1.25,.73],[.40,.44,.36]);
+      this.mesh(body,'sphere',this.summonMaterial,[0,1.27,.96],[.43,.36,.37]);
+      this.mesh(body,'sphere',this.faceMaterial,[0,1.15,1.21],[.33,.22,.22]);
+      for(const side of [-1,1]){
+        this.mesh(body,'sphere',this.faceMaterial,[side*.14,1.20,1.40],[.055,.035,.025]);
+        this.mesh(body,'sphere',this.dogEyeMaterial,[side*.29,1.40,1.20],[.065,.04,.035]);
+        this.mesh(body,'sphere',this.summonMaterial,[side*.48,1.45,.81],[.23,.085,.13]).rotation.z=side*.2;
+        this.mesh(body,'cone',this.hornMaterial,[side*.43,1.69,.87],[.10,.45,.10]).rotation.z=-side*.85;
+        this.mesh(body,'cone',this.hornMaterial,[side*.61,1.87,.87],[.065,.34,.065]).rotation.z=side*.22;
+      }
     }
     const tail=new T.Group();tail.position.set(0,1.04,-.93);body.add(tail);
-    this.mesh(tail,'cylinder',this.summonMaterial,[0,-.25,-.03],[.045,.50,.045]).rotation.x=.12;
-    this.mesh(tail,'sphere',this.faceMaterial,[0,-.51,-.06],[.09,.14,.10]);
+    if (!addSpellModel(tail,this.world.spellModels,'UmbralBullTail')) {
+      this.mesh(tail,'cylinder',this.summonMaterial,[0,-.25,-.03],[.045,.50,.045]).rotation.x=.12;
+      this.mesh(tail,'sphere',this.faceMaterial,[0,-.51,-.06],[.09,.14,.10]);
+    }
     const limbs=[];
     for(const side of [-1,1])for(const front of [-1,1]){
       const leg=new T.Group();leg.position.set(side*.38,.86,front*.54);body.add(leg);
-      this.mesh(leg,'sphere',this.summonMaterial,[0,-.17,0],[.19,.29,.19]);
+      if (!addSpellModel(leg,this.world.spellModels,'UmbralBullThigh')) {
+        this.mesh(leg,'sphere',this.summonMaterial,[0,-.17,0],[.19,.29,.19]);
+      }
       const lower=new T.Group();lower.position.y=-.38;leg.add(lower);
-      this.mesh(lower,'cylinder',this.summonMaterial,[0,-.16,0],[.10,.33,.10]);
-      this.mesh(lower,'box',this.faceMaterial,[0,-.36,.02],[.25,.17,.33]);
+      if (!addSpellModel(lower,this.world.spellModels,'UmbralBullShin')) {
+        this.mesh(lower,'cylinder',this.summonMaterial,[0,-.16,0],[.10,.33,.10]);
+        this.mesh(lower,'box',this.faceMaterial,[0,-.36,.02],[.25,.17,.33]);
+      }
       limbs.push({phase:side*front,front,side,leg,lower});
     }
     this.summonMarks(body,'bull');

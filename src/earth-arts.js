@@ -1,5 +1,6 @@
 import {actorHitPadding} from './combat-size.js';
 import * as T from 'three';
+import {addSpellModel} from './spell-models.js';
 import { vfxToon } from './vfx-materials.js';
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),ease=v=>{v=clamp(v);return v*v*(3-2*v);};
@@ -9,7 +10,8 @@ const unit=v=>mul(v,1/(Math.hypot(...v)||1));
 const random=seed=>{const v=Math.sin(seed*127.1+311.7)*43758.5453;return v-Math.floor(v);};
 
 export class EarthArts {
-  constructor(scene){
+  constructor(scene,spellModels){
+    this.spellModels=spellModels;
     this.scene=scene;this.effects=[];this.bursts=[];this.serial=0;this.revision=0;
     this.rock=vfxToon('#ba9366');this.dark=vfxToon('#796049');this.light=vfxToon('#d5b283');
     this.soil=vfxToon('#986d4c');
@@ -87,7 +89,8 @@ export class EarthArts {
         const count=ring?ring*6+2:1,radius=ring*1.48;
         for(let i=0;i<count;i++){
           const a=i/count*Math.PI*2+ring*.33,p=add(center,[Math.cos(a)*radius,0,Math.sin(a)*radius]);
-          const mesh=this.mesh(root,'spike',i%3?this.rock:this.light);mesh.visible=false;
+          const mesh=addSpellModel(root,this.spellModels,'EarthFang')||this.mesh(root,'spike',i%3?this.rock:this.light);mesh.visible=false;
+          mesh.rotation.y=a;
           e.nodes.push({p,mesh,delay:ring*.055,height:2.5-ring*.22,started:false});
         }
       }
@@ -97,8 +100,12 @@ export class EarthArts {
       for(let i=0;i<7;i++){
         const x=(i-3)*1.04,p=add(add(center,mul(side,x)),mul(axis,-.075*x*x));p[1]=this.heightAt(p[0],p[2]);
         const n=unit(add(axis,mul(side,.15*x))),part=new T.Group();root.add(part);part.position.fromArray(p);part.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(...n));
-        this.mesh(part,'box',i%2?this.dark:this.rock,[0,spell.wallHeight/2,0],[1.15,spell.wallHeight,.65]);
-        for(let j=0;j<3;j++)this.mesh(part,'rock',j%2?this.light:this.rock,[(j%2-.5)*.35,.5+j*.95,.32],[.40,.40,.20]);
+        const slab=addSpellModel(part,this.spellModels,'EarthRampart');
+        if(slab){slab.scale.set(i%2?-1:1,spell.wallHeight,.72);slab.castShadow=slab.receiveShadow=true;}
+        else{
+          this.mesh(part,'box',i%2?this.dark:this.rock,[0,spell.wallHeight/2,0],[1.15,spell.wallHeight,.65]);
+          for(let j=0;j<3;j++)this.mesh(part,'rock',j%2?this.light:this.rock,[(j%2-.5)*.35,.5+j*.95,.32],[.40,.40,.20]);
+        }
         for(const z of [-.34,.34]){const crack=new T.LineSegments(this.cracks,e.crackMat);crack.position.set(0,spell.wallHeight/2,z);crack.scale.set(1,spell.wallHeight,1);part.add(crack);}
         e.nodes.push({p,part});
         const wall={owner,element:'earth',earthEffect:e,p:[...p],normal:n,width:1.45,height:spell.wallHeight};
@@ -110,7 +117,7 @@ export class EarthArts {
       e.pullEnd=e.chargeTime+spell.pullTime;e.holdEnd=e.pullEnd+spell.holdTime;e.landTime=e.holdEnd+spell.fallTime;e.life=e.landTime+spell.craterTime;e.phase='charging';e.captureChecked=false;
       e.coreOrigin=add(pos,mul(axis,.8));e.coreOrigin[1]+=.12;
       e.orb=[center[0],18+center[1],center[2]];e.core=this.mesh(root,'core',this.black,e.coreOrigin,[.28,.28,.28]);
-      e.mass=this.mesh(root,'rock',this.dark,e.orb,[0,0,0]);e.mass.visible=false;
+      e.mass=addSpellModel(root,this.spellModels,'EarthFallingMass')||this.mesh(root,'rock',this.dark,e.orb,[0,0,0]);e.mass.visible=false;
       e.platform=new T.Group();root.add(e.platform);
       this.mesh(e.platform,'slab',this.dark,[0,-.5,0],[1.85,1,1.85]);this.mesh(e.platform,'slab',this.soil,[0,-.02,0],[1.9,.12,1.9]);
       for(let i=0;i<8;i++){const a=i/8*Math.PI*2;this.mesh(e.platform,'rock',i%2?this.rock:this.dark,[Math.cos(a)*1.4,-.65,Math.sin(a)*1.4],[.6,.65,.6]);}
@@ -219,7 +226,8 @@ export class EarthArts {
               e.eruptedAt=e.age;e.center=[victim.pos[0],this.heightAt(victim.pos[0],victim.pos[2]),victim.pos[2]];e.head.visible=false;e.life=e.spell.duration+.95;
               for(let i=0;i<5;i++){
                 const a=i*Math.PI/2,p=i===0?[...e.center]:add(e.center,[Math.cos(a)*.85,0,Math.sin(a)*.85]);
-                const mesh=this.mesh(e.root,'spike',i%3?this.rock:this.light);mesh.visible=false;e.nodes.push({p,mesh,delay:e.age+(i? .06:0),started:false});
+                const mesh=addSpellModel(e.root,this.spellModels,'EarthFang')||this.mesh(e.root,'spike',i%3?this.rock:this.light);
+                mesh.rotation.y=a;mesh.visible=false;e.nodes.push({p,mesh,delay:e.age+(i? .06:0),started:false});
               }break;
             }
           }

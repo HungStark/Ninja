@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {addSpellModel} from './spell-models.js';
 import { vfxToon } from './vfx-materials.js';
 import { WindSpiritModel } from './wind-spirit.js';
 
@@ -17,9 +18,10 @@ function spiralGeometry(){
 }
 
 export class WindArts {
-  constructor(scene,{onSlash=()=>{}}={}){
+  constructor(scene,{onSlash=()=>{},spellModels}={}){
     this.onSlash=onSlash;
-    this.scene=scene;this.spiritModel=new WindSpiritModel();this.shots=new Map();this.walls=new Map();this.airborne=[];this.recoveries=[];this.spirits=[];this.cuts=[];this.reflections=0;
+    this.spellModels=spellModels;
+    this.scene=scene;this.spiritModel=new WindSpiritModel(spellModels);this.shots=new Map();this.walls=new Map();this.airborne=[];this.recoveries=[];this.spirits=[];this.cuts=[];this.reflections=0;
     this.mint=ribbon('#b8f6df',.8);this.white=ribbon('#effff6');this.soft=ribbon('#73c4ac',.16);
     this.gustMaterial=ribbon('#b8f6df',.38);
     this.body=vfxToon('#9bdfc5',{emissive:'#276553',emissiveIntensity:.18});
@@ -103,7 +105,10 @@ export class WindArts {
   }
   cut(pos,index=0){const root=this.group();root.position.fromArray(pos);root.rotation.set(.2*index,0,index*.83);this.mesh(root,'slash',this.white);this.cuts.push({root,age:0});}
   makeTornado(){
-    const root=this.group();for(let i=0;i<3;i++){const m=this.mesh(root,'spiral',i===0?this.white:this.mint);m.rotation.y=i*Math.PI*2/3;}
+    const root=this.group();
+    if(!addSpellModel(root,this.spellModels,'JadeCyclone')){
+      for(let i=0;i<3;i++){const m=this.mesh(root,'spiral',i===0?this.white:this.mint);m.rotation.y=i*Math.PI*2/3;}
+    }
     const core=this.mesh(root,'funnel',this.soft,[0,2.7,0]);core.rotation.x=Math.PI;return root;
   }
   makeWall(){
@@ -115,7 +120,7 @@ export class WindArts {
     const living=new Set(shots.filter(s=>s.element==='wind'));
     for(const [s,g] of this.shots)if(!living.has(s)){g.removeFromParent();this.shots.delete(s);}
     for(const s of living){
-      let g=this.shots.get(s);if(!g){g=s.style==='tornado'?this.makeTornado():this.group();if(s.style!=='tornado'){this.mesh(g,'slash',this.body);this.mesh(g,'slash',this.white,[0,.055,-.07],[.92,.78,1]);}this.shots.set(s,g);}
+      let g=this.shots.get(s);if(!g){g=s.style==='tornado'?this.makeTornado():this.group();if(s.style!=='tornado'&&!addSpellModel(g,this.spellModels,'JadeWindEdge')){this.mesh(g,'slash',this.body);this.mesh(g,'slash',this.white,[0,.055,-.07],[.92,.78,1]);}this.shots.set(s,g);}
       g.position.fromArray(s.p);
       if(s.style==='tornado'){g.position.y-=1.72;g.rotation.y=time*7;}
       else{g.quaternion.setFromUnitVectors(forward,new T.Vector3(...s.v).normalize());g.rotateZ(.3+Math.sin(time*5)*.08);}

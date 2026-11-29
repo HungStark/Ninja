@@ -1,5 +1,6 @@
 import {actorHitRadius} from './combat-size.js';
 import * as T from 'three';
+import {addSpellModel} from './spell-models.js';
 import { absorbDurability, crossWalls } from './combat.js';
 const add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,s)=>a.map(v=>v*s);
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),len=a=>Math.hypot(...a),unit=a=>mul(a,1/(len(a)||1)),dist=(a,b)=>len(sub(a,b));
@@ -11,7 +12,8 @@ const basic=(color,opacity=1)=>new T.MeshBasicMaterial({color,opacity,transparen
 
 // Optical objects and ray collisions share the same world geometry.
 export class LightArts {
-  constructor(scene,intersectWall,intersectTerrain=null){
+  constructor(scene,intersectWall,intersectTerrain=null,spellModels){
+    this.spellModels=spellModels;
     this.scene=scene;this.intersectWall=intersectWall;this.optics=[];this.pulses=[];this.flashes=[];this.jacobs=new Map();this.lastPaths=[];this.serial=0;this.reflections=0;this.raycaster=new T.Raycaster();
     this.white=basic('#ffffff');this.gold=basic('#ffdb69');this.soft=basic('#ffe8a5',.24);this.colors=palette.map(c=>basic(c));
     this.intersectTerrain=intersectTerrain;
@@ -46,8 +48,11 @@ export class LightArts {
       const offset=new T.Vector3(Math.sin(seed*1.7)*1.5,13+(seed%5)*.8,Math.cos(seed*2.3)*1.5),rotation=new T.Quaternion().setFromEuler(new T.Euler(Math.sin(seed)*.6,Math.cos(seed*1.3)*.45,Math.sin(seed*.7)*.45));
       part.position.copy(target).add(offset);part.quaternion.copy(rotation);part.visible=false;panels.push({part,target,offset,rotation,delay,fallTime});
     }
-    const rim=this.mesh(model,'ring',this.gold,[0,.05,0],[radius,radius,radius]);rim.rotation.x=-Math.PI/2;rim.visible=false;
-    return {model,panels,geometries,rim};
+    const rim=addSpellModel(model,this.spellModels,'PrismDomeSill');
+    const assemblyRim=rim||this.mesh(model,'ring',this.gold);
+    if(!rim)assemblyRim.rotation.x=-Math.PI/2;
+    assemblyRim.position.y=.05;assemblyRim.scale.setScalar(radius);assemblyRim.visible=false;
+    return {model,panels,geometries,rim:assemblyRim};
   }
   domeReady(o){return o.kind!=='dome'||o.age+1e-6>=o.buildTime;}
   domeContact(o,pos){
@@ -63,9 +68,12 @@ export class LightArts {
     if(kind==='sphere'){
       this.mesh(g,'sphere',this.glass,[0,0,0],[radius,radius,radius]);
       const band=this.mesh(g,'ring',this.soft,[0,0,0],[radius,radius,radius]);band.rotation.x=Math.PI/2;
+      const frame=addSpellModel(g,this.spellModels,'PrismOrbFrame');
+      if(frame){frame.scale.setScalar(radius);frame.rotation.y=Math.PI/4;}
       for(let i=0;i<4;i++){const a=i*Math.PI/2;this.mesh(g,'star',this.gold,[Math.cos(a)*radius,Math.sin(a)*radius,0],[.018,.035,.018]);}
     }else if(kind==='mirror'){
       const face=this.mesh(g,'mirror',this.mirrorGlass);face.add(new T.LineSegments(this.mirrorEdges,this.edgeMat));
+      addSpellModel(g,this.spellModels,'PrismMirrorFrame');
       for(const x of [-1.1,1.1])for(const y of [-1.4,1.4])this.mesh(g,'star',this.gold,[x,y,.01],[.035,.055,.025]);
     }else{
       const roof=this.mesh(g,'dome',this.glass,[0,0,0],[radius,radius,radius]);roof.add(new T.LineSegments(this.domeEdges,this.edgeMat));
@@ -231,6 +239,7 @@ export class LightArts {
   }
   jacobModel(shot){
     const root=this.group();root.position.set(shot.target[0],0,shot.target[2]);const portal=new T.Group();root.add(portal);portal.position.y=shot.cloudPoint[1];
+    addSpellModel(portal,this.spellModels,'PrismSkyGate');
     for(const radius of [2.3,3.2,4.2]){const ring=this.mesh(portal,'ring',radius===3.2?this.white:this.gold,[0,0,0],[radius,radius,radius]);ring.rotation.x=Math.PI/2;}
     for(let i=0;i<12;i++){const a=i*Math.PI/6;this.mesh(portal,'star',this.gold,[Math.cos(a)*3.2,0,Math.sin(a)*3.2],[.15,.35,.15]);}
     const core=this.mesh(root,'tube',this.white),glow=this.mesh(root,'tube',this.soft),gold=this.mesh(root,'tube',basic('#ffe28a',.16));

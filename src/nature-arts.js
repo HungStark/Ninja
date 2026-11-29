@@ -1,6 +1,7 @@
 import {actorHitRadius} from './combat-size.js';
 import {crossWalls} from './combat.js';
 import * as T from 'three';
+import {addSpellModel} from './spell-models.js';
 import { clone as cloneActor } from 'three/addons/utils/SkeletonUtils.js';
 import { vfxToon } from './vfx-materials.js';
 import { WoodGarden } from './wood-garden.js';
@@ -17,7 +18,8 @@ export class NatureArts {
   constructor(scene,floor=()=>0,avatars={},intersect=()=>null,gateHeight=8,options={}){
     this.scene=scene;this.floor=floor;this.intersect=intersect;this.avatars=avatars;this.time=0;this.trees=[];this.snow=[];this.fogs=[];this.balls=[];this.bindings=[];this.shots=new Map();this.shields=new Map();
     this.wood=new WoodGarden(scene,floor,intersect,gateHeight,options);this.trees=this.wood.gardens;
-    this.iceSupport=new IceSupportVfx();this.iceWalls=[];this.blizzards=[];this.snowBursts=[];this.snowfallTime=0;this.snowWindTime=0;
+    this.spellModels=options.spellModels;
+    this.iceSupport=new IceSupportVfx(options.spellModels);this.iceWalls=[];this.blizzards=[];this.snowBursts=[];this.snowfallTime=0;this.snowWindTime=0;
     this.geo={sphere:new T.IcosahedronGeometry(1,1),snow:new T.IcosahedronGeometry(1,2),cone:new T.ConeGeometry(1,1,6),box:new T.BoxGeometry(1,1,1),trunk:new T.CylinderGeometry(.65,1,1,9),leaf:new T.OctahedronGeometry(1)};
     this.bark=vfxToon('#765235');this.woodMat=vfxToon('#ae8252');this.leaf=vfxToon('#54944b');this.bright=vfxToon('#9ad36d');this.white=vfxToon('#edf7ff');this.blue=vfxToon('#aacfe7');
     this.ice=new T.MeshBasicMaterial({color:'#c0edff',transparent:true,opacity:.48,depthWrite:false});
@@ -80,8 +82,12 @@ export class NatureArts {
       const point=target?.pos||aimPoint;
       let axis=unit([point[0]-pos[0],0,point[2]-pos[2]]);if(length(axis)<.5)axis=[0,0,-1];
       const p=add(pos,mul(axis,8)),root=this.group(),spin=new T.Group();root.add(spin);
-      const material=this.white.clone();this.mesh(spin,'snow',material,[0,0,0],[spell.radius,spell.radius,spell.radius]);
-      for(let i=0;i<24;i++){const a=i*2.399,y=1-2*(i+.5)/24,r=Math.sqrt(1-y*y);this.mesh(spin,'sphere',i%3?material:this.blue,[Math.cos(a)*r*spell.radius*.94,y*spell.radius*.94,Math.sin(a)*r*spell.radius*.94],[.45,.35,.45]);}
+      const material=this.white.clone(),sculpt=addSpellModel(spin,this.spellModels,'SnowdriftBoulder');
+      if(sculpt)sculpt.scale.setScalar(spell.radius);
+      else{
+        this.mesh(spin,'snow',material,[0,0,0],[spell.radius,spell.radius,spell.radius]);
+        for(let i=0;i<24;i++){const a=i*2.399,y=1-2*(i+.5)/24,r=Math.sqrt(1-y*y);this.mesh(spin,'sphere',i%3?material:this.blue,[Math.cos(a)*r*spell.radius*.94,y*spell.radius*.94,Math.sin(a)*r*spell.radius*.94],[.45,.35,.45]);}
+      }
       p[1]=this.floor(p[0],p[2])+spell.radius;root.position.fromArray(p);
       const gather=this.group(),chunks=[];
       // Gather loose clumps nearby; the ground cover, drifts and falling flakes remain.
@@ -180,7 +186,9 @@ export class NatureArts {
   shotModel(shot){
     if(shot.style==='icebind'){const root=this.iceSupport.createBind();this.scene.add(root);this.shots.set(shot,root);return root;}
     const root=this.group(),wood=shot.element==='wood',mat=wood?this.woodMat:this.ice;
-    if(shot.style==='bambooleaf'){this.mesh(root,'leaf',this.leaf,[0,0,0],[.45,2,.1]);this.mesh(root,'cone',this.bright,[0,0,0],[.045,3,.045]);}
+    if(shot.style==='bambooleaf'){
+      if(!addSpellModel(root,this.spellModels,'BambooSpear')){this.mesh(root,'leaf',this.leaf,[0,0,0],[.45,2,.1]);this.mesh(root,'cone',this.bright,[0,0,0],[.045,3,.045]);}
+    }
     else if(wood&&shot.style==='orb'){this.mesh(root,'sphere',this.bark,[0,0,0],[.7,.8,.7]);for(let i=0;i<8;i++){const a=i*Math.PI/4,m=this.mesh(root,'cone',this.bright,[Math.cos(a)*.6,0,Math.sin(a)*.6],[.22,.8,.22]);m.rotation.z=Math.PI/2;}}
     else{this.mesh(root,'cone',mat,[0,0,0],[.6,wood?3:2.8,.6]);for(let i=0;i<5;i++){const a=i*2.399,m=this.mesh(root,wood?'leaf':'cone',wood?this.leaf:this.ice,[Math.cos(a)*.4,-.4+i*.2,Math.sin(a)*.4],[.35,.8,.22]);m.rotation.z=.7;}}
     this.shots.set(shot,root);return root;

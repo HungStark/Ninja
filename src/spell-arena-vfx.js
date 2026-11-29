@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {addSpellModel} from './spell-models.js';
 
 const tones={
   woodseed:['#263d28','#a9e959'],
@@ -36,6 +37,8 @@ export function buildSpellArena(zone,models){
   });
   const disc=new T.Mesh(new T.CircleGeometry(zone.radius,96),surface);disc.rotation.x=-Math.PI/2;stage.add(disc);
   disc.name='ArenaFloor';
+  const umbralRim=zone.style==='domain'&&addSpellModel(stage,models,'UmbralSealRim');
+  if(umbralRim){umbralRim.position.y=.012;umbralRim.scale.set(zone.radius,.7,zone.radius);}
   const shadows=new T.Mesh(disc.geometry,new T.ShadowMaterial({opacity:.34,depthWrite:false}));
   shadows.rotation.x=disc.rotation.x;shadows.position.y=.015;shadows.receiveShadow=true;stage.add(shadows);
   const wallHeight=9;

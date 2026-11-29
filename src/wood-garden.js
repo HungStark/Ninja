@@ -1,5 +1,6 @@
 import {actorHitPadding} from './combat-size.js';
 import * as T from 'three';
+import {addSpellModel} from './spell-models.js';
 import {insideSpellZone,projectIntoSpellZone} from './field-spell-zones.js';
 import {PROJECTILE_SPEED_MULTIPLIER} from './game-pace.js';
 import { vfxToon } from './vfx-materials.js';
@@ -14,7 +15,8 @@ const hash=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)
 // Mature plant height follows the arena gate. Growth only scales these models
 // down; the forest and its attacks share the same real plant transforms.
 export class WoodGarden {
-  constructor(scene,floor,intersect=()=>null,gateHeight=8,{gardenBounds=()=>null,domainModels}={}){
+  constructor(scene,floor,intersect=()=>null,gateHeight=8,{gardenBounds=()=>null,domainModels,spellModels}={}){
+    this.spellModels=spellModels;
     this.scene=scene;this.floor=floor;this.intersect=intersect;this.gardens=[];this.attacks=[];this.clouds=[];this.walnuts=[];this.bindings=[];this.serial=0;this.gateHeight=gateHeight;this.maxPlantHeight=gateHeight*.75;
     this.gardenBounds=gardenBounds;
     this.domainModels=domainModels;
@@ -163,7 +165,9 @@ export class WoodGarden {
     const garden={owner,spell,root,plants,region,p:[...(region?.center||victim.pos)],origin:[...pos],axis,side,age:0,readyAt};this.gardens.push(garden);return true;
   }
   nutModel(root){
-    const body=this.group(root);this.mesh(body,'nut','nut',[0,0,0],[1,1.18,.8]);
+    const body=this.group(root);
+    if(addSpellModel(body,this.spellModels,'WalnutAegis'))return body;
+    this.mesh(body,'nut','nut',[0,0,0],[1,1.18,.8]);
     for(let i=0;i<12;i++){const a=i*Math.PI*2/12,points=[];for(let j=0;j<19;j++){const y=-.96+j*.106,r=Math.sqrt(Math.max(0,1-y*y))*1.025,angle=a+Math.sin(j*1.8+i)*.065+Math.sin(y*9+i)*.04;points.push(new T.Vector3(Math.cos(angle)*r,y*1.18,Math.sin(angle)*r*.8));}const geo=new T.TubeGeometry(new T.CatmullRomCurve3(points),30,.018+i%3*.006,5,false),ridge=new T.Mesh(geo,this.mat.ridge);ridge.userData.ownedGeometry=true;body.add(ridge);}
     return body;
   }
@@ -213,7 +217,11 @@ export class WoodGarden {
         const origin=add(plant.p,[0,.25*scale,0]),points=[new T.Vector3(...origin)];
         for(let j=1;j<=8;j++){const t=j/8,p=add(origin,mul(sub(target,origin),t));p[1]=this.floor(p[0],p[2])+.12+Math.sin(t*Math.PI)*.25*scale;points.push(new T.Vector3(...p));}
         for(let j=0;j<=35;j++){const t=j/35,a=t*Math.PI*5+i*2.1;points.push(new T.Vector3(target[0]+Math.cos(a)*.65,target[1]-1.45+t*1.95,target[2]+Math.sin(a)*.65));}
-        const geometry=new T.TubeGeometry(new T.CatmullRomCurve3(points),90,.045+growth*.035,5,false),vine=new T.Mesh(geometry,this.mat.stem);vine.userData.ownedGeometry=true;root.add(vine);attack.parts.push({vine,total:geometry.index.count});
+        const curve=new T.CatmullRomCurve3(points),geometry=new T.TubeGeometry(curve,90,.045+growth*.035,5,false);
+        const vine=new T.Mesh(geometry,this.mat.stem);vine.userData.ownedGeometry=true;root.add(vine);
+        const tip=addSpellModel(root,this.spellModels,'BriarTendril');
+        if(tip)tip.scale.setScalar(.34+.22*growth);
+        attack.parts.push({vine,total:geometry.index.count,tip,curve});
     }
     this.attacks.push(attack);return true;
   }
@@ -286,7 +294,17 @@ export class WoodGarden {
     }
     for(const e of this.attacks){
       const progress=ease(e.age/.85),retract=1-ease((e.age-(e.connected ? .85+e.spell.controlDuration-.25 : 1.25))/.35);
-      for(const p of e.parts)p.vine.geometry.setDrawRange(0,Math.floor(p.total*progress*retract/3)*3);
+      const visibleLength=progress*retract;
+      for(const p of e.parts){
+        p.vine.geometry.setDrawRange(0,Math.floor(p.total*visibleLength/3)*3);
+        if(p.tip){
+          p.tip.visible=visibleLength>.01;
+          if(p.tip.visible){
+            p.curve.getPointAt(visibleLength,p.tip.position);
+            p.tip.quaternion.setFromUnitVectors(up,p.curve.getTangentAt(visibleLength));
+          }
+        }
+      }
     }
     for(const w of this.walnuts){
       const drop=ease(w.age/.75),center=add(w.p,[0,1.18*w.size,0]);w.root.position.fromArray(add(w.origin,mul(sub(center,w.origin),drop)));w.nut.scale.setScalar((.12+.88*ease((w.age-.55)/.5))*w.size);w.root.rotation.y=Math.atan2(w.normal[0],w.normal[2]);w.nut.rotation.z=(1-drop)*2.4;

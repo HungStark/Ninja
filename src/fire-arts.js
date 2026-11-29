@@ -2,6 +2,7 @@ import * as T from 'three';
 import { vfxToon } from './vfx-materials.js';
 import { canvasTexture } from './materials.js';
 import {OpaqueInstanceBatch} from './opaque-instance-batch.js';
+import {addSpellModel} from './spell-models.js';
 
 const forward = new T.Vector3(0, 0, -1);
 const up = new T.Vector3(0, 1, 0);
@@ -15,8 +16,9 @@ function part(parent, geometry, material, position = [0, 0, 0], scale = [1, 1, 1
 
 // Sculpted spell volumes, banded fire surfaces and graphic flame silhouettes.
 export class FireArts {
-  constructor(scene, glow) {
+  constructor(scene, glow, spellModels) {
     this.scene = scene; this.glow = glow;
+    this.spellModels = spellModels;
     this.shots = new Map(); this.walls = new Map(); this.shields = new Map(); this.bursts = [];
     this.ribbonGeometries = new Map();
     this.orbPool=[];this.orbAllocations=0;this.orbReuses=0;
@@ -180,35 +182,46 @@ export class FireArts {
   dragon() {
     const g = new T.Group(), head = new T.Group(); g.add(head);
     g.userData.head = head;
-    part(head, this.rock, this.fire, [0, .08, -.1], [1, .8, 1.1]);
-    part(head, this.box, this.fire, [0, -.05, -1.1], [.95, .48, 1.2]);
-    part(head, this.box, this.ink, [0, -.39, -1.05], [.8, .25, 1.18]);
-    const jaw = part(head, this.box, this.fire, [0, -.57, -1.05], [.92, .18, 1.25]);
-    g.userData.jaw = jaw;
-    for (const side of [-1, 1]) {
-      const eye = part(head, this.sphere, this.hot, [side * .82, .27, -.64], [.15, .13, .28]);
-      eye.rotation.z = side * -.35;
-      part(head, this.sphere, this.ink, [side * .87, .29, -.73], [.045, .11, .13]);
-      const brow = part(head, this.box, this.fire, [side * .78, .48, -.57], [.18, .15, .65]); brow.rotation.z = side * -.3;
-      const horn = part(head, this.cone, this.teeth, [side * .65, .95, .28], [.13, .95, .13]); horn.rotation.x = .65; horn.rotation.z = side * -.3;
-      for (let j = 0; j < 4; j++) {
-        const tooth = part(head, this.cone, this.teeth, [side * .34, -.32, -1.53 + j * .27], [.08, .27, .08]); tooth.rotation.z = Math.PI;
-      }
-      const whisker = new T.CatmullRomCurve3([new T.Vector3(side * .48, -.12, -1.5), new T.Vector3(side * 1.55, -.16, -1), new T.Vector3(side * 1.8, .25, .15), new T.Vector3(side * 1.3, .52, 1.15)]);
-      part(head, new T.TubeGeometry(whisker, 18, .035, 5, false), this.gold);
-      const mane = part(head, this.cone, this.flame, [side * .8, .15, .92], [.28, 1.7, .28]); mane.rotation.x = Math.PI / 2;
-      for (let j = 0; j < 3; j++) {
-        const flame = this.flameSprite(head, .8, 1.8);
-        flame.position.set(side * (.65 + j * .1), .35 + j * .15, .25 + j * .45);
+    const sculpted = addSpellModel(head, this.spellModels, 'EmberDragonHead');
+    if (sculpted) {
+      g.userData.jaw = addSpellModel(head, this.spellModels, 'EmberDragonJaw');
+    } else {
+      part(head, this.rock, this.fire, [0, .08, -.1], [1, .8, 1.1]);
+      part(head, this.box, this.fire, [0, -.05, -1.1], [.95, .48, 1.2]);
+      part(head, this.box, this.ink, [0, -.39, -1.05], [.8, .25, 1.18]);
+      const jaw = part(head, this.box, this.fire, [0, -.57, -1.05], [.92, .18, 1.25]);
+      g.userData.jaw = jaw;
+      for (const side of [-1, 1]) {
+        const eye = part(head, this.sphere, this.hot, [side * .82, .27, -.64], [.15, .13, .28]);
+        eye.rotation.z = side * -.35;
+        part(head, this.sphere, this.ink, [side * .87, .29, -.73], [.045, .11, .13]);
+        const brow = part(head, this.box, this.fire, [side * .78, .48, -.57], [.18, .15, .65]); brow.rotation.z = side * -.3;
+        const horn = part(head, this.cone, this.teeth, [side * .65, .95, .28], [.13, .95, .13]); horn.rotation.x = .65; horn.rotation.z = side * -.3;
+        for (let j = 0; j < 4; j++) {
+          const tooth = part(head, this.cone, this.teeth, [side * .34, -.32, -1.53 + j * .27], [.08, .27, .08]); tooth.rotation.z = Math.PI;
+        }
+        const whisker = new T.CatmullRomCurve3([new T.Vector3(side * .48, -.12, -1.5), new T.Vector3(side * 1.55, -.16, -1), new T.Vector3(side * 1.8, .25, .15), new T.Vector3(side * 1.3, .52, 1.15)]);
+        part(head, new T.TubeGeometry(whisker, 18, .035, 5, false), this.gold);
+        const mane = part(head, this.cone, this.flame, [side * .8, .15, .92], [.28, 1.7, .28]); mane.rotation.x = Math.PI / 2;
+        for (let j = 0; j < 3; j++) {
+          const flame = this.flameSprite(head, .8, 1.8);
+          flame.position.set(side * (.65 + j * .1), .35 + j * .15, .25 + j * .45);
+        }
       }
     }
     const segments = [];
     for (let j = 0; j < 26; j++) {
       const segment = new T.Group(), size = .82 * (1 - j / 29); g.add(segment);
-      part(segment, this.sphere, this.fire, [0, 0, 0], [size, size * .78, .55]);
-      part(segment, this.sphere, this.gold, [0, -.32 * size, -.08], [size * .64, size * .17, .49]);
-      const spike = part(segment, this.cone, this.flame, [0, size * 1.15, 0], [size * .22, size * 1.4, size * .2]); spike.rotation.x = .4;
-      if (j % 2 === 0) {
+      const shell = addSpellModel(segment, this.spellModels, j === 25 ? 'EmberDragonTail' : 'EmberDragonScale');
+      if (shell) {
+        if (j !== 25) shell.scale.set(size, size, .89);
+      } else {
+        part(segment, this.sphere, this.fire, [0, 0, 0], [size, size * .78, .55]);
+        part(segment, this.sphere, this.gold, [0, -.32 * size, -.08], [size * .64, size * .17, .49]);
+        const spike = part(segment, this.cone, this.flame, [0, size * 1.15, 0], [size * .22, size * 1.4, size * .2]);
+        spike.rotation.x = .4;
+      }
+      if (j % (sculpted ? 4 : 2) === 0) {
         const flame = this.flameSprite(segment, size * 1.4, size * 2.4);
         flame.position.y = size * .65;
       }
@@ -220,7 +233,7 @@ export class FireArts {
     this.ribbon(ribbons, 1.7, 11.5, 1.2, Math.PI, this.red);
     const coil = new T.Group(); g.add(coil); g.userData.coil = coil;
     const embers = [];
-    for (let j = 0; j < 28; j++) {
+    for (let j = 0; j < (sculpted ? 14 : 28); j++) {
       const flame = this.flameSprite(coil, .5, .95);
       embers.push(flame);
     }
@@ -258,14 +271,14 @@ export class FireArts {
       segment.quaternion.copy(coilRotation(fraction)).slerp(flightRotation, release);
       segment.visible = !forming || fraction <= grow;
       segment.scale.setScalar(forming ? Math.min(1, Math.max(.05, (grow - fraction) * 12)) : 1);
-      segment.children[2].visible = quality !== 2 || j % 2 === 0;
+      if (segment.children[2]) segment.children[2].visible = quality !== 2 || j % 2 === 0;
     });
     g.userData.ribbons.visible = !forming;
     g.userData.ribbons.scale.setScalar(Math.max(.001, release));
     g.userData.coil.visible = release < 1;
     g.userData.coil.scale.setScalar(1 + release * .4);
-    g.userData.embers.forEach((flame, j) => {
-      const a = j * Math.PI * 2 / 28 + time * .8;
+    g.userData.embers.forEach((flame, j, embers) => {
+      const a = j * Math.PI * 2 / embers.length + time * .8;
       flame.position.set(Math.cos(a) * (radius + .12), Math.sin(a) * (radius + .12), -.05);
       flame.material.rotation = a - Math.PI / 2;
       flame.material.opacity = (1 - release) * .7 * Math.min(1, grow * 2);
@@ -275,13 +288,15 @@ export class FireArts {
   }
   meteor() {
     const g = new T.Group();
-    part(g, this.rock, this.fire, [0, 0, 0], [1, .95, 1.1]);
-    for (let j = 0; j < 8; j++) {
-      const a = j * 2.4;
-      const shard = part(g, this.rock, this.ink, [Math.cos(a) * .79, Math.sin(a) * .72, Math.cos(j * 3) * .72], [.36, .32, .4]);
-      shard.rotation.set(j, j * .7, j * .3);
+    if (!addSpellModel(g, this.spellModels, 'EmberMeteor')) {
+      part(g, this.rock, this.fire, [0, 0, 0], [1, .95, 1.1]);
+      for (let j = 0; j < 8; j++) {
+        const a = j * 2.4;
+        const shard = part(g, this.rock, this.ink, [Math.cos(a) * .79, Math.sin(a) * .72, Math.cos(j * 3) * .72], [.36, .32, .4]);
+        shard.rotation.set(j, j * .7, j * .3);
+      }
+      part(g, this.sphere, this.red, [0, 0, 0], [1.3, 1.3, 1.3]);
     }
-    part(g, this.sphere, this.red, [0, 0, 0], [1.3, 1.3, 1.3]);
     const ribbons = new T.Group(); g.add(ribbons); g.userData.ribbons = ribbons;
     for (let j = 0; j < 4; j++) this.ribbon(ribbons, .8, 9, 1.25, j * Math.PI / 2, j % 2 ? this.gold : this.hot);
     for (let j = 0; j < 8; j++) {
@@ -332,11 +347,14 @@ export class FireArts {
   wall(wall) {
     const g = new T.Group(); g.position.fromArray(wall.p); this.scene.add(g);
     g.quaternion.setFromUnitVectors(forward, new T.Vector3(...wall.normal));
+    const rampart = addSpellModel(g, this.spellModels, 'EmberRampart');
+    if (rampart) rampart.scale.set(wall.width, wall.height, 1);
     part(g, new T.PlaneGeometry(wall.width, wall.height, 28, 16), this.wallMaterial, [0, wall.height / 2, 0]);
     g.userData.flames = [];
-    for (let j = 0; j < 17; j++) {
+    const count = rampart ? 6 : 17;
+    for (let j = 0; j < count; j++) {
       const height = 2.1 + .6 * Math.sin(j * 2.3), flame = this.flameSprite(g, .9, height);
-      flame.position.set((j / 16 - .5) * wall.width, height / 2, 0);
+      flame.position.set((j / (count - 1) - .5) * wall.width, height / 2, 0);
       g.userData.flames.push({ flame, height, phase: j * 2.3 });
     }
     const sigil = part(g, this.sigilGeometry, this.sigilMaterial, [0, .03, 0], [wall.width, 2.5, 1]); sigil.rotation.x = -Math.PI / 2;
@@ -410,7 +428,7 @@ export class FireArts {
     // Shared primitives/ribbons stay cached; projectile-owned geometry and sprites are released.
     const shared = new Set([this.sphere, this.rock, this.cone, this.box, this.ring, this.sigilGeometry,...this.ribbonGeometries.values()]);
     g.traverse(o => {
-      if (o.geometry && !o.isSprite && !shared.has(o.geometry)) o.geometry.dispose();
+      if (o.geometry && !o.isSprite && !o.userData.sharedSpellGeometry && !shared.has(o.geometry)) o.geometry.dispose();
       if (o.isSprite) o.material.dispose();
     });
   }

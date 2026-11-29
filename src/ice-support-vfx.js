@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {addSpellModel} from './spell-models.js';
 import { vfxToon } from './vfx-materials.js';
 
 const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x);};
@@ -8,7 +9,8 @@ export const MIST_ARENA={minX:-16,maxX:16,minZ:-26,maxZ:12,midZ:-7};
 export function mistFieldBounds(owner){return {minX:MIST_ARENA.minX,maxX:MIST_ARENA.maxX,minZ:owner==='player'?MIST_ARENA.midZ:MIST_ARENA.minZ,maxZ:owner==='player'?MIST_ARENA.maxZ:MIST_ARENA.midZ};}
 
 export class IceSupportVfx {
-  constructor(){
+  constructor(spellModels){
+    this.spellModels=spellModels;
     this.crystal=new T.OctahedronGeometry(1);
     this.flake=new T.IcosahedronGeometry(1,0);
     this.white=new T.MeshBasicMaterial({color:'#e5faff'});
@@ -38,9 +40,11 @@ export class IceSupportVfx {
   }
   createBind(){
     const root=new T.Group(),core=new T.Group();root.add(core);
-    this.mesh(core,this.crystal,this.glass,[0,0,0],[.28,1.1,.28]);
-    this.mesh(core,this.crystal,this.white,[0,0,0],[.06,.8,.06]);
-    for(let i=0;i<6;i++){const a=i*Math.PI/3,m=this.mesh(core,this.crystal,this.glass,[Math.cos(a)*.21,-.25,Math.sin(a)*.21],[.08,.65,.08]);m.rotation.z=Math.cos(a)*.28;m.rotation.x=Math.sin(a)*.28;}
+    if(!addSpellModel(core,this.spellModels,'GlacialLance')){
+      this.mesh(core,this.crystal,this.glass,[0,0,0],[.28,1.1,.28]);
+      this.mesh(core,this.crystal,this.white,[0,0,0],[.06,.8,.06]);
+      for(let i=0;i<6;i++){const a=i*Math.PI/3,m=this.mesh(core,this.crystal,this.glass,[Math.cos(a)*.21,-.25,Math.sin(a)*.21],[.08,.65,.08]);m.rotation.z=Math.cos(a)*.28;m.rotation.x=Math.sin(a)*.28;}
+    }
     const flakes=new T.InstancedMesh(this.flake,this.white,48);flakes.instanceMatrix.setUsage(T.DynamicDrawUsage);flakes.frustumCulled=false;root.add(flakes);
     root.userData.bind={core,flakes};return root;
   }
