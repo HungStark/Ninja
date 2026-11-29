@@ -17,7 +17,7 @@ export class ElementalStatusEffects{
   }
   make(owner){
     const root=new T.Group();this.scene.add(root);
-    const flames=Array.from({length:12},()=>{const f=new T.Sprite(new T.SpriteMaterial({map:this.flameTexture,color:'#ffb16b',transparent:true,depthWrite:false,blending:T.AdditiveBlending}));root.add(f);return f;});
+    const flames=Array.from({length:6},()=>{const f=new T.Sprite(new T.SpriteMaterial({map:this.flameTexture,color:'#ffb16b',transparent:true,depthWrite:false,blending:T.AdditiveBlending}));root.add(f);return f;});
     const counters=['burn','static'].map(()=>{const s=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false}));s.scale.setScalar(1.1);root.add(s);return s;});
     const arcs=new StatusLightning();root.add(arcs);
     const magnet=new T.Mesh(this.ringGeometry,new T.MeshBasicMaterial({color:'#a49aff',transparent:true,opacity:.7,depthWrite:false,blending:T.AdditiveBlending}));magnet.rotation.x=-Math.PI/2;magnet.position.y=.1;root.add(magnet);
@@ -36,7 +36,7 @@ export class ElementalStatusEffects{
       });
       const level=Math.max(f.burns.length,f.ignitionLevel),ignited=f.ignitionTime>0;
       e.flames.forEach((flame,i)=>{
-        flame.visible=level>0&&i<(quality===2?5:8)+(ignited?4:0);if(!flame.visible)return;
+        flame.visible=level>0&&i<(quality===2?2:quality===1?3:4)+(ignited?2:0);if(!flame.visible)return;
         const phase=(time*(reducedMotion?.3:1.4)+i*.23)%1,a=i*2.399;
         const radius=(ignited?.55:.43)+(ignited?level*.065:level*.015);
         flame.position.set(Math.cos(a)*radius,.35+phase*1.7,Math.sin(a)*radius);

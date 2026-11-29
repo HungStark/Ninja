@@ -15,10 +15,10 @@ export function fitMobileWidget(base,pref,width,height,safe={left:8,right:8,top:
 export function setupMobileLayout({getState,pause,release,handsImage}){
   const specs=[
     ['joystick','explore','#androidJoystick','Cần di chuyển','◎'],
-    ['interact','explore','[data-mobile-key="e"]','Tương tác','E'],['jump','explore','[data-mobile-key=" "]','Nhảy','↑'],['training','explore','[data-mobile-key="c"]','Tu luyện','C'],['equipment','explore','[data-mobile-key="v"]','Trang bị','V'],
+    ['interact','explore','[data-mobile-key="b"]','Tương tác','B'],['jump','explore','[data-mobile-key="shift"]','Nhảy','↑'],['training','explore','[data-mobile-key="2"]','Tu luyện','2'],['equipment','explore','[data-mobile-key="3"]','Trang bị','3'],
     ['story','explore','.journey-quest','Tuyến truyện chính','▤'],['map','explore','.journey-minimap','Bản đồ khu vực','◎'],
     ['journal','explore','#openJournal','Nhật ký','▤'],['atlas','explore','#openAtlas','Bản đồ thế giới','◎'],['menu','explore','#journeyMenu','Tạm dừng','Ⅱ'],
-    ['location','explore','.journey-location','Tên vùng đất','◇'],['checkpoint','explore','.journey-checkpoint','Điểm hồi sinh','◇'],['messages','explore','.android-explore-messages','Thông báo khám phá','!'],['nearby','explore','#nearbyAction','Gợi ý tương tác','E'],
+    ['location','explore','.journey-location','Tên vùng đất','◇'],['checkpoint','explore','.journey-checkpoint','Điểm hồi sinh','◇'],['messages','explore','.android-explore-messages','Thông báo khám phá','!'],['nearby','explore','#nearbyAction','Gợi ý tương tác','B'],
     ['health','combat','#tacticalVitals','Máu và mana','♥'],['enemy','combat','#tacticalEnemy','Mục tiêu đang ghim','⌖'],['combo','combat','.center-status','Chuỗi kết ấn','印'],
     ['cast','combat','#tacticalCast','Thi triển / Tấn công','✦'],['boost','combat','#tacticalDash','Lướt','G'],
     ['battle-joystick','combat','#tacticalJoystick','Cần di chuyển chiến đấu','◎'],

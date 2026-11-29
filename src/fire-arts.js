@@ -29,6 +29,10 @@ export class FireArts {
     this.cone = new T.ConeGeometry(1, 1, 8, 3);
     this.box = new T.BoxGeometry(1, 1, 1);
     this.ring = new T.TorusGeometry(1, .025, 6, 80);
+    this.impactRing = new T.TorusGeometry(1, .033, 4, 32);
+    this.impactDisc = new T.CircleGeometry(1, 24);
+    this.impactCore = new T.IcosahedronGeometry(1, 1);
+    this.impactRock = new T.IcosahedronGeometry(1, 0);
     this.gold = additive('#ffad38', .55);
     this.hot = additive('#ffe29a', .55);
     this.red = additive('#ff491b', .3);
@@ -339,113 +343,66 @@ export class FireArts {
     const light = new T.PointLight('#ff7f24', 6, 8, 2); light.position.y = 1; g.add(light); g.userData.light = light;
     return g;
   }
-  blast(pos, style = 'orb', radius = 1) {
-    if (style === 'meteor') { this.meteorBlast(pos, radius); return; }
-    const dragon = style === 'dragon';
+  blast(pos, style = 'orb', radius = 1, quality = 1) {
+    const limit = quality === 2 ? 3 : 6;
+    while (this.bursts.length >= limit) this.disposeBurst(this.bursts.shift());
+    const meteor = style === 'meteor', dragon = style === 'dragon';
+    const size = meteor ? radius : dragon ? 2.1 : radius;
     const g = new T.Group(); g.position.fromArray(pos); this.scene.add(g);
-    const gold = this.gold.clone(), red = this.red.clone();
-    const circle = part(g, this.ring, gold);
-    const shell = part(g, this.sphere, red);
-    const flames = [];
-    for (let j = 0; j < (dragon ? 12 : 7); j++) {
-      const a = j * 2.399, r = .2;
-      const f = part(g, this.cone, this.flame, [0, 0, 0], [.3, 2, .3]);
-      f.position.set(Math.cos(a) * r, .7, Math.sin(a) * r);
-      flames.push({ mesh: f, a, r });
-    }
-    const debris = [];
-    const light = new T.PointLight('#ff9b37', 12, 7, 2); light.position.y = 1; g.add(light);
-    this.bursts.push({ g, circle, shell, flames, debris, light, gold, red, age: 0, radius: dragon ? 2.4 : 1, life: .65 });
+    const gold = additive('#ffae54', .8), hot = additive('#ffe0aa', .4);
+    gold.forceSinglePass = hot.forceSinglePass = true;
+    const circle = part(g, this.impactRing, gold);
+    if (meteor) { circle.position.y = .11; circle.rotation.x = -Math.PI / 2; }
+    const core = part(g, this.impactCore, hot);
+    const life = meteor ? 1.3 : dragon ? .44 : .34;
+    const b = {g, circle, core, gold, hot, radius:size, age:0, life, materials:[gold, hot], meteor};
+    if (meteor) this.addMeteorDebris(b, quality);
+    this.animateBurst(b, 0);
+    this.bursts.push(b);
   }
-  meteorBlast(pos, radius) {
-    const g = new T.Group(); g.position.fromArray(pos); this.scene.add(g);
-    const gold = additive('#ffad34', 1), hot = additive('#ffe8b2', 1), red = additive('#ff6317', .8);
-    const dustMaterial = new T.MeshLambertMaterial({ color: '#b89a76', transparent: true, opacity: .4, depthWrite: false });
-    const scorchMaterial = new T.MeshBasicMaterial({ color: '#392b23', transparent: true, opacity: .5, depthWrite: false });
-    const scorch = part(g, new T.CircleGeometry(radius * .9, 48), scorchMaterial, [0, .04, 0]); scorch.rotation.x = -Math.PI / 2;
-    const circle = part(g, this.ring, gold, [0, .08, 0]); circle.rotation.x = -Math.PI / 2;
-    const core = part(g, this.sphere, hot, [0, .4, 0], [.5, .5, .5]);
-    const flash = this.sprite(g, 9, .6); flash.position.y = 1.3;
-    const cracks = new T.Group(); g.add(cracks);
-    for (let j = 0; j < 14; j++) {
-      const a = j * 2.399, length = radius * (1 + (j % 3) * .14);
-      const points = Array.from({ length: 6 }, (_, k) => {
-        const r = .3 + k / 5 * length, bend = a + Math.sin(j * 9 + k * 3) * .16;
-        return new T.Vector3(Math.cos(bend) * r, .08, Math.sin(bend) * r);
-      });
-      part(cracks, new T.TubeGeometry(new T.CatmullRomCurve3(points), 16, .035, 4, false), gold);
-    }
-    const rubble = [], debris = [], dust = [], streaks = [], flames = [];
-    for (let j = 0; j < 25; j++) {
-      const a = j * 2.399, r = .8 + (j % 6) * radius / 6;
-      const size = .35 + (j % 4) * .17;
-      const mesh = part(g, this.rock, this.meteorStone, [Math.cos(a) * r, size * .35, Math.sin(a) * r], [size * 1.8, size * .7, size * 1.3]);
-      mesh.rotation.set(j * .7, j, j * .4);
-      rubble.push({ mesh, scale: mesh.scale.clone() });
-    }
-    for (let j = 0; j < 46; j++) {
-      const a = j * 2.399, large = j < 10, r = (j % 5) * .35;
-      const size = large ? .6 + (j % 3) * .25 : .12 + (j % 5) * .065;
-      const mesh = part(g, this.rock, this.meteorStone, [Math.cos(a) * r, .3, Math.sin(a) * r], [size * .8, size * (large ? 1.6 : 1.1), size]);
+  addMeteorDebris(b, quality) {
+    const rockCount = quality === 2 ? 2 : quality === 1 ? 5 : 8;
+    const dustCount = quality === 2 ? 1 : quality === 1 ? 2 : 4;
+    const scorchMaterial = new T.MeshBasicMaterial({color:'#392b23', transparent:true, opacity:.42, depthWrite:false});
+    const dustMaterial = new T.MeshBasicMaterial({color:'#b89a76', transparent:true, opacity:.25, depthWrite:false});
+    const scorch = part(b.g, this.impactDisc, scorchMaterial, [0,.04,0], [b.radius*.88,b.radius*.88,1]);
+    scorch.rotation.x = -Math.PI / 2;
+    b.materials.push(scorchMaterial, dustMaterial);
+    b.scorchMaterial = scorchMaterial; b.dustMaterial = dustMaterial;
+    b.debris = []; b.dust = [];
+    for (let j = 0; j < rockCount; j++) {
+      const angle = j * 2.399, size = j < 2 ? .72 : .26 + (j % 3) * .11;
+      const mesh = part(b.g, this.impactRock, this.meteorStone, [Math.cos(angle)*.7,.24,Math.sin(angle)*.7], [size,size*1.35,size]);
       mesh.rotation.set(j * 2, j, j * .7);
-      mesh.castShadow = large;
-      const ember = part(mesh, this.rock, red, [0, -.25, 0], [.85, .55, .85]);
-      const speed = large ? 3.5 + j % 4 : 5 + j % 7;
-      debris.push({ mesh, ember, origin: mesh.position.clone(), v: new T.Vector3(Math.cos(a) * speed, large ? 11 + j % 6 : 6 + j % 9, Math.sin(a) * speed), spin: .7 + j % 5 });
+      const speed = 2 + j % 4;
+      b.debris.push({mesh, origin:mesh.position.clone(), v:new T.Vector3(Math.cos(angle)*speed, 4 + j % 3, Math.sin(angle)*speed), spin:1+j%4});
     }
-    for (let j = 0; j < 20; j++) {
-      const a = j * 2.399, r = 1.5 + (j % 4) * .8;
-      const mesh = part(g, this.sphere, dustMaterial, [Math.cos(a) * r, .4, Math.sin(a) * r], [1, 1, 1]);
-      dust.push({ mesh, a, r, size: 1.2 + (j % 3) * .45 });
+    for (let j = 0; j < dustCount; j++) {
+      const angle = j * 2.399, distance = .95+j*.4;
+      const mesh = part(b.g, this.impactCore, dustMaterial);
+      b.dust.push({mesh, angle, distance, size:.95+j*.25});
     }
-    for (let j = 0; j < 42; j++) {
-      const a = j * 2.399, speed = 8 + j % 9;
-      const v = new T.Vector3(Math.cos(a) * speed, 8 + j % 13, Math.sin(a) * speed);
-      const mesh = part(g, this.cone, j % 3 ? gold : hot, [0, .3, 0], [.065, 1, .065]);
-      streaks.push({ mesh, v, length: 1.4 + j % 4 * .6 });
-    }
-    for (let j = 0; j < 9; j++) {
-      const a = j * 2.399, mesh = this.flameSprite(g, 2, 5);
-      flames.push({ mesh, a, height: 5 + j % 4 });
-    }
-    const light = new T.PointLight('#ffb35a', 60, 30, 2); light.position.y = 2; g.add(light);
-    this.bursts.push({ meteor: true, g, circle, core, flash, scorch, cracks, rubble, debris, dust, streaks, flames, light,
-      gold, hot, red, dustMaterial, scorchMaterial, age: 0, radius, life: 4,
-      materials: [gold, hot, red, dustMaterial, scorchMaterial] });
   }
-  updateMeteorBlast(b, dt, quality) {
-    const age = b.age, fade = Math.max(0, 1 - Math.max(0, age - 2.5) / 1.5);
-    b.circle.scale.setScalar(.3 + Math.min(b.radius * 1.5, age * 19));
-    b.gold.opacity = Math.max(0, 1 - age / 3) * .95;
-    b.hot.opacity = Math.max(0, 1 - age / 1);
-    b.flash.material.opacity = Math.max(0, 1 - age / .8) * .7;
-    b.red.opacity = Math.max(0, 1 - age / 1.3) * .8;
-    b.core.scale.set(1 + age * 7, .7 + age * 8, 1 + age * 7); b.core.visible = age < .55;
-    b.dustMaterial.opacity = Math.min(.42, age * 1.5) * fade;
-    b.scorchMaterial.opacity = .5 * fade; b.cracks.visible = age < 3;
-    b.light.intensity = quality === 2 ? 0 : 60 * Math.exp(-age * 3);
-    for (const { mesh, scale } of b.rubble) mesh.scale.copy(scale).multiplyScalar(Math.min(1, age * 12) * fade);
-    for (const { mesh, ember, origin, v, spin } of b.debris) {
-      mesh.position.copy(origin).addScaledVector(v, age); mesh.position.y -= 7 * age * age;
-      mesh.rotation.x += dt * spin; mesh.rotation.z += dt * spin * .7;
-      mesh.visible = mesh.position.y > 0 && fade > 0; ember.visible = age < 1.3;
+  animateBurst(b, dt) {
+    const t = Math.min(1, b.age/b.life), reach = Math.min(1, t*(b.meteor?3:1.4));
+    const radius = b.radius * (.28 + reach*.72);
+    b.circle.scale.setScalar(radius);
+    b.gold.opacity = .8 * (1-t)**2;
+    b.core.scale.setScalar(radius*(b.meteor?.63:.4));
+    b.core.visible = t < (b.meteor?.23:.7);
+    b.hot.opacity = .46*Math.max(0,1-t*(b.meteor?4.3:1.4));
+    if (!b.meteor) return;
+
+    b.scorchMaterial.opacity = .42 * (1-t);
+    b.dustMaterial.opacity = .26 * Math.sin(t*Math.PI);
+    for (const {mesh, origin, v, spin} of b.debris) {
+      mesh.position.copy(origin).addScaledVector(v, b.age); mesh.position.y -= 6*b.age*b.age;
+      mesh.rotation.x += dt*spin; mesh.visible = mesh.position.y > 0;
     }
-    b.dust.forEach(({ mesh, a, r, size }, j) => {
-      const spread = r + age * 2.1;
-      mesh.position.set(Math.cos(a) * spread, .6 + age * .9, Math.sin(a) * spread);
-      const scale = size * (.25 + Math.min(1.6, age * 1.8)); mesh.scale.set(scale * 1.25, scale, scale);
-      mesh.visible = quality !== 2 || j % 2 === 0;
-    });
-    b.streaks.forEach(({ mesh, v, length }, j) => {
-      mesh.position.copy(v).multiplyScalar(age); mesh.position.y += .3 - 7 * age * age;
-      mesh.quaternion.setFromUnitVectors(up, this.direction.set(v.x, v.y - 14 * age, v.z).normalize());
-      mesh.scale.y = length * Math.max(.05, 1 - age / .9);
-      mesh.visible = age < .85 && (quality !== 2 || j % 2 === 0);
-    });
-    for (const { mesh, a, height } of b.flames) {
-      const h = height * Math.sin(Math.min(1, age / .7) * Math.PI);
-      mesh.position.set(Math.cos(a) * age * 2, Math.max(0, h) / 2, Math.sin(a) * age * 2);
-      mesh.scale.set(2, Math.max(.001, h), 1); mesh.visible = age < .7;
+    for (const {mesh, angle, distance, size} of b.dust) {
+      const spread = distance+b.age*1.8, scale=size*(.4+t);
+      mesh.position.set(Math.cos(angle)*spread,.3+t*.6,Math.sin(angle)*spread);
+      mesh.scale.set(scale*1.2,scale*.58,scale);
     }
   }
   disposeGroup(g) {
@@ -458,8 +415,8 @@ export class FireArts {
     });
   }
   disposeBurst(b) {
-    this.disposeGroup(b.g);
-    for (const material of b.materials || [b.gold, b.red]) material.dispose();
+    b.g.removeFromParent();
+    for (const material of b.materials) material.dispose();
   }
   releaseShotGroup(group){
     if(group.userData.fireOrb&&this.orbPool.length<32){group.removeFromParent();this.orbPool.push(group);}
@@ -529,26 +486,9 @@ export class FireArts {
       }
     }
     for (let i = this.bursts.length - 1; i >= 0; i--) {
-      const b = this.bursts[i]; b.age += dt; const t = b.age / b.life;
-      if (b.meteor) {
-        this.updateMeteorBlast(b, dt, quality);
-        if (t >= 1) { this.disposeBurst(b); this.bursts.splice(i, 1); }
-        continue;
-      }
-      b.circle.scale.setScalar(.25 + Math.min(b.radius * 1.4, b.age * (b.huge ? 10 : 6)));
-      b.gold.opacity = Math.max(0, .85 * (1 - t)); b.red.opacity = Math.max(0, .22 * (1 - t * 2));
-      b.shell.scale.setScalar(.2 + Math.min(b.radius, b.age * 8));
-      b.light.intensity = quality === 2 ? 0 : (b.huge ? 45 : 12) * Math.exp(-b.age * 5);
-      for (const { mesh, a, r } of b.flames) {
-        const height = (b.huge ? 12 : 2.5) * Math.sin(Math.min(1, b.age / (b.huge ? 1.6 : .5)) * Math.PI);
-        mesh.position.set(Math.cos(a) * (r + b.age * .5), height / 2, Math.sin(a) * (r + b.age * .5));
-        mesh.scale.set(b.huge ? 1.8 : .2, Math.max(.001, height), b.huge ? 1 : .2);
-      }
-      for (const { mesh, v } of b.debris) {
-        mesh.position.addScaledVector(v, dt); v.y -= dt * 9.8; mesh.rotation.x += dt * 3;
-        mesh.visible = mesh.position.y >= 0;
-      }
-      if (t >= 1) { this.disposeBurst(b); this.bursts.splice(i, 1); }
+      const b = this.bursts[i]; b.age += dt;
+      if (b.age >= b.life) { this.disposeBurst(b); this.bursts.splice(i, 1); }
+      else this.animateBurst(b, dt);
     }
   }
   reset() {

@@ -5,9 +5,30 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const glow=(color,opacity=1,gain=1.2)=>new T.MeshBasicMaterial({color:new T.Color(color).multiplyScalar(gain),transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide});
 const up=new T.Vector3(0,1,0),dummy=new T.Object3D();
 
+function impactArcGeometry(){
+  const positions=[];
+  for(let i=0;i<4;i++){
+    const angle=i*Math.PI/2+.2,points=[];
+    for(let j=0;j<4;j++){
+      const r=.17+j*.25,a=angle+(j%2?.17:-.12);
+      points.push([Math.cos(a)*r,Math.sin(a)*r]);
+    }
+    for(let j=1;j<points.length;j++){
+      const [x,z]=points[j-1],[nx,nz]=points[j],length=Math.hypot(nx-x,nz-z);
+      const dx=(nz-z)*.018/length,dz=(x-nx)*.018/length;
+      positions.push(x+dx,0,z+dz,x-dx,0,z-dz,nx+dx,0,nz+dz,x-dx,0,z-dz,nx-dx,0,nz-dz,nx+dx,0,nz+dz);
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  return geometry;
+}
+
 export class LightningArts {
   constructor(scene) {
     this.scene=scene;this.shots=new Map();this.fields=new Map();this.shields=new Map();this.bursts=[];
+    this.impactRing=new T.TorusGeometry(1,.026,4,32);
+    this.impactArcs=impactArcGeometry();
     this.white=glow('#bed0ff',.65,1);this.violet=glow('#8e68ea',.4,1);this.body=glow('#7461bf',.42,1);
     this.birdBody=vfxToon('#9172dd', { side:T.DoubleSide, emissive:'#694ca6', emissiveIntensity:.34 });
     this.shell=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
@@ -113,7 +134,6 @@ export class LightningArts {
     const charge=new T.Group();cloud.add(charge);g.userData.charge=charge;
     const chargeMaterial=glow('#c6caff',.7);g.userData.chargeMaterial=chargeMaterial;
     for(let i=0;i<5;i++)this.arc(charge,Array.from({length:12},(_,j)=>[-6+j*1.05,-1.5+Math.sin(j*2+i)*.6,(i-2)*1.1+Math.sin(j*2.7+i)*.8]),.055,chargeMaterial,i===0);
-    const cloudLight=new T.PointLight('#b9afff',0,24,2);cloudLight.position.y=-4;cloud.add(cloudLight);g.userData.cloudLight=cloudLight;
     const marker=this.mesh(g,new T.TorusGeometry(s.blastRadius,.04,6,80),this.violet,[0,.04,0]);marker.rotation.x=Math.PI/2;g.userData.marker=marker;
     const bolt=new T.Group();g.add(bolt);g.userData.bolt=bolt;
     const height=s.cloudPoint[1]-s.target[1],path=Array.from({length:25},(_,i)=>[i===0||i===24?0:Math.sin(i*2.39)*1.05,height*(1-i/24),i===0||i===24?0:Math.cos(i*3.7)*.65]);
@@ -123,18 +143,21 @@ export class LightningArts {
       const p=path[5+i*3],side=i%2?1:-1;
       this.arc(bolt,[p,[p[0]+side*2,p[1]-2,p[2]+1],[p[0]+side*4,p[1]-3,p[2]-1],[p[0]+side*5.5,p[1]-6,p[2]+2]],.055,halo);
     }
-    const light=new T.PointLight('#c2a6ff',0,65,2);light.position.set(0,4,0);g.add(light);g.userData.light=light;
     return g;
   }
-  blast(pos,radius=1) {
+  blast(pos,radius=1,quality=1) {
+    const limit=quality===2?3:6;
+    while(this.bursts.length>=limit)this.disposeBurst(this.bursts.shift());
     const g=new T.Group();g.position.fromArray(pos);
-    const material=glow('#bdaaff',.8),ring=this.mesh(g,new T.TorusGeometry(radius,.035,6,64),material,[0,.08,0]);ring.rotation.x=Math.PI/2;ring.userData.ownedMaterial=true;
-    for(let i=0;i<10;i++) {
-      const a=i*Math.PI/5,r=radius*(.6+(i%3)*.15);
-      this.arc(g,[[0,.1,0],[Math.cos(a+.12)*r*.3,.15,Math.sin(a+.12)*r*.3],[Math.cos(a-.12)*r*.7,.12,Math.sin(a-.12)*r*.7],[Math.cos(a)*r,.06,Math.sin(a)*r]],.035,material);
-    }
-    const light=new T.PointLight('#bdadff',20,15,2);light.position.y=1;g.add(light);
-    this.scene.add(g);this.bursts.push({g,material,light,age:0});
+    const material=glow('#bdaaff',.8);material.forceSinglePass=true;
+    const ring=this.mesh(g,this.impactRing,material,[0,.08,0]);
+    ring.rotation.x=-Math.PI/2;
+    if(radius>=1.4||quality!==2)this.mesh(g,this.impactArcs,material,[0,.07,0]);
+    g.scale.setScalar(radius*.65);this.scene.add(g);
+    this.bursts.push({g,material,radius,age:0,life:radius>=2?.42:.28});
+  }
+  disposeBurst(burst) {
+    burst.g.removeFromParent();burst.material.dispose();
   }
   remove(g) {
     this.scene.remove(g);g.traverse(o=>{o.geometry?.dispose();if(o.isInstancedMesh)o.dispose();if(o.userData.ownedMaterial)o.material.dispose();});
@@ -152,11 +175,10 @@ export class LightningArts {
         g.userData.cloudMat.emissiveIntensity=.01+charged*.025+(strikeAge<0?flicker*.35:0);
         g.userData.charge.visible=strikeAge<0;g.userData.charge.rotation.y=Math.floor(s.age*12)*.7;
         g.userData.chargeMaterial.opacity=.12+clamp(flicker)*.8;
-        g.userData.bolt.visible=strikeAge>=0&&strikeAge<.85;
-        const fade=clamp(1-Math.max(0,strikeAge-.3)/.55);
-        g.userData.cloudLight.intensity=strikeAge<0?charged*4+flicker*32:fade*32;
+        g.userData.bolt.visible=strikeAge>=0&&strikeAge<.56;
+        const fade=clamp(1-Math.max(0,strikeAge-.12)/.44);
         g.userData.boltMaterials[0].opacity=fade*.9;g.userData.boltMaterials[1].opacity=fade*.4;
-        g.userData.light.intensity=strikeAge<0?0:fade*55;g.userData.marker.visible=strikeAge<.85;
+        g.userData.marker.visible=strikeAge<.85;
         return;
       }
       g.position.fromArray(s.p);g.scale.setScalar(s.size);
@@ -187,8 +209,10 @@ export class LightningArts {
       const g=this.shields.get(owner);if(g){g.visible=active;g.position.set(pos[0],1.45,pos[2]);g.rotation.y=time*.15;}
     }
     for(let i=this.bursts.length-1;i>=0;i--) {
-      const b=this.bursts[i];b.age+=dt;b.g.scale.setScalar(1+b.age*.8);b.material.opacity=Math.max(0,.8-b.age);b.light.intensity=Math.max(0,20*(1-b.age));
-      if(b.age>=1){this.remove(b.g);this.bursts.splice(i,1);}
+      const b=this.bursts[i];b.age+=dt;
+      if(b.age>=b.life){this.disposeBurst(b);this.bursts.splice(i,1);continue;}
+      const t=b.age/b.life;
+      b.g.scale.setScalar(b.radius*(.65+t*.45));b.material.opacity=.8*(1-t)**2;
     }
   }
   visualState(shot) {
@@ -200,6 +224,6 @@ export class LightningArts {
   }
   reset() {
     for(const map of [this.shots,this.fields,this.shields]){for(const g of map.values())this.remove(g);map.clear();}
-    for(const b of this.bursts)this.remove(b.g);this.bursts.length=0;
+    for(const b of this.bursts)this.disposeBurst(b);this.bursts.length=0;
   }
 }

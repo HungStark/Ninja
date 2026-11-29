@@ -495,7 +495,7 @@ body[data-journey=explore]:has(#fieldCombatHud:not([hidden])) #nearbyAction{bott
 .android-ui .field-actions kbd,.android-ui .field-supplies kbd{display:none}
 .android-ui .field-spells .spell-sequence kbd{display:inline-flex}
 .android-ui .field-spells .spell.selected .spell-details{bottom:calc(100% + 26px)}
-.android-ui.field-combat .android-explore-actions button:not([data-mobile-key=" "]){visibility:hidden}
+.android-ui.field-combat .android-explore-actions button:not([data-mobile-key="shift"]){visibility:hidden}
 
 .field-keyboard{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:12px;padding:3px 6px;border-radius:4px;background:#102229c4;font-size:10px;white-space:nowrap}
 .android-ui .field-keyboard{display:none!important}

@@ -656,7 +656,7 @@ async function main() {
       }else{
         const discharge=victim.discharge();if(!discharge)return false;
         if(!actor||actor.id==='primary')interruptActor(owner==='player'?'enemy':'player');
-        effects.lightningArts.blast(target,.45+discharge.stacks*.22);
+        effects.lightningArts.blast(target,.45+discharge.stacks*.22,quality);
         if(owner==='player')announce('Lôi Mạch Tê Liệt · choáng '+discharge.stun+'s, từ tính '+discharge.magnetic+'s');
       }
       return true;
@@ -1109,6 +1109,14 @@ async function main() {
     if (count >= 12) effects.explosion(pos, count > 20 ? 1.8 : .8, color);
     for (let i = 0; i < count; i++) particle(pos, [range(-speed, speed), range(.2, speed * 1.2), range(-speed, speed)], range(.025, .1), range(.4, .95), color);
   }
+  function impactSparks(pos,count,speed,color){
+    for(let i=0;i<count;i++)particle(pos,[range(-speed,speed),range(.3,speed),range(-speed,speed)],range(.025,.065),range(.16,.38),color);
+  }
+  function elementalContactVfx(shot,pos,style=shot.style){
+    if(shot.element==='fire')effects.arts.blast(pos,style,1,quality);
+    else effects.lightningArts.blast(pos,style==='bird'?1.5:.72,quality);
+    impactSparks(pos,quality===2?4:7,shot.element==='fire'?1.4:1.8,shot.color);
+  }
   function reviveByPhoenix(){
     if(player.hp>0||!adventure?.inBattle||won||!adventure.sacrificeCompanion())return false;
     player.hp=player.maxHp*.5;player.controlTime=0;player.invulnerableTime=3;player.burns=[];player.poisons=[];
@@ -1186,10 +1194,11 @@ async function main() {
       if(shot.style!=='aircut')windArts.cut(pos);
     }else if(shot.element==='dark') {
       darkDomain.splash(pos);
-    } else if(shot.element==='lightning') {
-      if(shot.style!=='thunder')effects.lightningArts.blast(pos,shot.style==='bird'?1.8:.7);
-      for(let i=0;i<18;i++)particle(pos,[range(-2,2),range(-.5,2),range(-2,2)],.04,.45,shot.color);
-    } else if (shot.style !== 'meteor' && !cleanVolleyHit) burst(pos, 14, .9, shot.color);
+    }else if(shot.element==='fire'){
+      if(!cleanVolleyHit&&shot.style!=='meteor')elementalContactVfx(shot,pos);
+    }else if(shot.element==='lightning'){
+      if(shot.style!=='thunder')elementalContactVfx(shot,pos);
+    }else burst(pos,14,.9,shot.color);
     if (result.reflected) {
       if (shot.owner === 'enemy') cameraImpacts.trigger('reflect');
       shot.owner = shot.owner === 'enemy' ? 'player' : 'enemy'; shot.reflected = true;
@@ -1231,7 +1240,7 @@ async function main() {
     }
     if (cleanVolleyHit) {
       for (let i = particles.length - 1; i >= 0; i--) if (particles[i].source === shot) particles.splice(i, 1);
-    } else if (shot.element === 'fire' && shot.style !== 'meteor') effects.arts.blast(pos, shot.style);
+    }
     if (shot.owner === 'player' && shot.style === 'dragon') cameraImpacts.trigger('dragonHit');
     if (shot.owner === 'enemy') {
       const right = [Math.cos(camera.yaw), 0, -Math.sin(camera.yaw)];
@@ -1263,8 +1272,8 @@ async function main() {
     const pos = [shot.p[0], .1, shot.p[2]];
     guardianPhases.areaDamage(shot,pos,shot.blastRadius,damageMultiplierFor(battlePlayerStats,shot.element));
     gameAudio.meteorImpact(shot);
-    effects.arts.blast(pos, 'meteor', shot.blastRadius);
-    for (let j = 0; j < 80; j++) particle(pos, [range(-7, 7), range(2, 12), range(-7, 7)], range(.025, .08), range(.6, 1.2), '#ffc56e');
+    effects.arts.blast(pos,'meteor',shot.blastRadius,quality);
+    impactSparks(pos,quality===2?6:quality===1?12:18,4,'#ffc56e');
     recoil = Math.max(recoil, .65); tone(48, .55, 'sawtooth', .09);
     cameraImpacts.trigger('meteorHit', clamp(1 - vlen(vsub(pos, camera.p)) / 65, .15, 1));
     for (const wall of walls) if (Math.hypot(pos[0] - wall.p[0], pos[2] - wall.p[2]) <= shot.blastRadius) wall.hp = Math.max(0, wall.hp - shot.damage);
@@ -1275,7 +1284,10 @@ async function main() {
     guardianPhases.areaDamage(shot,pos,shot.blastRadius,damageMultiplierFor(battlePlayerStats,shot.element));
     if(snowBlocks({...shot,old:shot.cloudPoint,p:[...pos]}))return;
     if(shot.style==='jacob')lightArts.flash([pos[0],1.72,pos[2]],2);
-    else effects.lightningArts.blast(pos,shot.blastRadius);
+    else {
+      effects.lightningArts.blast(pos,shot.blastRadius,quality);
+      impactSparks(pos,quality===2?4:8,2.8,shot.color);
+    }
     cameraImpacts.trigger('thunderHit',clamp(1-vlen(vsub(pos,camera.p))/65,.2,1));tone(45,.45,'sawtooth',.085);
     for(const wall of walls)if(Math.hypot(pos[0]-wall.p[0],pos[2]-wall.p[2])<=shot.blastRadius)wall.hp=Math.max(0,wall.hp-shot.damage);
     impactArea(shot,pos,shot.blastRadius,damageActors(),impact);
@@ -1301,8 +1313,11 @@ async function main() {
   function wallImpact(wall,point,result,shot){
     gameAudio.impact(wall.element,0,true);
     if(wall.owner==='player')battleMetrics.block(result.absorbed);
-    burst(point,shot.style==='shuriken'?4:15,shot.style==='shuriken'?.45:1.6,shot.style==='shuriken'?'#bdc9d7':wall.element==='ice'?'#b8efff':wall.element==='water'?'#50baff':'#ffc45e');
-    if(shot.style!=='shuriken'){if(wall.element==='earth')earthArts.burst(point,1);else if(wall.element==='wind')windArts.cut(point);else if(!['water','ice'].includes(wall.element))effects.arts.blast(point,'orb');}
+    if(shot.element==='fire'||shot.element==='lightning')elementalContactVfx(shot,point,'orb');
+    else {
+      burst(point,shot.style==='shuriken'?4:15,shot.style==='shuriken'?.45:1.6,shot.style==='shuriken'?'#bdc9d7':wall.element==='ice'?'#b8efff':wall.element==='water'?'#50baff':'#ffc45e');
+      if(shot.style!=='shuriken'){if(wall.element==='earth')earthArts.burst(point,1);else if(wall.element==='wind')windArts.cut(point);else if(!['water','ice'].includes(wall.element))effects.arts.blast(point,'orb',1,quality);}
+    }
     if(wall.owner==='player'){announce(result.broken?'Lớp chắn đã vỡ!'+(result.remaining>0?' Đòn đánh còn '+Math.round(result.remaining*10)/10+' sát thương.':''):'Lớp chắn đã chặn đòn!');cameraImpacts.trigger('block',.8);}
   }
   function clashDamageScale(shot){return shot.owner==='player'?damageMultiplierFor(battlePlayerStats,shot.element):(shot.damageScale??baseEnemyDamageMultiplier());}
@@ -1454,7 +1469,12 @@ async function main() {
       emitShotTrail(shot, flightDt);
       if(snowBlocks(shot)){shots.splice(i,1);continue;}
       const groundHit=traceCombatTerrain(shot.old,shot.p,Math.min(.15,shot.size||.04));
-      if(groundHit){if(shot.style==='shuriken')burst(groundHit,4,.4,'#bdc9d7');else earthArts.burst(groundHit,.8);shots.splice(i,1);continue;}
+      if(groundHit){
+        if(shot.style==='shuriken')burst(groundHit,4,.4,'#bdc9d7');
+        else if(shot.element==='fire'||shot.element==='lightning')elementalContactVfx(shot,groundHit,'orb');
+        else earthArts.burst(groundHit,.8);
+        shots.splice(i,1);continue;
+      }
       if(crossWalls(shot,walls,intersectFireWall,(w,p,r)=>wallImpact(w,p,r,shot))){shots.splice(i,1);continue;}
       if(guardianPhases.intercept(shot,damageMultiplierFor(battlePlayerStats,shot.element))){burst(shot.p,5,.5,'#d7f7df');shots.splice(i,1);continue;}
       const candidates=shot.owner==='enemy'?alliedTargets().filter(a=>a.fighter.hp>0):combatEnemies().filter(a=>a.fighter.hp>0);

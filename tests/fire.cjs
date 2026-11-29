@@ -131,7 +131,7 @@ const fs = require('node:fs/promises');
     assert.equal((await state()).projectiles.filter(s => s.style === 'meteor').length, 0); assert.equal((await state()).fireArt.meteorImpacts.length, 1);
     await advance(.3); await screenshot('meteor-impact');
     const rocks = (await state()).fireArt.meteorImpacts[0].rocks;
-    assert.ok(rocks.length > 30 && rocks.some(p => p[1] > 3), 'Impact throws large and small rocks into the air');
+    assert.ok(rocks.length >= 2 && rocks.length <= 8 && rocks.some(p => p[1] > .8), 'A small set of rocks still rises after impact');
     assert.ok((await state()).fireArt.meteorImpacts[0].dust > 0);
     await page.keyboard.press('Escape'); const impactFrozen = (await state()).fireArt.meteorImpacts; await advance(1);
     assert.deepEqual((await state()).fireArt.meteorImpacts, impactFrozen, 'Pause freezes debris and dust');
@@ -206,7 +206,7 @@ const fs = require('node:fs/promises');
       assert.equal((await state()).cameraView, 'meteor-sky'); assert.equal((await state()).fireArt.clouds, 1);
       await screenshot(`meteor-cloud-${preset}`);
       await advance(2.7); assert.equal((await state()).cameraView, 'first-person'); assert.equal((await state()).enemyHealth, 850);
-      assert.ok((await state()).fireArt.meteorImpacts[0].rocks.length > 30);
+      assert.ok((await state()).fireArt.meteorImpacts[0].rocks.length <= 8,'impact debris respects the visual budget');
       await screenshot(`meteor-impact-${preset}`);
     }
     assert.deepEqual(errors, []);
