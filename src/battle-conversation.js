@@ -5,6 +5,7 @@ import {village} from './adventure-data.js';
 import {villagerAppearance} from './villager-appearance.js';
 import {isEarthDepartureTrial,EARTH_DEPARTURE_TRIAL} from './earth-departure-trial.js';
 import {PLOT,WAR_VILLAGES,companionPresent} from './campaign-plot.js';
+import {CINEMATIC_ROUTE} from './cinematic-route.js';
 
 const hostileGuardianOrders={
   water:[
@@ -31,13 +32,15 @@ const hostileGuardianOrders={
 // these characters would actually say to one another in the world.
 export function battleConversation(encounter,save){
   if(isEarthDepartureTrial(encounter))return campaignLines(EARTH_DEPARTURE_TRIAL.opening,save,'earth');
-  if(encounter.storyBoss)return campaignLines(PLOT.villages[encounter.village].stages[encounter.eventStep].script,save,encounter.village);
+  const eventScript=encounter.kind==='village-event'?PLOT.villages[encounter.village]?.stages[encounter.eventStep]?.script:null;
+  if(eventScript?.length)return campaignLines(eventScript,save,encounter.village);
+  const prelude=CINEMATIC_ROUTE.prelude[encounter.storyBattle];
+  if(prelude)return campaignLines(prelude,save,encounter.village);
   const hero=heroSpeaker(save),lines=[],say=(speaker,text)=>lines.push({speaker,text});
   const opponent=(entry=encounter,index=0)=>{const look=encounterAppearance({...encounter,...entry});return {id:'challenge-'+look.id+'-'+index,name:entry.name||encounter.name,role:village(look.village||look.id).name,appearance:look.kind==='creature'?look:ninjaProfile(look)};};
   const enemy=encounter.kind==='boss'?{id:'chief-'+encounter.village,name:encounter.name,role:village(encounter.village).name,appearance:villagerAppearance(encounter.village,{kind:'chief'})}:opponent();
   if(encounter.kind==='infiltrator'){say(enemy,encounter.infiltrationMode==='ambush'?companionPresent(save)?'Giết hắn, bắt sống cô gái! Đó là mệnh lệnh của thủ lĩnh.':'Giết hắn! Không được để lộ đường dây của chúng ta.':'Ngươi đã nhìn thấy quá nhiều. Không thể để ngươi rời khỏi đây!');say(hero,'Huy hiệu Trăng Khuyết... Các ngươi đang điều tra điều gì trong làng?');}
   else if(encounter.militaryIntrusion){say(enemy,'Ta đã cảnh cáo. Ngươi vẫn cố xâm nhập khu quân sự — chuẩn bị chịu bắt!');say(hero,'Vậy ta sẽ tự mở đường.');}
-  else if(encounter.storyBattle==='fire-jail'){return campaignLines(PLOT.villages.fire.stages[1].script,save,'fire');}
   else if(encounter.occupation){say(enemy,'Lãnh địa này thuộc binh đoàn Trăng Khuyết. Bắt lấy chúng!');say(hero,'Ta sẽ giải thoát những người các ngươi đang giam giữ.');}
   else if(encounter.kind==='guardian-order'){
     const beast=opponent({kind:'boss',guardianForm:'beast'});
@@ -86,6 +89,11 @@ export function battleConversation(encounter,save){
       'earth-base':[['haly','Khoáng thạch này hấp thụ cả chakra lẫn ma lực. Các ngươi định chế tạo thứ vũ khí gì?'],['guide','Những chuyến hàng đã rời đi. Các ngươi đến quá muộn!'],['hero','Nhưng chúng ta vẫn có thể cứu những người bị giữ ở đây.']],
       'gatekeeper':[['gatekeeper','Các ngươi vẫn có thể quay lưng với nhau như lần trước.'],['haly','Liên minh đã ở đây. Lần này chúng ta cùng giữ phong ấn.'],['hero','Ta sẽ chiến đấu cùng thế giới.']]
     };
+    if(encounter.storyBeast){
+      say(enemy,CINEMATIC_ROUTE.ui.guardianThreat);
+      lines.push(...campaignLines(scripts[encounter.storyBattle],save,encounter.village));
+      return lines;
+    }
     if(scripts[encounter.storyBattle])return campaignLines(scripts[encounter.storyBattle],save,encounter.village);
     const protecting=encounter.village==='fire';
     say(hero,protecting?'Mở cửa nhà lao và thả Hạ Ly ra! Cô ấy đã bị thương. Tôi đã hứa với mẹ cô ấy sẽ đưa cô ấy trở về.':'Ta đã lần ra dấu vết của ngươi. Đừng tiếp tục che giấu sự thật sau màn sương này.');

@@ -36,6 +36,7 @@ import {disposeSceneResources} from './scene-disposal.js';
 import {createStaticInstanceCuller} from './static-instance-culling.js';
 import {batchStaticScenery,splitTerrainForCulling} from './scenery-batches.js';
 import {buildHouse,buildDistrict,buildBoss} from './adventure-landmarks.js';
+import {addArchitecture,buildVillageGate} from './village-architecture.js';
 import {village,VILLAGES,INTERACTION_RANGE,findPath} from './adventure-data.js';
 import {REGIONS,regionMetrics,terrainHeight,riverAt,isDeepWater,waterwayAt,waterDepthAt} from './adventure-world.js';
 import {traversalDefinitions,buildBiome,createStorm,traversalComponent} from './adventure-biomes.js';
@@ -356,16 +357,52 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     const openingAt=p=>interactives.some(i=>Math.hypot(p.x-i.x,p.z-i.z)<1.9);
     const openingBetween=(a,b)=>[0,.5,1].some(t=>openingAt({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}));
     for(const b of bridges)physics.addBox({name:'bridge-deck',x:b.x,z:b.z,w:b.width,d:b.half*2,yaw:Math.atan2(b.dx,b.dz),top:bridgeHeight,bottom:bridgeHeight-.18});
-    for(const b of bridges){const g=new T.Group();g.name='river-bridge';land.add(g);const worn=current==='nameless',planks=M(current==='fire'?'#827265':current==='ice'?'#8d9e9b':worn?'#706852':'#85745b'),wood=M(current==='fire'?'#5e514a':'#514c44'),segments=Math.ceil(b.half*2/.5);g.userData.weathered=worn;
-      for(let k=0;k<segments;k++){const along=-b.half+(k+.5)*2*b.half/segments,x=b.x+b.dx*along,z=b.z+b.dz*along,y=bridgeHeight,width=b.width-(worn?(k%4)*.1:0);const plank=box(g,worn&&k%3===0?M('#83785d'):planks,x,y-.09,z,width,.18,2*b.half/segments+.025);plank.rotation.y=Math.atan2(b.dx,b.dz);if(worn){plank.rotation.z=Math.sin(k*4)*.009;for(const side of [-1,1]){const crack=box(g,M('#48483b'),x+b.dz*side*width*.28,y+.006,z-b.dx*side*width*.28,.035,.012,.25);crack.rotation.y=plank.rotation.y;}if(k%5===0){const moss=box(g,M('#646849'),x+b.dz*b.width*.38,y+.015,z-b.dx*b.width*.38,.42,.018,.32);moss.rotation.y=plank.rotation.y;}}}
+    const paint=M(current==='ice'?'#e2f2f5':current==='fire'?'#dfc9b6':'#ffffff');
+    const timber=M('#514c44');
+    for(const b of bridges){
+      const g=new T.Group(),worn=current==='nameless',yaw=Math.atan2(b.dx,b.dz);
+      g.name='river-bridge';g.userData.weathered=worn;land.add(g);
+      const rows=Math.ceil(b.half*2/2.4),length=b.half*2/rows;
+      for(let k=0;k<rows;k++){
+        const along=-b.half+(k+.5)*length,deck=addArchitecture(g,'footbridge-deck',paint);
+        deck.position.set(b.x+b.dx*along,bridgeHeight,b.z+b.dz*along);
+        deck.rotation.y=yaw+(k%2?Math.PI:0);
+        deck.scale.set(b.width/4,1,length/2.4);
+      }
+      for(const end of [-1,1]){
+        const along=end*(b.half-.50),abutment=addArchitecture(g,'footbridge-abutment',paint);
+        abutment.position.set(b.x+b.dx*along,bridgeHeight,b.z+b.dz*along);
+        abutment.rotation.y=yaw;abutment.scale.x=b.width/4;
+      }
       for(const side of [-1,1]){let previous;
-        for(let k=0;k<=Math.ceil(b.half);k++){const along=-b.half+k*(2*b.half/Math.ceil(b.half)),x=b.x+b.dx*along+b.dz*side*(b.width/2-.12),z=b.z+b.dz*along-b.dx*side*(b.width/2-.12),y=bridgeHeight,ground=groundHeight(x,z),broken=worn&&(k+(side===1?2:0))%5===2,topY=y+(broken?.24:.88),opening=openingAt({x,z});if(!opening){const post=box(g,wood,x,(ground+topY+.12)/2,z,.16,topY+.12-ground,.16);if(worn)post.rotation.z=side*Math.sin(k*2)*.09;solidMesh(post,{name:'bridge-post',stepable:false});}
-          const top=new T.Vector3(x,topY,z);if(previous&&!opening&&!broken&&!(worn&&k%5===3)&&!openingBetween(previous,top)){const delta=top.clone().sub(previous),rail=box(g,wood,(top.x+previous.x)/2,(top.y+previous.y)/2,(top.z+previous.z)/2,.13,.13,delta.length());rail.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),delta.normalize());solidMesh(rail,{name:'bridge-rail',stepable:false});}previous=opening||broken?null:top;
+        for(let k=0;k<=Math.ceil(b.half);k++){
+          const along=-b.half+k*(2*b.half/Math.ceil(b.half)),x=b.x+b.dx*along+b.dz*side*(b.width/2-.12),z=b.z+b.dz*along-b.dx*side*(b.width/2-.12);
+          const ground=groundHeight(x,z),broken=worn&&(k+(side===1?2:0))%5===2,topY=bridgeHeight+(broken?.24:.88),opening=openingAt({x,z});
+          if(!opening){
+            const height=topY+.12-ground,post=box(g,timber,x,ground+height/2,z,.16,height,.16);
+            if(worn)post.rotation.z=side*Math.sin(k*2)*.09;
+            solidMesh(post,{name:'bridge-post',stepable:false});post.visible=false;
+            const model=addArchitecture(g,'footbridge-post',paint);
+            model.position.copy(post.position);model.quaternion.copy(post.quaternion);model.scale.y=height;
+          }
+          const top=new T.Vector3(x,topY,z);
+          if(previous&&!opening&&!broken&&!(worn&&k%5===3)&&!openingBetween(previous,top)){
+            const delta=top.clone().sub(previous),length=delta.length(),center=top.clone().add(previous).multiplyScalar(.5);
+            const rail=box(g,timber,...center.toArray(),.13,.13,length);
+            rail.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),delta.normalize());
+            solidMesh(rail,{name:'bridge-rail',stepable:false});rail.visible=false;
+            const model=addArchitecture(g,'footbridge-rail',paint);
+            model.position.copy(center);model.quaternion.copy(rail.quaternion);model.scale.z=length;
+          }
+          previous=opening||broken?null:top;
         }
       }
     }
   }
-  function arch(target,v){const g=group(target.x,target.z);g.rotation.y=target.yaw;const timber=M(v.roof),stone=M('#acae9c');for(const s of [-1,1]){box(g,stone,s*2.8,.35,0,1,.7,1);box(g,timber,s*2.8,3.2,0,.5,6,.5);}box(g,timber,0,5.8,0,7,.5,.9);box(g,timber,0,6.5,0,8,.3,1.3);box(g,M(v.color,.25),0,5.8,.5,1,1,.08);}
+  function arch(target,v){
+    const g=group(target.x,target.z);g.rotation.y=target.yaw;g.name='village-road-gate';
+    buildVillageGate({M,box,solidMesh},g,M(v.roof),M(v.color),M('#acae9c'));
+  }
   function addTerrain(v){
     const lanes=[...gates,...REGIONS[current].zones.filter(z=>!z.platform).slice(0,5)].map(r=>{
       const span=Math.hypot(r.x,r.z)||1;return {x:r.x/span,z:r.z/span,span};
@@ -579,7 +616,7 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     corridors=[...clinicPlans,...interactives,...(civicPlan?[civicPlan.hall.entry,civicPlan.guardian,...civicPlan.houses]:[]),...guardDefinitions,...routes.flatMap(r=>[{x:r.from[0],z:r.from[1]},{x:r.to[0],z:r.to[1]}])];for(const g of gates)planBridge(g,3.7);if(civicPlan)for(const p of [...Object.values(civicPlan.campuses).map(p=>p.gate),shopPlot.entry])planBridge(p,3);for(const zone of region.zones)if(!zone.platform)planBridge(zone,2.5);for(const b of bridges)for(const side of id==='water'?[-1,1]:[1])corridors.push({x:b.x+b.dx*side*(b.half+3),z:b.z+b.dz*side*(b.half+3)});addTerrain(v);addWater(v);
     for(const g of gates){if(g.kind==='gate')arch(g,v);else harbors.set(g.id,buildVillageHarbor({id,land,box,cyl,mesh,M,solidMesh},g,harborPlans.find(h=>h.id===g.id)));}addBridges();
     const setpieceSpot=zone=>{const a=Math.atan2(zone.x,zone.z);let best,score=-Infinity;for(const side of [-1,1])for(const distance of civicPlan?[14,20,30,40]:[14,20]){const p={x:zone.x+Math.cos(a)*distance*side,z:zone.z-Math.sin(a)*distance*side};const clearance=Math.min(Math.hypot(p.x-shopPlot.x,p.z-shopPlot.z)-15,...(civicPlan?.plots||[]).map(b=>Math.hypot(Math.max(0,Math.abs(p.x-b.x)-(b.reserveW||b.w)/2),Math.max(0,Math.abs(p.z-b.z)-(b.reserveD||b.d)/2))-12),...corridors.map(t=>segmentDistance(p.x,p.z,t)),metrics().limit-5-Math.abs(p.x),metrics().limit-5-Math.abs(p.z));if(clearance>score){score=clearance;best=p;}}if(id==='water'){const dry=nearestDryWaterPoint(best.x,best.z,{w:25,d:23,padding:1.5,valid:(x,z)=>!civicReserved(civicPlan,x,z,13)&&!bridges.some(b=>Math.hypot(b.x-x,b.z-z)<b.half+10)&&Math.hypot(x-zone.x,z-zone.z)>10});if(!dry)throw Error('No dry landmark: '+zone.id);best=dry;}return best;};
-    const c={id,v,save,land,physics,obstacles,group,box,cyl,mesh,M,obstacle,clearCorridor,animated,setpieceSpot,heightAt,solidMesh,solidGeometry,surfaces,mainRoads:corridors.filter(t=>!t.platform),setSacredTree:tree=>{sacredTree=tree;},reserveLane:p=>settlementPaths.push(p),reserveYard:p=>settlementYards.push(p)};
+    const c={id,v,save,land,physics,obstacles,group,box,cyl,mesh,M,obstacle,clearCorridor,animated,setpieceSpot,heightAt,solidMesh,solidGeometry,surfaces,authoredArchitecture:true,mainRoads:corridors.filter(t=>!t.platform),setSacredTree:tree=>{sacredTree=tree;},reserveLane:p=>settlementPaths.push(p),reserveYard:p=>settlementYards.push(p)};
     buildVillageShop(c,shopPlot);
     if(civicPlan){interactives.push(...buildVillageCivic(c,civicPlan));buildGateWatch(c,gates.filter(g=>g.kind==='gate'));if(id==='wood')buildOutdoorTournament(c,save);}else interactives.push(...buildSmallClinics(c,clinicPlans));
     if(islandOccupied(save,id)&&civicPlan)buildOccupationBanners(c,gates,civicPlan);interactives.push(...buildBiome(c,routes));
@@ -747,7 +784,7 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     if(battle.infiltrationId)return [infiltration.actor(battle.infiltrationId)];
     if(battle.questId)return [questActors.get(battle.questId)?.root];
     if(trigger?.kind==='boss')return [boss?.root];
-    if(battle.kind==='boss'&&trigger){
+    if((battle.kind==='boss'||battle.kind==='lotus-duel')&&trigger){
       return [citizens.find(c=>Math.hypot(c.root.position.x-trigger.x,c.root.position.z-trigger.z)<.6)?.root];
     }
     return [];
@@ -848,7 +885,7 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     storyActors.update(dt,time,paused,!!ride||!!boarding,characterBudget,{harbor:boarding?.state(),airborne,verticalSpeed:physics.state().verticalSpeed,sprinting:sprinting&&!ride&&physics.state().grounded,surface,airHeight:airborne?Math.max(0,hero.root.position.y-physics.floorAt(hero.root.position.x,hero.root.position.z,hero.root.position.y+.03)):0});
     storm.update(dt,!room&&current==='lightning'&&!menu,hero.root.position);
     for(const {char,offset} of party){const target=new T.Vector3(hero.root.position.x+offset[0],0,hero.root.position.z+offset[1]),p=char.root.position,walking=Math.hypot(p.x-target.x,p.z-target.z)>.2;p.x+=(target.x-p.x)*(1-Math.exp(-dt*3));p.z+=(target.z-p.z)*(1-Math.exp(-dt*3));p.y=heightAt(p.x,p.z);if(walking)char.root.rotation.y=Math.atan2(target.x-p.x,target.z-p.z);char.update(time,walking,null,dt);}
-    for(const a of animated){if(a.kind==='float'){a.mesh.rotation.y=time*.55;a.mesh.position.y=a.base+Math.sin(time*1.6)*.2;}if(a.kind==='balloon'){a.mesh.position.y=a.base+Math.sin(time*1.3+a.base)*.25;a.mesh.rotation.z=Math.sin(time*.7)*.035;}if(a.kind==='windmill')a.mesh.rotation.z=time*.45;if(a.kind==='halo')a.mesh.rotation.y+=dt*.24;if(a.kind==='boss'&&!a.guardian.borrowed){a.mesh.position.y=a.base+Math.sin(time*1.1)*.09;a.mesh.rotation.y=Math.sin(time*.35)*.08;}if(a.kind==='pulse')a.mesh.scale.setScalar(1+Math.sin(time*2)*.08);if(a.kind==='flag')a.mesh.rotation.y=Math.sin(time*2.4)*.15;if(a.kind==='ripple')a.mesh.material.opacity=.76+Math.sin(time)*.04;}
+    for(const a of animated){if(a.kind==='float'){a.mesh.rotation.y=time*.55;a.mesh.position.y=a.base+Math.sin(time*1.6)*.2;}if(a.kind==='balloon'){a.mesh.position.y=a.base+Math.sin(time*1.3+a.base)*.25;a.mesh.rotation.z=Math.sin(time*.7)*.035;}if(a.kind==='windmill')a.mesh.rotation.z=time*.45;if(a.kind==='halo')a.mesh.rotation.y+=dt*.24;if(a.kind==='boss'&&!a.guardian.borrowed){a.mesh.position.y=a.base+Math.sin(time*1.1)*.09;a.mesh.rotation.y=Math.sin(time*.35)*.08;}if(a.kind==='pulse')a.mesh.scale.setScalar(1+Math.sin(time*2)*.08);if(a.kind==='flag')a.mesh.rotation.y=Math.sin(time*2.4)*.15;if(a.kind==='ripple')a.mesh.material.opacity=.76+Math.sin(time)*.04;if(a.kind==='waterfall')a.mesh.material.uniforms.uTime.value=time;}
     for(const h of harbors.values()){h.skipper.update(time,false,null,dt);h.sail.rotation.y=Math.sin(time*1.6)*.025;}
     if(localBeast?.post&&!localBeast.borrowed&&boss){const p=boss.root.position;localBeast.root.visible=menu||vision.visible(p.x,p.z,p.y);}
     for(const actor of hiddenCombatActors.keys())actor.visible=false;

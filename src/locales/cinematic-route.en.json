@@ -17,16 +17,25 @@
     "inspect": "Approach and inspect the site.",
     "prepare": "Prepare first",
     "patrolLine": "We are keeping the roads clear. Check the village map if you need directions.",
+    "beforeBattle": "Before the battle",
     "afterBattle": "After the battle",
     "guardianThreat": "Stand back. Something is holding me inside this seal.",
     "regroup": "Regroup",
     "regroupLine": "You made it back. Rest and tend your wounds before you try again. The meeting point is still there.",
     "guardStandDown": "Left guard, right guard, stand down. The seal keeper has earned passage. Open the road to the council hall.",
+    "lotusRetry": "That is enough. Rest and return when you are ready. I will be here at the summit.",
+    "companionRecovery": "Hạ Ly needs treatment. I will get her to the clinic first.",
     "escortDestination": "Escort destination",
     "waitingEscort": "Return to the person waiting for you",
     "escortUnavailable": "The route to the meeting point is blocked. Re-enter the area to try again.",
     "escortClear": "Press H to clear the obstacle",
     "walkThroughGate": "Walk through the gate"
+  },
+  "prelude": {
+    "invasion-vanguard": [
+      ["chief", "The defenders are in position. Keep the vanguard away from the villagers."],
+      ["hero", "I will hold the gate. When they pull back, take the wounded behind the barrier."]
+    ]
   },
   "openings": {
     "nameless": "Take this end of the rope. I will hold the lower end. Pull when I call.",

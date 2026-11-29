@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {addArchitecture} from './village-architecture.js';
 import {REGIONS,regionMetrics,waterwayAt,riverAt,terrainHeight} from './adventure-world.js';
 import {buildGabledRoof} from './adventure-landmarks.js';
 import {ARMORS} from './equipment.js';
@@ -37,7 +38,7 @@ export function buildVillageShop(c,plot){
   const porch=box(g,wood,0,.31,6,14.6,.28,4);solidMesh(porch,{name:'shop-porch',stepable:true});
   const entryGround=c.heightAt(plot.x,plot.z+10)-plot.base;
   for(let k=0;k<7;k++){const top=entryGround+(floor-entryGround)*(k+1)/7,bottom=entryGround-.25,step=box(g,M('#7c7460'),0,(top+bottom)/2,10.7-k*.4,3.4,top-bottom,.5);solidMesh(step,{name:'shop-entry-step',stepable:true});}
-  buildGabledRoof(c,g,14,8,6.25,.39,roof,wall);
+  buildGabledRoof(c,g,14,8,6.25,.39,roof,wall,'town-roof');
   for(const side of [-1,1]){
     box(g,wood,side*6.85,3.25,4.1,.18,5.8,.2);box(g,wood,side*6.85,2.2,7.65,.18,3.6,.18);
     box(g,wood,side*4.6,3.4,4.08,3.7,2.6,.14);box(g,M('#404f4c'),side*4.6,3.4,4.17,3.3,2.2,.06);
@@ -45,8 +46,14 @@ export function buildVillageShop(c,plot){
     const light=mesh(new T.SphereGeometry(.23,7,5),M('#e8c784',.35),g,side*6.2,3.15,7.6);light.scale.y=1.5;
   }
   box(g,wood,0,2.45,4.1,2.5,4,.2);for(let i=-3;i<=3;i++)box(g,M('#77634a'),i*.31,2.44,4.22,.25,3.7,.075);
-  const awning=box(g,accent,0,4.35,6.2,14.7,.15,4.8);awning.rotation.x=.1;
-  for(let i=-6;i<=6;i++)box(g,M('#d8c9a0'),i*1.06,4.1,8.3,.4,.3,.12);
+  if(c.authoredArchitecture){
+    addArchitecture(g,'guild-awning',M(new T.Color(v.color).lerp(new T.Color('#55544b'),.55).getStyle()),{doubleSided:true});
+    const trim=addArchitecture(g,'timber-entry-trim',M('#9b7851'));
+    trim.position.set(0,floor,4.33);trim.scale.set(2.55,3.95,.8);
+  }else{
+    const awning=box(g,accent,0,4.35,6.2,14.7,.15,4.8);awning.rotation.x=.1;
+    for(let i=-6;i<=6;i++)box(g,M('#d8c9a0'),i*1.06,4.1,8.3,.4,.3,.12);
+  }
   box(g,wood,0,5.48,4.27,7.2,1.05,.25);
   if(typeof document!=='undefined'){
     const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=160;const ctx=canvas.getContext('2d');ctx.fillStyle='#392e24';ctx.fillRect(0,0,1024,160);ctx.fillStyle='#e6d2a2';ctx.font='bold 58px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('THƯƠNG HỘI · '+v.name.toUpperCase(),512,80,970);

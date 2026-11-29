@@ -17,16 +17,25 @@
     "inspect": "Tới gần và kiểm tra dấu vết.",
     "prepare": "Chuẩn bị thêm",
     "patrolLine": "Chúng tôi đang giữ đường cho dân đi qua. Nếu cần chỉ lối, cứ xem bản đồ làng.",
+    "beforeBattle": "Trước trận",
     "afterBattle": "Sau trận",
     "guardianThreat": "Lùi lại. Có thứ gì đó đang giữ ta trong dấu ấn này.",
     "regroup": "Tập hợp lại",
     "regroupLine": "Cậu đã về được đây là tốt rồi. Nghỉ một lát, kiểm tra thương tích rồi hãy quay lại. Chỗ hẹn vẫn còn đó.",
+    "lotusRetry": "Dừng ở đây. Nghỉ lấy sức rồi quay lại, ta vẫn đợi trên đỉnh núi.",
+    "companionRecovery": "Hạ Ly cần được chữa trị. Mình sẽ đưa cô ấy tới trạm y tế trước.",
     "guardStandDown": "Tả vệ, hữu vệ, lui lại. Người giữ ấn đã vượt qua được chúng ta. Mở đường vào phòng họp.",
     "escortDestination": "Đích hộ tống",
     "waitingEscort": "Quay lại đón người đang chờ",
     "escortUnavailable": "Lối tới điểm hẹn đang bị chặn. Hãy vào lại khu vực để thử tiếp.",
     "escortClear": "Nhấn H để xử lý trở ngại",
     "walkThroughGate": "Đi qua cổng"
+  },
+  "prelude": {
+    "invasion-vanguard": [
+      ["chief", "Hàng phòng thủ đã vào vị trí. Phải giữ đội tiên phong cách xa dân làng."],
+      ["hero", "Tôi sẽ giữ cửa. Khi họ lùi lại, hãy đưa người bị thương về sau kết giới."]
+    ]
   },
   "openings": {
     "nameless": "Nắm đầu dây này. Tôi giữ phía dưới. Kéo khi nghe tôi gọi.",

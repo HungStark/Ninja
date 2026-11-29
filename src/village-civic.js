@@ -2,6 +2,7 @@ import {queryWaterway,waterFootprintDry,nearestDryWaterPoint} from './water-netw
 import * as T from 'three';
 import {REGIONS,regionMetrics,terrainHeight,riverAt,waterwayAt,waterDepthAt} from './adventure-world.js';
 import {buildHouse,buildGabledRoof} from './adventure-landmarks.js';
+import {addArchitecture} from './village-architecture.js';
 import {insidePlot,FIRE_PRISON_SITE,FIRE_MOTHER_SITE,FIRE_MEDICINE_SITE} from './village-zoning.js';
 import {createFirePrison} from './fire-prison.js';
 import {islandOccupied} from './island-occupation.js';
@@ -128,8 +129,12 @@ function building(c,plot,kind){
     else if(c.id==='light'){box(g,roof,0,h+.4,0,w+2,.6,d+2);const dome=mesh(new T.SphereGeometry(5,14,7,0,Math.PI*2,0,Math.PI/2),M('#d4b366'),g,0,h+.6,0);dome.scale.y=.8;for(const x of [-9,-6,6,9])cyl(g,wall,x,4.6,d/2+1,.5,9.2,10);mesh(new T.OctahedronGeometry(.8),accent,g,0,14.5,0);}
     else if(c.id==='wind'){const cap=mesh(new T.SphereGeometry(1,16,8,0,Math.PI*2,0,Math.PI/2),roof,g,0,h,0);cap.scale.set(w*.62,4.5,d*.62);for(const side of [-1,1]){cyl(g,wood,side*(w/2-2),h+3,0,.11,5,6);const flag=box(g,M('#e7dcba'),side*(w/2-2)+1.3,h+4,0,2.6,1.1,.04);c.animated.push({kind:'flag',mesh:flag});}}
     else if(c.id==='dark'){for(let level=0;level<3;level++)buildGabledRoof(c,g,w-level*5,d-level*3,h+level*2.4,.32,roof);const moon=mesh(new T.TorusGeometry(1.1,.2,6,24,Math.PI*1.6),accent,g,0,h+9,0);moon.rotation.z=.4;}
-    else {const pitch=c.id==='ice'?.66:c.id==='fire'?.38:.44;buildGabledRoof(c,g,w,d,h,pitch,roof,wall);if(c.id==='ice')buildGabledRoof(c,g,w-.5,d-.5,h+.23,pitch,M('#ecf2ef'));if(c.id==='water')for(const x of [-10,-5,5,10])cyl(g,wood,x,3,d/2+1,.25,6,8);if(c.id==='wood')for(const side of [-1,1]){const trunk=cyl(g,wood,side*(w/2+1),6,-d/3,1,12,9);trunk.rotation.z=side*.09;const crown=mesh(new T.IcosahedronGeometry(4,0),M(c.v.tree),g,side*(w/2+1),13,-d/3);crown.scale.y=.55;}if(c.id==='fire')for(const side of [-1,1]){cyl(g,stone,side*(w/2-2),h+1,-d/3,.8,4,7);box(g,accent,side*(w/2-2),4.5,d/2+.08,1,5,.12);}}
+    else {const pitch=c.id==='ice'?.66:c.id==='fire'?.38:.44;buildGabledRoof(c,g,w,d,h,pitch,roof,wall,'town-roof');if(c.id==='ice')buildGabledRoof(c,g,w-.5,d-.5,h+.23,pitch,M('#ecf2ef'),null,'town-roof');if(c.id==='water')for(const x of [-10,-5,5,10])cyl(g,wood,x,3,d/2+1,.25,6,8);if(c.id==='wood')for(const side of [-1,1]){const trunk=cyl(g,wood,side*(w/2+1),6,-d/3,1,12,9);trunk.rotation.z=side*.09;const crown=mesh(new T.IcosahedronGeometry(4,0),M(c.v.tree),g,side*(w/2+1),13,-d/3);crown.scale.y=.55;}if(c.id==='fire')for(const side of [-1,1]){cyl(g,stone,side*(w/2-2),h+1,-d/3,.8,4,7);box(g,accent,side*(w/2-2),4.5,d/2+.08,1,5,.12);}}
     box(g,wood,0,3.2,d/2+.08,3.5,6.4,.13);box(g,accent,0,7.5,d/2+.14,5.3,.7,.13);g.userData.style=style;
+    if(c.authoredArchitecture){
+      const portal=addArchitecture(g,'timber-entry-trim',M('#a88660'));
+      portal.position.z=d/2+.23;portal.scale.set(3.82,6.55,1.55);
+    }
     if(['water','fire','wood'].includes(c.id)){box(g,roof,0,6.8,d/2+1.7,w-1,.3,3.8);for(const side of [-1,1])cyl(g,wood,side*(w/2-2),3.4,d/2+3,.24,6.8,8);}
   }else{
     buildGabledRoof(c,g,w,d,h,c.id==='ice'?.65:.4,roof,wall);box(g,wood,0,1.7,d/2+.08,2.3,3.4,.12);

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {echoBridgeHeight} from './village-architecture.js';
 import {createQuestItem} from './quest-items.js';
 import {createNinja} from './ninja.js';
 import {createVillager} from './villager.js';
@@ -90,13 +91,23 @@ export function createFieldRouteScene({scene,hero,interactives,blocked,floor,fin
     const work=new T.Group();work.name=progress>=2?'bridge-reinforced':'bridge-repair-site';
     bridge.getWorldPosition(work.position);bridge.getWorldQuaternion(work.quaternion);root.add(work);
     if(progress>=2){
-      for(const side of [-1,1])for(const z of [-4,0,4]){
-        box(work,'#ad8a5a',side*2.53,5.05-Math.abs(z)*.09,z,.18,1.3,.2);
-        box(work,'#a78350',side*2.53,5.63-Math.abs(z)*.09,z,.17,.22,3.9);
+      for(const side of [-1,1]){
+        let previous;
+        for(const z of [-6,-3,0,3,6]){
+          const x=side*2.53,base=echoBridgeHeight(z);
+          box(work,'#ad8a5a',x,base+.42,z,.18,.98,.2);
+          const top=new T.Vector3(x,base+.86,z);
+          if(previous){
+            const span=top.clone().sub(previous),center=top.clone().add(previous).multiplyScalar(.5);
+            const beam=box(work,'#a78350',...center.toArray(),.17,.19,span.length());
+            beam.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),span.normalize());
+          }
+          previous=top;
+        }
       }
     }else{
-      const beam=box(work,'#745a40',2.54,3.1,7,.22,3,.25);beam.rotation.x=.5;
-      const plank=box(work,'#8e6b46',2.3,3.48,5,.22,.25,2);plank.rotation.x=.42;
+      const beam=box(work,'#745a40',2.54,echoBridgeHeight(7)+.52,7,.20,1.15,.23);beam.rotation.x=.25;
+      const plank=box(work,'#8e6b46',2.34,echoBridgeHeight(5)+.18,5,.20,.18,1.8);plank.rotation.x=.11;
     }
   }
   function showRestoredSite(id,completed,save){

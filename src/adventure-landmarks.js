@@ -5,21 +5,33 @@ import {buildThatchedRuin,buildWarCemetery} from './adventure-ruins.js';
 import {buildVolcano} from './adventure-volcano.js';
 import {detailVillageHouse} from './adventure-house-details.js';
 import {HOUSE_WIDTH_SCALE,houseShell} from './adventure-building-scale.js';
+import {addArchitecture,buildEchoBridge,buildLiuLiFalls} from './village-architecture.js';
 
 // These are buildings and silhouettes, rather than a single village template
 // recoloured ten times. All coordinates here are local to a grounded group.
-export function buildGabledRoof(c,g,w,d,eaveY,pitch=.44,material=c.M(c.v.roof),gable=null){
+export function buildGabledRoof(c,g,w,d,eaveY,pitch=.44,material=c.M(c.v.roof),gable=null,profile='tile-roof'){
   const half=w/2+.55,rise=half*Math.tan(pitch),top=eaveY+rise;
-  for(const side of [-1,1]){const panel=c.box(g,material,side*half/2,eaveY+rise/2,0,half/Math.cos(pitch)+.08,.22,d+1.2);panel.rotation.z=-side*pitch;panel.name='roof-slope';}
-  c.box(g,material,0,top+.06,0,.24,.23,d+1.4).name='roof-ridge';
-  const trim=c.M(new T.Color(c.v.roof).lerp(new T.Color('#dac69a'),.28).getStyle());
   for(const side of [-1,1]){
-    for(const t of [.37,.72,1]){
-      const band=c.box(g,trim,side*half*t,eaveY+rise*(1-t)+.115,0,t===1?.28:.16,.13,d+1.32);
-      band.rotation.z=-side*pitch;band.name='roof-tile-course';band.userData.noCollision=true;
+    if(c.authoredArchitecture&&g.userData.noCollision)continue;
+    const panel=c.box(g,material,side*half/2,eaveY+rise/2,0,half/Math.cos(pitch)+.08,.22,d+1.2);
+    panel.rotation.z=-side*pitch;panel.name='roof-slope';
+    if(c.authoredArchitecture){
+      c.solidGeometry(panel,{name:'roof-slope',blocksSight:true});panel.visible=false;
     }
-    const cap=c.box(g,trim,0,top+.22,side*(d/2+.56),.48,.46,.70);
-    cap.rotation.x=-side*.23;cap.name='ridge-finial';cap.userData.noCollision=true;
+  }
+  if(c.authoredArchitecture){
+    const roof=addArchitecture(g,profile,material);roof.position.y=eaveY;roof.scale.set(half*2,rise,d+1.2);
+  }else{
+    c.box(g,material,0,top+.06,0,.24,.23,d+1.4).name='roof-ridge';
+    const trim=c.M(new T.Color(c.v.roof).lerp(new T.Color('#dac69a'),.28).getStyle());
+    for(const side of [-1,1]){
+      for(const t of [.37,.72,1]){
+        const band=c.box(g,trim,side*half*t,eaveY+rise*(1-t)+.115,0,t===1?.28:.16,.13,d+1.32);
+        band.rotation.z=-side*pitch;band.name='roof-tile-course';band.userData.noCollision=true;
+      }
+      const cap=c.box(g,trim,0,top+.22,side*(d/2+.56),.48,.46,.70);
+      cap.rotation.x=-side*.23;cap.name='ridge-finial';cap.userData.noCollision=true;
+    }
   }
   if(gable){const edge=.55*Math.tan(pitch),shape=new T.Shape();shape.moveTo(-w/2,-.08);shape.lineTo(w/2,-.08);shape.lineTo(w/2,edge);shape.lineTo(0,rise);shape.lineTo(-w/2,edge);shape.closePath();const geometry=new T.ExtrudeGeometry(shape,{depth:d,bevelEnabled:false});c.mesh(geometry,gable,g,0,eaveY,-d/2).name='roof-gable';}
   return top;
@@ -123,7 +135,7 @@ export function buildDistrict(c,zone,index){
   const mill=(px,pz,h=10)=>{mesh(new T.ConeGeometry(2.2,h,8),white,g,px,h/2,pz);const rotor=new T.Group();rotor.position.set(px,h-1,pz+1.2);g.add(rotor);for(let k=0;k<4;k++){const arm=new T.Group();arm.rotation.z=k*Math.PI/2;rotor.add(arm);box(arm,wood,0,2.7,0,.18,6,.14);box(arm,white,.5,2.9,0,1.1,3.3,.08);}animated.push({kind:'windmill',mesh:rotor});};
   const portal=(h=12)=>{for(const s of [-1,1]){pillar(s*4,0,h,1,white);box(g,roof,s*1.8,h+.2,0,5.4,.5,1.5).rotation.z=s*.1;}box(g,roof,0,h+1,0,11,.5,2);};
   if(zone.id==='old-bridge'){
-    g.name='ruined-stone-bridge';for(let k=0;k<11;k++){const t=k/10,h=2+Math.sin(t*Math.PI)*3,deck=box(g,k%3?stone:M('#70735f'),Math.sin(k)*.08,h,-10+k*2,4.8,.6,2.1);c.solidMesh?.(deck,{name:'stone-bridge-deck'});for(const s of [-1,1]){if((k+(s===1?1:0))%4===1)continue;const rail=box(g,stone,s*2.4,h+.4,-10+k*2,.35,k%3===0?.45:1.1,1.7);rail.rotation.z=s*(k%3)*.07;c.solidMesh?.(rail,{name:'stone-bridge-rail',stepable:false});}if(k%2===0)box(g,M('#62694b'),1.65,.32+h,-10+k*2,.7,.035,1.4);}for(const s of [-1,1]){const pier=cyl(g,stone,0,2,s*7,1,4,7);c.solidMesh?.(pier,{name:'stone-bridge-pier'});}return;
+    g.name='ruined-stone-bridge';buildEchoBridge(c,g,stone);return;
   }
   if(zone.id==='maple'){
     for(let k=0;k<5;k++){const px=Math.sin(k*2.4)*7,pz=Math.cos(k*2.4)*5,h=6+k%2*2;cyl(g,wood,px,h/2,pz,.4,h,7);for(let j=0;j<3;j++){const crown=mesh(sceneryGeometry('layered-crown').scale(3.5,3.5,3.5),M(j%2?'#bf593b':'#db8850'),g,px+(j-1)*1.8,h+1,pz);crown.scale.y=.6;}}return;
@@ -163,8 +175,8 @@ export function buildDistrict(c,zone,index){
     if(index===3){portal(12);for(const s of [-1,1]){mesh(new T.ConeGeometry(2.6,7,6),M('#ea8a42',.5),g,s*7,4,0);pillar(s*7,0,1.7,3,M('#3f3937'));}}
   }
   if(id==='water'){
+    if(zone.id==='falls'){buildLiuLiFalls(c,g,stone);return;}
     if(index===0){for(const s of [-1,1]){for(let k=0;k<6;k++)cyl(g,wood,s*3,1.5,-6+k*2.4,.18,4,6);}box(g,wood,0,2,0,7,.35,17);const ship=mesh(new T.SphereGeometry(1,12,7,0,Math.PI*2,Math.PI/2,Math.PI/2),M('#735648'),g,7,1,0);ship.scale.set(3,2,7);cyl(g,wood,7,6,0,.12,12,5);box(g,white,7,7,0,5,6,.06).rotation.y=.3;}
-    if(index===1){for(let k=0;k<7;k++)pillar(-6+k*2,0,18-Math.abs(k-3)*2,1.3,M('#577a7b'));const fall=box(g,M('#8ecad7',.25),0,8,1.3,5,16,.16);fall.material.transparent=true;fall.material.opacity=.7;animated.push({kind:'waterfall',mesh:fall});}
     if(index===2){portal(8);const orb=mesh(new T.SphereGeometry(2.7,12,8),M('#7dc3d4',.4),g,0,6,0);orb.material.transparent=true;orb.material.opacity=.7;animated.push({kind:'float',mesh:orb,base:6});}
     if(index===3){for(let k=0;k<4;k++){const arch=new T.Group();arch.position.x=k*3.3;g.add(arch);cyl(arch,white,0,3,0,.4,6,8);box(arch,white,0,6.4,0,3.5,.5,2);}box(g,wood,5,1.8,3,15,.3,3);}
   }

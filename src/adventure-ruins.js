@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {addArchitecture} from './village-architecture.js';
 import {createGrassGeometry} from './grass.js';
 
 // Vô Danh's cottages retain a recognisable home beneath the damage: plaster,
@@ -61,19 +62,25 @@ export function buildThatchedRuin(c,g,w,d,index){
   }
   // Exposed rafters remain continuous underneath missing patches of thatch.
   for(let k=0;k<8;k++)for(const s of [-1,1]){const zz=-depth/2+k*depth/7;beam([s*half,h-.08,zz],[0,h+rise,zz],.065);}
-  const rows=4,cols=13,holeColumn=4+index%4,holeSide=index%2?1:-1;
-  for(const s of [-1,1])for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-    if((s===holeSide&&row>0&&row<3&&col>=holeColumn&&col<=holeColumn+2)||(s===-holeSide&&row===3&&col===1+(index%3))||(index%4===0&&s===holeSide&&row>=2&&col>=cols-4))continue;
-    const q=(row+.5)/rows,x=s*q*half,z=-depth/2+(col+.5)*depth/cols,jitter=Math.sin(index*17+row*7+col*3)*.06;
-    const patch=box(shell,straw[2],x,h+(1-q)*rise+jitter,z,half/rows/Math.cos(pitch)+.17,.24,depth/cols+.12);patch.rotation.z=-s*pitch+jitter*.15;
-    // Tapered, overlapping straw bundles obscure the square underlayer. Each
-    // bundle ends at a different point, so the roof reads as thatch, not shingles.
-    for(let j=0;j<3;j++){
-      const zf=z+(j-1)*depth/cols*.33,q1=(row+.01)/rows,q2=Math.min(1.1,(row+1.2+(col+j)%3*.07)/rows),xf=s*(q1+q2)*half/2,yf=h+(1-(q1+q2)/2)*rise+.19+jitter;
-      const fibre=mesh(new T.CylinderGeometry(.018,.047+(j%2)*.012,(q2-q1)*half/Math.cos(pitch),4),straw[(col+j+index)%4],shell,xf,yf,zf);fibre.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(s*Math.cos(pitch),-Math.sin(pitch),0));
+  if(c.authoredArchitecture){
+    const canopy=addArchitecture(shell,'ruin-thatch',straw[index%straw.length]);
+    canopy.position.y=h;canopy.scale.set(half*2,rise,depth);
+    if(index%2)canopy.rotation.y=Math.PI;
+  }else{
+    const rows=4,cols=13,holeColumn=4+index%4,holeSide=index%2?1:-1;
+    for(const s of [-1,1])for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+      if((s===holeSide&&row>0&&row<3&&col>=holeColumn&&col<=holeColumn+2)||(s===-holeSide&&row===3&&col===1+(index%3))||(index%4===0&&s===holeSide&&row>=2&&col>=cols-4))continue;
+      const q=(row+.5)/rows,x=s*q*half,z=-depth/2+(col+.5)*depth/cols,jitter=Math.sin(index*17+row*7+col*3)*.06;
+      const patch=box(shell,straw[2],x,h+(1-q)*rise+jitter,z,half/rows/Math.cos(pitch)+.17,.24,depth/cols+.12);patch.rotation.z=-s*pitch+jitter*.15;
+      // Tapered, overlapping straw bundles obscure the square underlayer. Each
+      // bundle ends at a different point, so the roof reads as thatch, not shingles.
+      for(let j=0;j<3;j++){
+        const zf=z+(j-1)*depth/cols*.33,q1=(row+.01)/rows,q2=Math.min(1.1,(row+1.2+(col+j)%3*.07)/rows),xf=s*(q1+q2)*half/2,yf=h+(1-(q1+q2)/2)*rise+.19+jitter;
+        const fibre=mesh(new T.CylinderGeometry(.018,.047+(j%2)*.012,(q2-q1)*half/Math.cos(pitch),4),straw[(col+j+index)%4],shell,xf,yf,zf);fibre.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(s*Math.cos(pitch),-Math.sin(pitch),0));
+      }
     }
+    for(const s of [-1,1])for(let k=0;k<34;k++){if(index%4===0&&s===holeSide&&k>=25)continue;const zz=-depth/2+k*depth/33,drop=.18+(k%5)*.045;beam([s*(half-.09),h+.12,zz],[s*(half+.15),h-drop,zz+.04],.028,straw[(k+index)%4]);beam([s*(half+.15),h-drop,zz+.04],[s*(half+.18),h-drop-.16,zz-.025],.018,straw[(k+index+1)%4]);}
   }
-  for(const s of [-1,1])for(let k=0;k<34;k++){if(index%4===0&&s===holeSide&&k>=25)continue;const zz=-depth/2+k*depth/33,drop=.18+(k%5)*.045;beam([s*(half-.09),h+.12,zz],[s*(half+.15),h-drop,zz+.04],.028,straw[(k+index)%4]);beam([s*(half+.15),h-drop,zz+.04],[s*(half+.18),h-drop-.16,zz-.025],.018,straw[(k+index+1)%4]);}
   // Broken chimney, exposed masonry, cracks and fallen roof timbers.
   for(let k=0;k<5;k++)box(shell,k%2?stone:plaster[1],-w*.28,h+rise*.55+k*.27,-d*.25,.55-(k===4?.2:0),.25,.57);
   for(let k=0;k<18;k++){const s=k%2?1:-1,px=s*(w*.2+Math.sin(k*3)*w*.22),py=.22+(k%3)*.22;box(shell,stone,px,py,front+.14,.25+(k%3)*.08,.15,.08);}

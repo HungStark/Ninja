@@ -48,6 +48,7 @@ import {createCutsceneControls,createCutsceneDialogue} from './cutscene-dialogue
 import {SYSTEMS,SKILL_LEVELS,LEVEL_XP,ATTRIBUTE_GAINS,systemLevel,requiredLevel,spellElement,regionElement,combatStats,remainingPoints,spendPoint,gainExperience,canLearn,learnFromBook,addBooks,encounterProfile} from './progression.js';
 import {FIELD_ROUTE,FIELD_ROUTE_REVISION,fieldMission,fireRescueMission,completeFieldTask,enableFieldRoute} from './field-route.js';
 import {CINEMATIC_ROUTE,STORY_REVEALS,isStoryScene,isMajorBattle} from './cinematic-route.js';
+import {battleConversation} from './battle-conversation.js';
 
 const FACILITY_ACTIONS={clinic:'Hồi phục',shop:'Mua đồ'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -481,14 +482,17 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
   function guideMainPlot(){const objective=campaignObjective(save);dialogueItem=null;dialog('TUYẾN TRUYỆN CHÍNH',objective.title,objective.description,[['Theo tuyến truyện chính ↗',()=>{closeDialog();followCampaign();}],['Tiếp tục khám phá',closeDialog,true]]);}
   function reportAlliance(){const id=save.village;if(save.story.alliances.includes(id)){setObjectiveMarker(campaignMarker(),'campaign');toast(campaignObjective(save).title);return;}if(!canProgressPlot(save,id)||!villageEventComplete(save,id)){guideMainPlot();return;}if(id==='earth'&&earthDepartureTrialPending(save)){offerBattle('boss');return;}dialogueItem=null;dialog(PLOT.villages[id].title,'Hành động của liên minh','',[['Tiếp tục hành trình',()=>{acceptAlliance(save,id);refreshStory();followCampaign();}],['Để tôi chuẩn bị thêm',closeDialog,true]],{script:campaignLines(id==='earth'?EARTH_DEPARTURE_TRIAL.victory:PLOT.reports[id],save),requireComplete:true,cinematic:true});}
   const guardianSpeaker=id=>({id:'scene-guardian-'+id,name:REGIONS[id].boss.guardian,role:village(id).name,appearance:{kind:'creature',id}});
+  function showBattleAftermath(title,script,next=closeDialog){
+    dialogueItem=null;
+    dialog(CINEMATIC_ROUTE.ui.afterBattle,title,'',[[CINEMATIC_ROUTE.ui.continue,next]],{script,cinematic:true,handoff:next});
+  }
   function battleAftermath(battle){
     const event=currentVillageEvent(save),authored=CINEMATIC_ROUTE.aftermath[battle.storyBattle];
     const [role,text]=authored||['guide',event?.body||campaignObjective(save).description];
-    const script=role==='guardian'?[{speaker:guardianSpeaker(battle.guardianVillage||battle.village),text}]:campaignLines([[role==='hero'?'chief':role,text]],save);
+    const script=role==='guardian'?[{speaker:guardianSpeaker(battle.guardianVillage||battle.village),text}]:campaignLines([[role,text]],save);
     if(!script.length)script.push(...campaignLines([['guide',event?.body||campaignObjective(save).description]],save));
     const next=()=>{closeDialog();setObjectiveMarker(campaignMarker(),'campaign');};
-    dialogueItem=null;
-    dialog(CINEMATIC_ROUTE.ui.afterBattle,event?.title||battle.name,'',[[CINEMATIC_ROUTE.ui.continue,next]],{script,cinematic:true,handoff:next});
+    showBattleAftermath(event?.title||battle.name,script,next);
   }
   function fireRescueScene(){
     const mission=fireRescueMission(save),task=mission?.task;
@@ -496,10 +500,10 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     dialogueItem=null;
     const script=campaignLines(task.script,save,'fire');
     if(task.action==='duel'){
+      if(encounter)return true;
       const keeper=findJourneyItem('lore',summitKeeperId);
       encounter=lotusKeeperEncounter(save,script[0].speaker.name);encounter.field=true;
-      if(keeper)encounter.spawn=[[keeper.x,keeper.y??world.heightAt(keeper.x,keeper.z),keeper.z]];
-      startEncounter();return true;
+      startEncounter(keeper,script);return true;
     }
     const next=()=>{
       if(fireRescueMission(save)?.step!==mission.step){closeDialog();return;}
@@ -763,12 +767,31 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     }
     offerBattle('village-guard',{guardId:item.id,name:'Cai ngục',element:item.element,occupation:!!item.occupation,militaryIntrusion:true});
   }
-  function startEncounter(){
-    if(encounter.field){if(phase!=='explore')setPhase('explore');persist();}
-    else{persist();setPhase('loadout');}
-    onBattle(encounter);
+  function startEncounter(trigger,authoredScript){
+    const battle=encounter;
+    const begin=()=>{
+      if(encounter!==battle||fieldBattle)return;
+      if(battle.field){
+        if(phase!=='explore')setPhase('explore');
+        const actors=world.combatActors(battle,trigger),hero=world.hero.root.position;
+        const close=point=>point&&Math.hypot(point.x-hero.x,point.z-hero.z)<28&&Math.abs((point.y??hero.y)-hero.y)<8;
+        battle.spawn=actors.map(actor=>{
+          const point=actor?.getWorldPosition(new T.Vector3());
+          return close(point)?point.toArray():null;
+        });
+        if(!battle.spawn[0]&&close(trigger))battle.spawn[0]=[trigger.x,trigger.y??world.heightAt(trigger.x,trigger.z),trigger.z];
+        battle.fieldActors=actors;
+      }else setPhase('loadout');
+      persist();
+      onBattle(battle);
+    };
+    dialogueItem=null;
+    if(admin.active||!isMajorBattle(battle)){begin();return;}
+    const script=authoredScript||battleConversation(battle.guardianChain?{...battle,kind:'guardian-order'}:battle,save);
+    if(!script.some(line=>line.text?.trim())){begin();return;}
+    dialog(CINEMATIC_ROUTE.ui.beforeBattle,battle.name,'',[],{script,cinematic:true,handoff:begin});
   }
-  function offerBattle(kind,details={}){if(kind==='quest'||phase==='boarding'||fieldBattle||retreatLocked())return;if(!save.learnedSpells.length){toast('Hãy gặp mẹ và học một thuật từ trưởng làng trước.');return;}
+  function offerBattle(kind,details={}){if(kind==='quest'||phase==='boarding'||loading||encounter||fieldBattle||retreatLocked())return;if(!save.learnedSpells.length){toast('Hãy gặp mẹ và học một thuật từ trưởng làng trước.');return;}
     if(!admin.active&&kind==='intro-trio'&&openingTutorialStep(save)==='blessing'){guideMainPlot();return;}
     if(!admin.active&&(save.healthFraction??1)<=0){toast('Bạn cần tới trạm y tế để trị thương trước khi giao chiến.');return;}
     const r=REGIONS[save.village],id=save.village;
@@ -808,12 +831,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     encounter.field=kind!=='arena';
     const trigger=guardPost||world.interactives.find(i=>i.id===(details.infiltrationId||details.questId))||
       (kind==='village-event'?world.interactives.find(i=>i.kind==='village-event'):null)||dialogueItem;
-    const actors=encounter.field?world.combatActors(encounter,trigger):[];
-    const hero=world.hero.root.position;
-    const close=point=>point&&Math.hypot(point.x-hero.x,point.z-hero.z)<28&&Math.abs((point.y??hero.y)-hero.y)<8;
-    encounter.spawn=actors.map(actor=>close(actor?.position)?actor.position.toArray():null);
-    if(!encounter.spawn[0]&&close(trigger))encounter.spawn[0]=[trigger.x,trigger.y??world.heightAt(trigger.x,trigger.z),trigger.z];
-    encounter.fieldActors=actors;dialogueItem=null;startEncounter();
+    startEncounter(trigger);
   }
   function finishBattle(victory){
     if(!encounter||loading)return;
@@ -835,16 +853,24 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
       if(admin.active){toast('ADMIN · Kết quả giao chiến chỉ áp dụng trong phiên thử nghiệm');return;}
       if(battle.kind==='lotus-duel'){
         if(victory)fireRescueScene();
-        else toast('Hãy chuẩn bị rồi thử sức lại với cao nhân.');
+        else showBattleAftermath(CINEMATIC_ROUTE.ui.regroup,campaignLines([['lotusKeeper',CINEMATIC_ROUTE.ui.lotusRetry]],save,'fire'));
         return;
       }
-      if(companionUnconscious(save)){refresh();guideMainPlot();return;}
+      if(companionUnconscious(save)){
+        const next=()=>{closeDialog();guideMainPlot();};
+        if(isMajorBattle(battle)){
+          showBattleAftermath(CINEMATIC_ROUTE.ui.regroup,campaignLines([['hero',CINEMATIC_ROUTE.ui.companionRecovery]],save),next);
+        }else next();
+        return;
+      }
       if(isEarthDepartureTrial(battle)){
         dialogueItem=null;dialog(EARTH_DEPARTURE_TRIAL.title,victory?'Sẵn sàng ra khơi':'Hãy chuẩn bị rồi thử lại','',victory?[['Nhận bản thiết kế và tới bến thuyền',()=>{acceptAlliance(save,'earth');refreshStory();followCampaign();}],['Ở lại chuẩn bị',closeDialog,true]]:[['Thử lại',()=>offerBattle('boss')],['Chuẩn bị thêm',closeDialog,true]],{script:campaignLines(victory?EARTH_DEPARTURE_TRIAL.victory:EARTH_DEPARTURE_TRIAL.defeat,save,'earth'),requireComplete:true,cinematic:true});return;
       }
       if(victory&&battle.kind==='village-guard'&&battle.guardianChain){
         if(nextGuardianGuard(save)){startGuardianGuard();return;}
-        setObjectiveMarker(campaignMarker(),'campaign');toast(campaignObjective(save).description);return;
+        const next=()=>{closeDialog();setObjectiveMarker(campaignMarker(),'campaign');};
+        showBattleAftermath(battle.name,[{speaker:guardianSpeaker(battle.village),text:CINEMATIC_ROUTE.ui.guardStandDown}],next);
+        return;
       }
       if(victory&&battle.kind==='village-event'){
         if(battle.storyBattle==='fire-jail'&&fireRescueScene())return;
@@ -853,9 +879,8 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
         return;
       }
       if(!victory&&isMajorBattle(battle)){
-        dialogueItem=null;
         const script=campaignLines([[save.village==='nameless'?'mother':'chief',CINEMATIC_ROUTE.ui.regroupLine]],save);
-        dialog(CINEMATIC_ROUTE.ui.afterBattle,CINEMATIC_ROUTE.ui.regroup,'',[[CINEMATIC_ROUTE.ui.continue,closeDialog]],{script,cinematic:true,handoff:closeDialog});return;
+        showBattleAftermath(CINEMATIC_ROUTE.ui.regroup,script);return;
       }
       if(victory&&battle.kind==='intro-trio'&&openingTutorialStep(save)==='treatment'){
         dialogueItem=null;
@@ -1080,7 +1105,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
         if(sentry&&world.vision.sees(sentry,p)){
           if(sentry.guardRole==='jailer')jailerDialog(sentry);
           else offerBattle('village-guard',{guardId:sentry.id,name:sentry.label});
-          if(fieldBattle)return;
+          if(phase!=='explore'||fieldBattle)return;
         }
       }
       if(approachStory(moving))return;
