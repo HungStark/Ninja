@@ -115,6 +115,15 @@ export function villageGuards(id){
     const zone=zones[i%zones.length],a=i*2.4+id.length,radius=6+Math.floor(i/zones.length)*17;
     guards.push({id:id+'-sentry-'+(i+1),village:id,element:id,name:'Cảnh vệ ẩn thân '+(i+1),x:Math.max(-limit+8,Math.min(limit-8,zone.x+Math.sin(a)*radius)),z:Math.max(-limit+8,Math.min(limit-8,zone.z+Math.cos(a)*radius)),guardRole:'hidden',disguise:['stump','bush','rock'][i%3],kind:'village-guard',label:'Cảnh vệ ẩn thân · '+(i+1)});
   }
+  for(let i=0;i<6;i++){
+    const zone=zones[i%zones.length],angle=i*2.4+id.length*.63,radius=18+i%3*6;
+    const hidden=i%2===0;
+    const label=hidden?'Cảnh vệ ẩn thân':'Cảnh vệ tuần tra';
+    guards.push({id:id+'-field-guard-'+(i+1),village:id,element:id==='nameless'?'wind':id,name:label,label,
+      x:Math.max(-limit+8,Math.min(limit-8,zone.x+Math.sin(angle)*radius)),
+      z:Math.max(-limit+8,Math.min(limit-8,zone.z+Math.cos(angle)*radius)),
+      guardRole:hidden?'hidden':'patrol',fieldPatrol:true,disguise:hidden?['stump','bush','rock'][i/2]:null,kind:'village-guard'});
+  }
   const length=Math.hypot(r.boss.x,r.boss.z)||1,fx=-r.boss.x/length,fz=-r.boss.z/length;
   if(id!=='nameless')for(let i=0;i<GUARDIAN_GUARD_COUNT;i++){const side=i?-1:1;guards.push({id:id+'-guardian-sentry-'+(i+1),village:id,element:id,name:'Hộ vệ linh thú · '+(i?'Hữu vệ':'Tả vệ'),x:r.boss.x+fx*10+fz*side*9,z:r.boss.z+fz*10-fx*side*9,guardRole:'guardian',disguise:null,kind:'village-guard',label:'Hộ vệ linh thú · '+(i?'Hữu vệ':'Tả vệ')});}
   for(let i=0;i<(id==='nameless'?0:id==='fire'?2:1);i++)guards.push({id:id+'-jailer-'+(i+1),village:id,element:id==='nameless'?'wind':id,name:id==='fire'?'Nội gián Trăng Khuyết':'Cai ngục',kind:'village-guard',guardRole:'jailer',disguise:null,x:0,z:0,label:id==='fire'?'Kẻ bắt giữ Hạ Ly':'Cai ngục'});

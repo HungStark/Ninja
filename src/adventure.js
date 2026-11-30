@@ -49,6 +49,8 @@ import {SYSTEMS,SKILL_LEVELS,LEVEL_XP,ATTRIBUTE_GAINS,systemLevel,requiredLevel,
 import {FIELD_ROUTE,FIELD_ROUTE_REVISION,fieldMission,fireRescueMission,completeFieldTask,enableFieldRoute} from './field-route.js';
 import {CINEMATIC_ROUTE,STORY_REVEALS,isStoryScene,isMajorBattle} from './cinematic-route.js';
 import {battleConversation} from './battle-conversation.js';
+import {engagePursuit,updatePursuit} from './field-pursuit.js';
+import {createFieldPatienceHud} from './field-patience-hud.js';
 
 const FACILITY_ACTIONS={clinic:'Hồi phục',shop:'Mua đồ'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -94,6 +96,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
   root.append(storySubtitle);
   const sceneDialogue=createCutsceneDialogue(storySubtitle);
   const sceneControls=createCutsceneControls(root,{onNext:sceneDialogue.advance,onSkip:sceneDialogue.skip});
+  const renderPatience=createFieldPatienceHud(root,world);
   const heroPreview=createHeroPreview();let shopTab='book';
   const focusGame=setupGameFocus(canvas),held=new Set(),touchHeld=new Set();let cameraDrag=null,pointerLocation=null,pointerOnCanvas=false,manualFieldCamera=false,campaignCollapsed=true,journeyLegs=[],automaticJourney=false,waypointVia=null,minimapAt=-1;
   const momentum={x:0,z:0};let sprinting=false,mobileAutoRun=false;
@@ -232,7 +235,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     progressButton.innerHTML=`Tu luyện <kbd>2</kbd><span>${remainingPoints(save.progression)} điểm chung</span>`;
     root.querySelectorAll('[data-world]').forEach(b=>b.onclick=()=>{const item=world.interactives[Number(b.dataset.world)];if(item.kind==='tournament-board')tournamentBoard.open(save);else moveToItem(item);});updateDiscoveries();updateMinimap(true);if(waypointSource==='campaign'||waypointSource==='sidequest')refreshObjectiveMarker();
   }
-  function retreatLocked(){return !admin.active&&requiresGuardBattle(save,encounter);}
+  function retreatLocked(){return !admin.active&&!!(encounter?.pursuit||encounter?.storyFight||requiresGuardBattle(save,encounter));}
   let rewardTimer=0;
   function recordDefeat(victim,position){
     if(!encounter)return;
@@ -556,12 +559,9 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     if(field?.started)return false;
     const objective=campaignMarker();
     const greeting=objective&&`${save.village}:${save.story.stage}:${objective.kind}:${objective.id||objective.label}`;
-    const event=objective?.kind==='village-event'&&currentVillageEvent(save);
-    const hostile=event?.battle||objective?.id===summitKeeperId&&fireRescueMission(save)?.task?.action==='duel'||['intro-guardian','boss'].includes(objective?.kind)||objective?.kind==='npc'&&world.interior?.kind==='council'&&!save.bosses[save.village]&&(WAR_VILLAGES.includes(save.village)||save.village==='earth'&&earthDepartureTrialPending(save));
-    const approach=hostile?8:2.8;
-    if(!hostile&&!moving)return false;
-    if(objective&&itemDistance(objective)<=approach&&(!hostile||world.vision.visible(objective.x,objective.z,objective.y))&&!greeted.has(greeting)){
-      if(hostile||['village-event','npc','story-witness'].includes(objective.kind)||[MOTHER_ID,summitKeeperId].includes(objective.id)){
+    if(storyFightTarget(objective)||!moving)return false;
+    if(objective&&itemDistance(objective)<=2.8&&!greeted.has(greeting)){
+      if(['village-event','npc','story-witness'].includes(objective.kind)||[MOTHER_ID,summitKeeperId].includes(objective.id)){
         greeted.add(greeting);
         approachingStory=true;try{interact(objective);}finally{approachingStory=false;}
         return fieldBattle||phase!=='explore';
@@ -581,7 +581,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     }
     if(world.surface==='fire-summit'&&!greeted.has(summitKeeperId)){
       const keeper=findJourneyItem('lore',summitKeeperId);
-      if(keeper&&itemDistance(keeper)<=2.8)return speakToSummitKeeper(keeper);
+      if(keeper&&!storyFightTarget(keeper)&&itemDistance(keeper)<=2.8)return speakToSummitKeeper(keeper);
     }
     return false;
   }
@@ -599,7 +599,8 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     const event=currentVillageEvent(save);
     if(result.complete&&event){
       const item=world.interactives.find(i=>i.kind==='village-event'&&i.step===event.step);
-      if(event.battle||event.script||fieldMission(save,event)?.script)storyEventDialog(item);
+      if(event.battle)setObjectiveMarker(item||campaignMarker(),'campaign');
+      else if(event.script||fieldMission(save,event)?.script)storyEventDialog(item);
       else finishStoryStep(event,Math.max(0,event.choices?.findIndex(c=>c.correct)??0));
     }
     toast(result.result);
@@ -769,6 +770,12 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
   }
   function startEncounter(trigger,authoredScript){
     const battle=encounter;
+    battle.storyFight=isMajorBattle(battle);
+    const pursuit=battle.field&&!battle.storyFight?world.battlePursuit(battle):null;
+    if(pursuit){
+      if(!engagePursuit(pursuit)){encounter=null;return;}
+      battle.pursuit=pursuit;
+    }
     const begin=()=>{
       if(encounter!==battle||fieldBattle)return;
       if(battle.field){
@@ -786,7 +793,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
       onBattle(battle);
     };
     dialogueItem=null;
-    if(admin.active||!isMajorBattle(battle)){begin();return;}
+    if(admin.active||!battle.storyFight){begin();return;}
     const script=authoredScript||battleConversation(battle.guardianChain?{...battle,kind:'guardian-order'}:battle,save);
     if(!script.some(line=>line.text?.trim())){begin();return;}
     dialog(CINEMATIC_ROUTE.ui.beforeBattle,battle.name,'',[],{script,cinematic:true,handoff:begin});
@@ -867,7 +874,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
         dialogueItem=null;dialog(EARTH_DEPARTURE_TRIAL.title,victory?'Sẵn sàng ra khơi':'Hãy chuẩn bị rồi thử lại','',victory?[['Nhận bản thiết kế và tới bến thuyền',()=>{acceptAlliance(save,'earth');refreshStory();followCampaign();}],['Ở lại chuẩn bị',closeDialog,true]]:[['Thử lại',()=>offerBattle('boss')],['Chuẩn bị thêm',closeDialog,true]],{script:campaignLines(victory?EARTH_DEPARTURE_TRIAL.victory:EARTH_DEPARTURE_TRIAL.defeat,save,'earth'),requireComplete:true,cinematic:true});return;
       }
       if(victory&&battle.kind==='village-guard'&&battle.guardianChain){
-        if(nextGuardianGuard(save)){startGuardianGuard();return;}
+        if(nextGuardianGuard(save)){setObjectiveMarker(campaignMarker(),'campaign');return;}
         const next=()=>{closeDialog();setObjectiveMarker(campaignMarker(),'campaign');};
         showBattleAftermath(battle.name,[{speaker:guardianSpeaker(battle.village),text:CINEMATIC_ROUTE.ui.guardStandDown}],next);
         return;
@@ -900,6 +907,25 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
       toast(victory?(battle.kind==='boss'?'Thủ lĩnh đã khuất phục · Nhận sách kỹ năng và kinh nghiệm hệ · Mở Tu luyện để học':('Chiến thắng · '+(save.gold>gold?'+'+(save.gold-gold)+' xu · ':'')+'Đã nhận kinh nghiệm hệ.')):`Bạn đã hồi sinh tại ${village(save.checkpoint).name}.`);
     };
     return encounter.field&&(victory||encounter.kind==='lotus-duel'||isEarthDepartureTrial(encounter))?finish():runLoading('Đang trở lại hành trình…',finish);
+  }
+  function advanceFieldPursuit(dt,enemyPosition){
+    const battle=encounter,pursuit=battle?.pursuit;
+    if(!fieldBattle||!pursuit)return false;
+    const hero=world.hero.root.position;
+    if(updatePursuit(pursuit,dt,enemyPosition,hero,world.vision.sees(enemyPosition,hero)))return false;
+    const disengagePosition=enemyPosition.clone();
+    onReturn();
+    fieldBattle=false;encounter=null;world.setFieldCombat();world.hero.resetCombat();
+    world.disengage(battle,disengagePosition);
+    refresh();persist();toast('Đối thủ đã ngừng truy đuổi.');
+    return true;
+  }
+  function syncFieldPatience(enemy){
+    if(phase!=='explore'||loading||document.body.classList.contains('paused')||world.storyCamera.active){renderPatience([]);return;}
+    if(fieldBattle){
+      const pursuit=encounter?.pursuit;
+      renderPatience(pursuit&&enemy?[{...enemy,id:'battle',patience:pursuit.left,inCombat:true}]:[]);
+    }else renderPatience(world.roadTargets().filter(t=>t.patience>0).map(t=>({...t,id:t.entry.id})));
   }
   function cancelBattle(){if(loading)return false;if(retreatLocked()){toast('Đối thủ đã áp sát · Phải hoàn tất giao chiến');return false;}return runLoading('Đang trở lại hành trình…',()=>{onReturn();const guardId=encounter?.guardId;encounter=null;cooldown=60;world.clearEnemy();if(guardId){world.dismissGuard(guardId);setPhase('explore');refresh();persist();}else enter(true,{reuseWorld:true});return true;});}
   function openAtlas(){if(phase!=='explore'||fieldBattle)return;path=[];action=null;world.destination.visible=false;atlasSelection=save.village;setPhase('atlas');renderAtlas();}
@@ -935,16 +961,40 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
   }
   const thirdPersonMouse=()=>world.cameraView==='third-person'&&!document.body.classList.contains('android-ui');
   function rememberPointer(e){pointerLocation=[e.clientX,e.clientY];manualFieldCamera=true;}
+  function storyFightTarget(item){
+    if(!item)return false;
+    if(item.kind==='intro-guardian')return save.story.stage==='guardian';
+    if(item.kind==='boss')return !save.bosses[save.village];
+    if(item.kind==='village-event')return !!currentVillageEvent(save)?.battle;
+    if(item.kind==='village-guard')return item.guardRole==='guardian'||item.guardRole==='jailer'&&save.village==='fire'&&villageEventStep(save,'fire')<2;
+    if(item.id===summitKeeperId)return fireRescueMission(save)?.task?.action==='duel';
+    return item.kind==='npc'&&!save.bosses[save.village]&&(WAR_VILLAGES.includes(save.village)||
+      world.interior?.kind==='council'&&save.village==='earth'&&earthDepartureTrialPending(save));
+  }
+  function challengeNearby(){
+    if(phase!=='explore'||fieldBattle)return false;
+    const target=nearest();
+    if(!storyFightTarget(target))return false;
+    interact(target);return true;
+  }
   function pointerEnemy(x,y){
     if(phase!=='explore'||document.body.classList.contains('paused'))return null;
     if(fieldBattle)return onFieldTarget(x,y);
-    if(world.riding||world.interior||world.surface||world.spellArena)return null;
-    return world.pointerActor(x,y,canvas,world.roadTargets());
+    if(world.riding||world.spellArena)return null;
+    const targets=world.interior||world.surface?[]:world.roadTargets();
+    for(const entry of world.interactives){
+      if(!storyFightTarget(entry)||itemDistance(entry)>18||!world.vision.visible(entry.x,entry.z,entry.y))continue;
+      const height=entry.kind==='boss'?5:3;
+      targets.push({entry,pos:[entry.x,(entry.y??world.heightAt(entry.x,entry.z))+height*.55,entry.z],height});
+    }
+    return world.pointerActor(x,y,canvas,targets);
   }
   function attackPointerEnemy(target){
     if(target.entry){
+      if(storyFightTarget(target.entry)){interact(target.entry);return;}
       if(!ammoCount(save.equipment)){toast('Hết phi tiêu · Rút lui về cửa hàng để tiếp tế.');return;}
-      offerBattle('infiltrator',infiltratorEncounter(save,target.entry));
+      if(target.entry.kind==='roamer')offerBattle('infiltrator',infiltratorEncounter(save,target.entry));
+      else interact(target.entry);
       if(fieldBattle)onFieldAttack();
     }else onFieldAttack(target);
   }
@@ -1054,7 +1104,6 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     }
     if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('journeyToast').hidden=true;}
     if(phase==='explore'&&!tournamentBoard.isOpen){
-      if(!admin.active&&(save.healthFraction??1)>0&&!guardianStoryPending(save)&&!world.interior&&!world.riding&&!world.surface&&save.story.stage==='infiltrate'&&WAR_VILLAGES.includes(save.village)&&canProgressPlot(save,save.village)&&!save.bosses[save.village]&&inCouncilCourtyard(world.civic,world.hero.root.position)){if(!guardianOrdered(save)){guardianGateDialog();return;}if(nextGuardianGuard(save)){startGuardianGuard();return;}}
       cooldown=Math.max(0,cooldown-dt);mineCooldown=Math.max(0,mineCooldown-dt);saveTimer+=dt;if(world.syncMines(save))refresh();
       const turning=steerCamera(dt);
       const {forward,side}=movementInput();
@@ -1097,14 +1146,13 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
       }
       if(!world.interior&&!world.riding&&!world.surface&&(save.healthFraction??1)>0){
         const intruder=world.caughtInfiltrator();
-        if(randomEnabled&&intruder&&world.vision.sees(intruder,p)){
+        if(randomEnabled&&intruder&&itemDistance(intruder)<7&&world.vision.sees(intruder,p)){
           offerBattle('infiltrator',infiltratorEncounter(save,intruder));if(fieldBattle)return;
         }
-        world.advanceGuards(dt,save.learnedSpells.length>0&&plotHostile(save));
+        world.advanceGuards(dt,randomEnabled&&save.learnedSpells.length>0,plotHostile(save));
         const sentry=world.caughtGuard();
         if(sentry&&world.vision.sees(sentry,p)){
-          if(sentry.guardRole==='jailer')jailerDialog(sentry);
-          else offerBattle('village-guard',{guardId:sentry.id,name:sentry.label});
+          offerBattle('village-guard',{guardId:sentry.id,name:sentry.label,element:sentry.element,occupation:!!sentry.occupation});
           if(phase!=='explore'||fieldBattle)return;
         }
       }
@@ -1143,8 +1191,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
       intrusionCooldown=Math.max(0,intrusionCooldown-dt);
       if(!world.interior&&!world.riding&&!world.surface&&(save.healthFraction??1)>0&&intrusionCooldown<=0){
         const jailer=world.interactives.find(i=>i.kind==='village-guard'&&i.guardRole==='jailer');
-        const fireContact=save.village==='fire'&&villageEventStep(save,'fire')<2&&jailer&&Math.hypot(jailer.x-p.x,jailer.z-p.z)<9;
-        if(jailer&&(fireContact||militaryIntrusion(world.military,p)&&Math.hypot(jailer.x-p.x,jailer.z-p.z)<10)&&world.vision.sees(jailer,p)){
+        if(jailer&&!storyFightTarget(jailer)&&militaryIntrusion(world.military,p)&&Math.hypot(jailer.x-p.x,jailer.z-p.z)<10&&world.vision.sees(jailer,p)){
           intrusionCooldown=1.5;
           jailerDialog(jailer);return;
         }
@@ -1212,7 +1259,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
   }
   setPhase('home');
   const homeButton=document.createElement('button');homeButton.className='outline adventure-back';homeButton.textContent='← Thế giới khám phá';$('startScreen').querySelector('.scroll-heading>div').append(homeButton);homeButton.onclick=()=>{if(retreatLocked()){toast('Đối thủ đã áp sát · Phải hoàn tất giao chiến');return;}if(phase==='field-loadout')closeFieldLoadout();else if(encounter)cancelBattle();else runLoading('Đang trở lại hành trình…',()=>{onReturn();setPhase('home');$('continueJourney').hidden=!stored;});};
-  return {world,update,recordDefeat,syncControlHint,syncFieldCursor,get pointerAiming(){return thirdPersonMouse()&&!!pointerLocation&&manualFieldCamera;},pointerAim(targets){return this.pointerAiming?world.pointerPoint(...pointerLocation,canvas,{targets}):null;},fieldDirection,advanceField,steerCamera,fieldTargetLocked,followFieldTarget(){manualFieldCamera=false;},clearFieldInput(){resetMovement();releaseLook();},get journeyStats(){return combatStats(save.progression);},get fieldBattle(){return fieldBattle;},setFieldLoadout(ids){save.fieldLoadout=[...ids];persist();},openFieldLoadout(){if(phase!=='explore'||fieldBattle)return false;setPhase('field-loadout');return true;},closeFieldLoadout,checkpointInfo,restoreLastCheckpoint,recordBattleOutcome(victory){if(!admin.active&&!victory&&encounter&&encounter.kind!=='arena'&&encounter.kind!=='lotus-duel'&&!isEarthDepartureTrial(encounter)&&save.checkpointSave){save.pendingCheckpointRestore=true;persist();}},sacrificeCompanion(){if(!sacrificeForHero(save,encounter))return false;persist();return true;},get companionHealth(){return {...save.story.companion};},recordCompanionHealth(hp){const was=companionUnconscious(save);saveCompanionHealth(save,hp);if(!was&&companionUnconscious(save))persist();},get healthFraction(){return encounter?.kind==='arena'||encounter?.kind==='lotus-duel'||isEarthDepartureTrial(encounter)?1:save.healthFraction??1;},recordHealth(hp,maxHp){if(encounter?.kind==='arena'||encounter?.kind==='lotus-duel'||isEarthDepartureTrial(encounter))return;save.healthFraction=Math.max(0,Math.min(1,hp/maxHp));persist();},awardExperience,awardCombatExperience,get adminEnabled(){return admin.active;},setAdminEnabled,openAdmin,get retreatLocked(){return retreatLocked();},get flask(){return flaskState(save);},useHealingFlask(hp,maxHp){if(encounter?.kind==='arena')return {ok:false,reason:'tournament'};const result=useFlask(save,hp,maxHp);if(result.ok){if(encounter?.kind!=='lotus-duel'&&!isEarthDepartureTrial(encounter))save.healthFraction=result.hp/maxHp;persist();}return result;},get equipment(){return equipmentState(save);},cycleShuriken(){if(!cycleShuriken(save))return false;persist();refreshAmmunition();return true;},selectShuriken(id){if(save.equipment.ammo[id]>0&&equipItem(save,'shuriken',id)){persist();refreshAmmunition();return true;}return false;},get ammoAvailable(){return ammoCount(save.equipment)>0;},takeShuriken(){const item=takeShuriken(save);if(item){persist();refreshAmmunition();}return item;},get combatStats(){return {...combatStats(save.progression),resistances:{...equipmentState(save).armor.resistances},elementBonuses:{...equipmentState(save).armguard.bonuses}};},get trainingElement(){const e=regionElement(save.village);return systemLevel(save.progression,e)?e:spellElement(save.story.starter)||'water';},get activeView(){return !fieldBattle&&!['duel','combat'].includes(phase);},get village(){return save.village;},get phase(){return phase;},get encounter(){return encounter;},get inBattle(){return (phase==='combat'||fieldBattle)&&!!encounter;},beginCombat(){if(encounter?.field){fieldBattle=true;manualFieldCamera=thirdPersonMouse()&&!!pointerLocation;path=[];journeyLegs=[];automaticJourney=false;action=null;world.destination.visible=false;world.setFieldCombat(encounter.fieldActors,companionPresent(save));delete encounter.fieldActors;$('nearbyAction').hidden=$('fieldProgress').hidden=true;}else setPhase('combat');},finishBattle,cancelBattle,showLoadout(){setPhase('loadout');},state:()=>({tournament:JSON.parse(JSON.stringify(save.arena)),companionHealth:{...save.story.companion},carryingCompanion:carryingCompanion(save),companionMoveMultiplier:companionMoveMultiplier(save),treatment:{active:phase==='treatment',remaining:treatmentRemaining,companion:companionTreatment},opening:opening.state(),harborPassage:world.harborPassageState(),harbors:world.harborsState(),skirmish:world.skirmishState(),dialogue:sceneDialogue.state(),peaceCeremony:peaceCeremony.state(),interior:world.interior?.id||null,mapTransition:!!mapTransfer,loading,villageStory:world.storyState(),retreatLocked:retreatLocked(),sacredTree:world.sacredTreeState(),presentation:world.presentationState(),guardSmoke:world.guardSmokeState(),guards:world.guardsState(),sabotage:world.sabotageState(),infiltrators:world.infiltrationState(),ending:storyEnding(save),sidequests:villageSidequests(save.village).map(q=>({...q,status:save.story.sidequests[q.id]||0})),residents:world.residentsState(),shops:world.interactives.filter(i=>i.kind==='shop').map(i=>({...i})),equipment:equipmentState(save),heroAppearance:{name:world.hero.root.name,...world.hero.root.userData.equipment},phase,fieldBattle,adminEnabled:admin.active,sprinting,input:{held:[...new Set([...held,...touchHeld])],focused:document.activeElement===canvas},physics:world.physicsState(),solids:world.solids.map(({name,x,z,w,d,yaw,bottom,top})=>({name,x,z,w,d,yaw,bottom,top})),metrics:world.metrics,surface:world.surface,height:world.hero.root.position.y,weather:world.weatherState(),traversal:world.traversalState(),routes:world.routes.map(r=>({id:r.id,kind:r.kind,name:r.name,from:r.from,to:r.to,fromY:r.fromY,toY:r.toY,platform:r.platform})),momentum:{...momentum},lookLocked:document.pointerLockElement===canvas,waypoint:waypoint?{kind:waypoint.kind,id:waypoint.id,label:waypoint.label}:null,encounters:{cooldown,distance,spawnAt},stats:combatStats(save.progression),camera:world.cameraState(),locomotion:world.hero.locomotionState(),save:{...JSON.parse(JSON.stringify(save)),gold:save.gold},position:[world.hero.root.position.x,world.hero.root.position.z],path:path.map(p=>[...p]),encounter:encounter?{...encounter}:null,randomEnemy:world.randomEnemy?[world.randomEnemy.root.position.x,world.randomEnemy.root.position.z]:null,obstacles:world.obstacles,gates:world.gates,storageFailed,manualSave:checkpointSummary(save)}),
+  return {world,update,recordDefeat,syncControlHint,syncFieldCursor,syncFieldPatience,advanceFieldPursuit,challengeNearby,get pointerAiming(){return thirdPersonMouse()&&!!pointerLocation&&manualFieldCamera;},pointerAim(targets){return this.pointerAiming?world.pointerPoint(...pointerLocation,canvas,{targets}):null;},fieldDirection,advanceField,steerCamera,fieldTargetLocked,followFieldTarget(){manualFieldCamera=false;},clearFieldInput(){resetMovement();releaseLook();},get journeyStats(){return combatStats(save.progression);},get fieldBattle(){return fieldBattle;},setFieldLoadout(ids){save.fieldLoadout=[...ids];persist();},openFieldLoadout(){if(phase!=='explore'||fieldBattle)return false;setPhase('field-loadout');return true;},closeFieldLoadout,checkpointInfo,restoreLastCheckpoint,recordBattleOutcome(victory){if(!admin.active&&!victory&&encounter&&encounter.kind!=='arena'&&encounter.kind!=='lotus-duel'&&!isEarthDepartureTrial(encounter)&&save.checkpointSave){save.pendingCheckpointRestore=true;persist();}},sacrificeCompanion(){if(!sacrificeForHero(save,encounter))return false;persist();return true;},get companionHealth(){return {...save.story.companion};},recordCompanionHealth(hp){const was=companionUnconscious(save);saveCompanionHealth(save,hp);if(!was&&companionUnconscious(save))persist();},get healthFraction(){return encounter?.kind==='arena'||encounter?.kind==='lotus-duel'||isEarthDepartureTrial(encounter)?1:save.healthFraction??1;},recordHealth(hp,maxHp){if(encounter?.kind==='arena'||encounter?.kind==='lotus-duel'||isEarthDepartureTrial(encounter))return;save.healthFraction=Math.max(0,Math.min(1,hp/maxHp));persist();},awardExperience,awardCombatExperience,get adminEnabled(){return admin.active;},setAdminEnabled,openAdmin,get retreatLocked(){return retreatLocked();},get flask(){return flaskState(save);},useHealingFlask(hp,maxHp){if(encounter?.kind==='arena')return {ok:false,reason:'tournament'};const result=useFlask(save,hp,maxHp);if(result.ok){if(encounter?.kind!=='lotus-duel'&&!isEarthDepartureTrial(encounter))save.healthFraction=result.hp/maxHp;persist();}return result;},get equipment(){return equipmentState(save);},cycleShuriken(){if(!cycleShuriken(save))return false;persist();refreshAmmunition();return true;},selectShuriken(id){if(save.equipment.ammo[id]>0&&equipItem(save,'shuriken',id)){persist();refreshAmmunition();return true;}return false;},get ammoAvailable(){return ammoCount(save.equipment)>0;},takeShuriken(){const item=takeShuriken(save);if(item){persist();refreshAmmunition();}return item;},get combatStats(){return {...combatStats(save.progression),resistances:{...equipmentState(save).armor.resistances},elementBonuses:{...equipmentState(save).armguard.bonuses}};},get trainingElement(){const e=regionElement(save.village);return systemLevel(save.progression,e)?e:spellElement(save.story.starter)||'water';},get activeView(){return !fieldBattle&&!['duel','combat'].includes(phase);},get village(){return save.village;},get phase(){return phase;},get encounter(){return encounter;},get inBattle(){return (phase==='combat'||fieldBattle)&&!!encounter;},beginCombat(){if(encounter?.field){fieldBattle=true;manualFieldCamera=thirdPersonMouse()&&!!pointerLocation;path=[];journeyLegs=[];automaticJourney=false;action=null;world.destination.visible=false;world.setFieldCombat(encounter.fieldActors,companionPresent(save));delete encounter.fieldActors;$('nearbyAction').hidden=$('fieldProgress').hidden=true;}else setPhase('combat');},finishBattle,cancelBattle,showLoadout(){setPhase('loadout');},state:()=>({tournament:JSON.parse(JSON.stringify(save.arena)),companionHealth:{...save.story.companion},carryingCompanion:carryingCompanion(save),companionMoveMultiplier:companionMoveMultiplier(save),treatment:{active:phase==='treatment',remaining:treatmentRemaining,companion:companionTreatment},opening:opening.state(),harborPassage:world.harborPassageState(),harbors:world.harborsState(),skirmish:world.skirmishState(),dialogue:sceneDialogue.state(),peaceCeremony:peaceCeremony.state(),interior:world.interior?.id||null,mapTransition:!!mapTransfer,loading,villageStory:world.storyState(),retreatLocked:retreatLocked(),sacredTree:world.sacredTreeState(),presentation:world.presentationState(),guardSmoke:world.guardSmokeState(),guards:world.guardsState(),sabotage:world.sabotageState(),infiltrators:world.infiltrationState(),ending:storyEnding(save),sidequests:villageSidequests(save.village).map(q=>({...q,status:save.story.sidequests[q.id]||0})),residents:world.residentsState(),shops:world.interactives.filter(i=>i.kind==='shop').map(i=>({...i})),equipment:equipmentState(save),heroAppearance:{name:world.hero.root.name,...world.hero.root.userData.equipment},phase,fieldBattle,adminEnabled:admin.active,sprinting,input:{held:[...new Set([...held,...touchHeld])],focused:document.activeElement===canvas},physics:world.physicsState(),solids:world.solids.map(({name,x,z,w,d,yaw,bottom,top})=>({name,x,z,w,d,yaw,bottom,top})),metrics:world.metrics,surface:world.surface,height:world.hero.root.position.y,weather:world.weatherState(),traversal:world.traversalState(),routes:world.routes.map(r=>({id:r.id,kind:r.kind,name:r.name,from:r.from,to:r.to,fromY:r.fromY,toY:r.toY,platform:r.platform})),momentum:{...momentum},lookLocked:document.pointerLockElement===canvas,waypoint:waypoint?{kind:waypoint.kind,id:waypoint.id,label:waypoint.label}:null,encounters:{cooldown,distance,spawnAt},stats:combatStats(save.progression),camera:world.cameraState(),locomotion:world.hero.locomotionState(),save:{...JSON.parse(JSON.stringify(save)),gold:save.gold},position:[world.hero.root.position.x,world.hero.root.position.z],path:path.map(p=>[...p]),encounter:encounter?{...encounter}:null,randomEnemy:world.randomEnemy?[world.randomEnemy.root.position.x,world.randomEnemy.root.position.z]:null,obstacles:world.obstacles,gates:world.gates,storageFailed,manualSave:checkpointSummary(save)}),
     // Deterministic hooks are attached to the public API only by the test-mode caller.
     setTouchMovement(key,down){if(down&&phase==='explore')touchHeld.add(key.toLowerCase());else touchHeld.delete(key.toLowerCase());},
     setMobileSprint(running,locked=false){mobileAutoRun=phase==='explore'&&running&&locked;},

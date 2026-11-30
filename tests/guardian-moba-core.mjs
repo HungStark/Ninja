@@ -17,6 +17,12 @@ function cast(i){assert.ok(g.trigger(i,player,base,fighter));}
 function items(kind){return g.state().entities.filter(e=>e.kind===kind||e.tag===kind);}
 function kill(e){g.areaDamage({owner:'player',damage:10000},e.position,.01);}
 try{
+ reset('fire');
+ options={...options,pursuing:true,aiEnabled:true,bounds:{minX:30,maxX:74,minZ:-24,maxZ:20},
+  pursueBoss:body=>[body[0]+.15,body[1],body[2]]};
+ step(2);
+ assert.ok(Math.abs(g.state().bossPosition[0]-18)<.01,'pursuit follows the route without snapping to the combat bounds');
+ assert.equal(g.state().attacks,0,'the guardian closes distance before starting a new attack');
  for(const [id,d] of Object.entries(designs))for(let i=0;i<3;i++){
   reset(id);cast(i);step(8);assert.ok(g.state().offset&&Object.values(g.offset).every(Number.isFinite),id+' '+i);assert.equal(g.state().skills.length,3);assert.ok(g.state().entities.every(e=>e.position.every(Number.isFinite)));g.clear();assert.equal(scene.children.length,0,'reset removes all encounter visuals');
  }

@@ -20,7 +20,7 @@ export const STORY_REVEALS={
     memory:{shot:'thought',before:[{shot:'thought',seconds:.7}]}
   }
 };
-export const isMajorBattle=battle=>!!battle&&(['boss','intro-trio','lotus-duel'].includes(battle.kind)||
+export const isMajorBattle=battle=>!!battle&&(['boss','intro-trio','lotus-duel','village-event'].includes(battle.kind)||
   battle.kind==='village-guard'&&battle.guardianChain&&!battle.occupation||
   !!battle.storyBoss||!!battle.storyBeast||storyDuels.has(battle.storyBattle));
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=140);

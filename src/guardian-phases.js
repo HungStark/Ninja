@@ -73,14 +73,14 @@ export function createGuardianPhases(scene){
     constrainMovement(from,to,...args){return usesDistinct()?distinct.constrainMovement(from,to,...args):to;},
     targetStatus(key){return usesDistinct()?distinct.targetStatus(key):null;},
     obscures(p){return usesDistinct()&&distinct.obscures(p);},
-    update(dt,fighter,player,boss,impact,{enabled=true,controlled=false,mouthPosition=null,control=null,playerHitboxScale=1,interceptProjectile=null,...tacticalOptions}={}){
+    update(dt,fighter,player,boss,impact,{enabled=true,pursuing=false,controlled=false,mouthPosition=null,control=null,playerHitboxScale=1,interceptProjectile=null,...tacticalOptions}={}){
       if(!config||phase===1||transition||fighter.hp<=0||!enabled)return;
-      if(usesDistinct()){distinct.update(dt,fighter,player,boss,impact,{enabled,controlled,mouthPosition,control,playerHitboxScale,interceptProjectile,...tacticalOptions});return;}
+      if(usesDistinct()){distinct.update(dt,fighter,player,boss,impact,{enabled,pursuing,controlled,mouthPosition,control,playerHitboxScale,interceptProjectile,...tacticalOptions});return;}
       const wasEnraged=enraged;enraged=guardianIsEnraged(fighter);if(enraged!==wasEnraged)wait*=guardianRecovery(enraged,recoveryEnd)/guardianRecovery(wasEnraged,recoveryEnd);clock+=dt;armor=Math.max(0,armor-dt);
       for(const s of [...scars]){s.age+=dt;s.m.material.opacity=.72*Math.min(1,(7-s.age)/2);if(s.age>=7){dispose(s.m);scars.splice(scars.indexOf(s),1);}}
       // Monster attacks stop under control; aura attacks are independent of the human.
       if(controlled&&phase===2){removeAction(false);updateArmor(boss,dt);return;}
-      if(!action){wait-=dt;if(wait<=0){const sequence=config.basicOnly?[2,0]:config.village==='nameless'?[0,1,2,4]:[0,1,2,3,4];makeAction(sequence[cycle++%sequence.length],player,boss,fighter,true);} }
+      if(!action&&!pursuing){wait-=dt;if(wait<=0){const sequence=config.basicOnly?[2,0]:config.village==='nameless'?[0,1,2,4]:[0,1,2,3,4];makeAction(sequence[cycle++%sequence.length],player,boss,fighter,true);} }
       const a=action;if(a){a.age+=dt;const t=a.age;if(a.warningGuides?.length&&((a.type==='breath'&&t>=BASIC.charge+BASIC.breathRecoil)||['ring','frost','eye'].includes(a.type)&&t>=1.7||['pincers','waves'].includes(a.type)&&t>=1.1||a.type==='sweep'&&t>=1.5)){for(const guide of a.warningGuides)dispose(guide);a.warningGuides=[];if(a.area)a.area.visible=true;if(a.eye)a.eye.visible=a.type!=='frost';}
         if(a.type==='slam'){
           const landing=BASIC.slamWindup+BASIC.slamFlight;

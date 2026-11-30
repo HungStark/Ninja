@@ -5,7 +5,7 @@ export const MIN_GUARD_SPACING=15;
 
 // Resolve against the finished map. Reserve even defeated guards' home slots so
 // surviving guards do not move closer together when a previous one disappears.
-export function placeVillageGuards(definitions,{limit,boss,valid,heightAt,campuses=[]}){
+export function placeVillageGuards(definitions,{limit,boss,valid,heightAt,campuses=[],shelters=[]}){
   const placed=[],positions=new Map();
   const order=[...definitions].sort((a,b)=>(b.guardRole==='guardian')-(a.guardRole==='guardian'));
   for(const entry of order){
@@ -13,6 +13,7 @@ export function placeVillageGuards(definitions,{limit,boss,valid,heightAt,campus
     const standing=entry.guardRole==='guardian';
     const accepts=(x,z)=>{
       if(Math.abs(x)>limit-3||Math.abs(z)>limit-3)return false;
+      if(entry.fieldPatrol&&(Math.hypot(x,z)<21||shelters.some(p=>Math.hypot(x-p.x,z-p.z)<12)))return false;
       if(entry.courtBounds&&!insidePlot(entry.courtBounds,x,z,-3))return false;
       if(!entry.courtBounds&&entry.guardRole!=='gate'&&campuses.some(p=>insidePlot(p,x,z,2)))return false;
       const distance=Math.hypot(x-boss.x,z-boss.z);

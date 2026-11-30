@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {insidePlot} from './village-zoning.js';
+import {createFieldPath,createFieldPursuit,engagePursuit,resetPursuit,updatePursuit} from './field-pursuit.js';
 
 export const GUARD_ALERT_RADIUS=10,GUARD_RUN_SPEED=8;
-export function createGuardAmbush({entry,char,land,physics,heightAt,blocked,findPath,smoke,hasSight=()=>true}){
-  const standing=entry.occupation||['guardian','gate','jailer'].includes(entry.guardRole),home={x:entry.x,y:entry.y,z:entry.z},disguise=new T.Group();disguise.name='guard-disguise-'+entry.disguise;disguise.position.set(home.x,home.y,home.z);land.add(disguise);entry.revealed=standing;char.root.visible=standing;disguise.visible=!standing;
+export function createGuardAmbush({entry,char,land,physics,heightAt,blocked,findPath,smoke,hasSight=()=>true,constrainMovement=(_from,to)=>to,movementSpeed=()=>1}){
+  const standing=entry.occupation&&!entry.disguise||['guardian','gate','jailer','patrol'].includes(entry.guardRole),home={x:entry.x,y:entry.y,z:entry.z},disguise=new T.Group();disguise.name='guard-disguise-'+entry.disguise;disguise.position.set(home.x,home.y,home.z);land.add(disguise);entry.revealed=standing;char.root.visible=standing;disguise.visible=!standing;
   const mesh=(geometry,color,x,y,z)=>{const object=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness:1,flatShading:true}));object.position.set(x,y,z);object.castShadow=true;object.receiveShadow=true;disguise.add(object);return object;};
   if(standing){/* Gate and guardian sentries stand openly at their posts. */}
   else if(entry.disguise==='stump'){
@@ -14,29 +15,63 @@ export function createGuardAmbush({entry,char,land,physics,heightAt,blocked,find
   disguise.userData.noCollision=true;
   // Deactivate this collider on reveal; keep the spatial index intact.
   const solid=standing?null:physics.addBox({name:'guard-disguise',x:home.x,z:home.z,w:1.05,d:1.05,bottom:home.y,top:home.y+1.05,stepable:false});
-  let phase=standing?'guarding':'hidden',age=0,path=[],replan=0,lastTarget=null,moving=false,velocity={x:0,z:0};
+  const storyPost=entry.guardRole==='guardian'||entry.guardRole==='jailer'&&entry.village==='fire';
+  const pursuit=storyPost?null:createFieldPursuit(home,GUARD_ALERT_RADIUS);
+  const route=createFieldPath();
+  let phase=standing?'guarding':'hidden',age=0,moving=false,velocity={x:0,z:0};
+  function reset(){
+    phase=standing?'guarding':'hidden';age=0;route.clear();moving=false;velocity={x:0,z:0};
+    if(pursuit)resetPursuit(pursuit);
+    Object.assign(entry,home,{revealed:standing});char.root.position.set(home.x,home.y,home.z);
+    char.root.rotation.y=Math.atan2(-home.x,-home.z);char.root.visible=standing;disguise.visible=!standing;
+    if(solid){solid.bottom=home.y;solid.top=home.y+1.05;}
+  }
   function reveal(){if(phase!=='hidden')return false;phase='revealing';age=0;entry.revealed=true;smoke.burst([home.x,home.y,home.z]);return true;}
+  function go(dt,target,speed){
+    const p=char.root.position,from=p.toArray();
+    const next=route.next(dt,[p.x,p.z],target,findPath,blocked,speed*movementSpeed(from));
+    if(!next)return;
+    const [x,,z]=constrainMovement(from,[next[0],p.y,next[1]]),y=heightAt(x,z);
+    if(blocked(x,z)||Math.abs(y-p.y)>.8){route.retry();return;}
+    const dx=x-p.x,dz=z-p.z;
+    moving=Math.hypot(dx,dz)>.001;
+    if(moving){velocity={x:dx/dt,z:dz/dt};char.root.rotation.y=Math.atan2(dx,dz);p.set(x,y,z);Object.assign(entry,{x,y,z});}
+  }
+  function returnHome(position){
+    if(!pursuit)return;
+    if(position&&!blocked(position.x,position.z)){
+      char.root.position.copy(position);
+      char.root.position.y=heightAt(position.x,position.z);
+      Object.assign(entry,{x:char.root.position.x,y:char.root.position.y,z:char.root.position.z});
+    }
+    pursuit.active=false;pursuit.returning=true;pursuit.left=0;
+    phase='returning';route.clear();
+  }
   function update(dt,{hero,enabled=true,riding=false,surface=null}){
-    moving=false;velocity={x:0,z:0};if(!enabled||riding||surface||entry.courtBounds&&!insidePlot(entry.courtBounds,hero.x,hero.z,-1))return false;
+    moving=false;velocity={x:0,z:0};if(!enabled||!pursuit||riding||surface||phase==='withdrawn')return false;
     const p=char.root.position,d=Math.hypot(p.x-hero.x,p.z-hero.z,p.y-hero.y);let revealed=false;
-    const seesHero=d<=GUARD_ALERT_RADIUS&&hasSight(p,hero);
-    if(phase==='caught'&&!seesHero){phase='guarding';path=[];lastTarget=null;}
-    if(phase==='guarding'&&seesHero)phase='chasing';
-    if(phase==='hidden'&&seesHero)revealed=reveal();
+    if(pursuit.returning){
+      if(Math.hypot(p.x-home.x,p.z-home.z)<.4)reset();
+      else go(dt,pursuit.home,GUARD_RUN_SPEED*.65);
+      return false;
+    }
+    if(phase!=='revealing')age+=dt;
+    const insideCourt=!entry.courtBounds||insidePlot(entry.courtBounds,hero.x,hero.z,-1);
+    const sight=d<=GUARD_ALERT_RADIUS&&insideCourt&&hasSight(p,hero);
+    if(sight&&!pursuit.active&&(phase==='guarding'||phase==='hidden')){
+      engagePursuit(pursuit);
+      if(phase==='hidden')revealed=reveal();
+      else{phase='chasing';route.clear();}
+    }
     if(phase==='revealing'){age+=dt;if(age>=.14){disguise.visible=false;char.root.visible=true;solid.top=-1000;solid.bottom=-1001;}if(age<.6)return revealed;phase='chasing';}
-    if(phase==='chasing'){
-      if(!seesHero){path=[];lastTarget=null;phase='guarding';return revealed;}
-      if(d<4.5&&Math.abs(p.y-hero.y)<2.5){phase='caught';return revealed;}
-      replan-=dt;
-      if(replan<=0&&(!lastTarget||Math.hypot(hero.x-lastTarget.x,hero.z-lastTarget.z)>1||!path.length)){
-        replan=.55;lastTarget={x:hero.x,z:hero.z};
-        let target=[hero.x,hero.z];if(blocked(...target))target=null;
-        path=target?findPath([p.x,p.z],target,blocked):[];
-      }
-      let budget=GUARD_RUN_SPEED*dt;while(path.length&&budget>0){const [x,z]=path[0],dx=x-p.x,dz=z-p.z,length=Math.hypot(dx,dz);if(length<.03){path.shift();continue;}const step=Math.min(length,budget,.18),nx=p.x+dx/length*step,nz=p.z+dz/length*step,ny=heightAt(nx,nz);if(blocked(nx,nz)||Math.abs(ny-p.y)>.8){path=[];break;}p.x=nx;p.z=nz;p.y=ny;char.root.rotation.y=Math.atan2(dx,dz);velocity={x:dx/length*GUARD_RUN_SPEED,z:dz/length*GUARD_RUN_SPEED};moving=true;budget-=step;if(step>=length-.001)path.shift();}
-      Object.assign(entry,{x:p.x,y:p.y,z:p.z});
+    if(pursuit.active){
+      if(!updatePursuit(pursuit,dt,p,hero,sight)){returnHome();return revealed;}
+      if(d<4.5&&sight){phase='caught';return revealed;}
+      phase='chasing';go(dt,[hero.x,hero.z],GUARD_RUN_SPEED);
+    }else if(entry.guardRole==='patrol'&&d<29){
+      go(dt,[home.x+Math.sin(age*.32)*2.8,home.z+Math.cos(age*.32)*2.8],1.7);
     }
     return revealed;
   }
-  return {entry,char,disguise,update,reveal,reset(){phase=standing?'guarding':'hidden';age=0;path=[];replan=0;lastTarget=null;moving=false;velocity={x:0,z:0};Object.assign(entry,home,{revealed:standing});char.root.position.set(home.x,home.y,home.z);char.root.rotation.y=Math.atan2(-home.x,-home.z);char.root.visible=standing;disguise.visible=!standing;if(solid){solid.bottom=home.y;solid.top=home.y+1.05;}},dispose(){if(solid)physics.removeBox(solid);},dismiss(){phase='withdrawn';path=[];moving=false;},caught:()=>phase==='caught',animate(time,dt,animate=true){if(animate&&char.root.visible)char.update(time,moving,velocity,dt);},state:()=>({...entry,phase,home:{...home},ninjaVisible:char.root.visible,disguiseVisible:disguise.visible,moving,alertRadius:GUARD_ALERT_RADIUS,runSpeed:GUARD_RUN_SPEED})};
+  return {entry,char,disguise,update,reveal,reset,pursuit,returnHome,dispose(){if(solid)physics.removeBox(solid);},dismiss(){phase='withdrawn';route.clear();moving=false;},caught:()=>phase==='caught',animate(time,dt,animate=true){if(animate&&char.root.visible)char.update(time,moving,velocity,dt);},state:()=>({...entry,phase,home:{...home},patience:pursuit&&{...pursuit},ninjaVisible:char.root.visible,disguiseVisible:disguise.visible,moving,alertRadius:GUARD_ALERT_RADIUS,runSpeed:GUARD_RUN_SPEED})};
 }

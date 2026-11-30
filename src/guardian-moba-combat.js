@@ -410,8 +410,12 @@ export function createGuardianBossCombat(scene,extension={}){
    }
    if(options.controlled&&phase===2){if(action||queuedSkill){queuedSkill=null;director?.endCombo();comboSerial++;}cancel(false);recoveryEnd=true;wait=guardianRest(enraged);if(excursion&&!returning){returning={from:[...body],to:[...excursion],age:0,duration:.7};excursion=null;}}
    else if(stagger<=0){
-    steer(dt);
-    if(!action&&!returning&&(queuedSkill||options.aiEnabled!==false)){wait-=dt;if(wait<=0){const queued=queuedSkill,next=queued?.index??chooseSkill();if(next!==null){begin(next,player,boss,fighter,true);if(queued?.targetId)action.targetId=queued.targetId;}}}
+    if(options.pursuing&&!action){
+     returning=excursion=null;
+     const next=options.pursueBoss?.(body);
+     if(next){body=constrain(body,flat(next),1.1);home=[...body];}
+    }else steer(dt);
+    if(!options.pursuing&&!action&&!returning&&(queuedSkill||options.aiEnabled!==false)){wait-=dt;if(wait<=0){const queued=queuedSkill,next=queued?.index??chooseSkill();if(next!==null){begin(next,player,boss,fighter,true);if(queued?.targetId)action.targetId=queued.targetId;}}}
     if(action){const current=action;action.age+=dt;updateSkill(action,skillContext,dt);if(action===current&&action.age+1e-7>=action.commitment){
      if(current.automatic&&GUARDIAN_BACKGROUND_SKILLS.has(current.type)&&current.age<current.duration){ongoing.push(current);action=null;pose={};}else cancel(true);
      if(director){const result=director.finish(current,castHits.get(current.castId)>0,enraged);if(!current.automatic||options.aiEnabled===false){result.end=true;director.endCombo();}recoveryEnd=result.end;wait=guardianRecovery(enraged,recoveryEnd);if(result.end&&excursion){if(distance(body,excursion)>.15)returning={from:[...body],to:[...excursion],age:0,duration:Math.max(.45,Math.min(1,distance(body,excursion)/28))};excursion=null;}if(result.end)comboSerial++;}

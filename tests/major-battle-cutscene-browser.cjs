@@ -25,8 +25,8 @@ const {chromium} = require('playwright');
     const file = mobile?'android-apk/www/index.html':'index.html';
     await page.goto(pathToFileURL(path.resolve(file)).href+'?test=1&adventure=1');
     await page.waitForFunction(()=>document.body.dataset.ready==='true',null,{timeout:80000});
-    await page.locator('#continueJourney').click();
-    await page.waitForFunction(()=>__AN_HOA__.adventure().phase==='explore'&&!__AN_HOA__.adventure().loading);
+    await page.locator('#continueJourney').click({noWaitAfter:true,timeout:80000});
+    await page.waitForFunction(()=>__AN_HOA__.adventure().phase==='explore'&&!__AN_HOA__.adventure().loading,null,{timeout:80000});
     await page.evaluate(()=>{
       __AN_HOA__.audio.configure({muted:true,readDialogue:false});
       __AN_HOA__.explore.setRandom(false);
@@ -40,7 +40,7 @@ const {chromium} = require('playwright');
         const journey=__AN_HOA__.adventure(), combat=__AN_HOA__.state();
         return {phase:journey.phase,fieldBattle:journey.fieldBattle,kind:journey.encounter?.kind,
           position:journey.position,dialogue:journey.dialogue,loading:journey.loading,wins:journey.save.wins,
-          squad:combat.squad.map(actor=>actor.id),started:combat.started,health:combat.health,
+          squad:combat.squad.map(actor=>actor.id),started:combat.started,health:combat.health,enemy:combat.enemyPosition,
           bossPhase:combat.guardianPhases.phase,storyStage:journey.save.story.stage};
       }),
     };
@@ -53,9 +53,17 @@ const {chromium} = require('playwright');
   try{
     const intro=newJourney();
     promiseMother(intro);chooseStarter(intro,'fire-volley');
+    intro.position=[25,-34];
     const opening=await load(intro);
-    const position=(await opening.state()).position;
-    await opening.offer('intro-trio');
+    await opening.advance(.4);
+    assert.equal((await opening.state()).phase,'explore','entering the objective area does not start a story fight');
+    assert.equal((await opening.state()).fieldBattle,false);
+    await opening.page.evaluate(()=>__AN_HOA__.explore.moveTo([25,-39]));
+    await opening.advance(1.4);
+    const arrived=await opening.state(),position=arrived.position;
+    assert.ok(Math.hypot(position[0]-25,position[1]+41)<=3,JSON.stringify(position));
+    assert.equal(arrived.phase,'explore','approaching the story opponent leaves the player in control');
+    await opening.page.keyboard.press('KeyB');
     assert.equal((await opening.state()).phase,'dialog');
     assert.equal((await opening.state()).fieldBattle,false);
     assert.match(await opening.page.locator('#storySubtitle').innerText(),/dừng lại/);
@@ -66,6 +74,17 @@ const {chromium} = require('playwright');
     await opening.page.keyboard.press('Escape');
     assert.equal((await opening.state()).fieldBattle,true);
     assert.deepEqual((await opening.state()).position,position,'the battle begins at the same spot');
+    assert.equal(await opening.page.locator('.field-patience progress').count(),0);
+    assert.equal(await opening.page.evaluate(()=>__AN_HOA__.explore.moveTo([49,-29])),true);
+    await opening.advance(7);
+    const distant=await opening.state();
+    assert.equal(distant.fieldBattle,true,'story opponents stay engaged outside their initial range');
+    assert.ok(Math.hypot(distant.enemy[0]-distant.position[0],distant.enemy[2]-distant.position[1])>22,JSON.stringify(distant));
+    await opening.page.evaluate(()=>__AN_HOA__.setAIEnabled(true));
+    await opening.advance(.7);
+    const pursuing=await opening.state();
+    assert.ok(Math.hypot(pursuing.enemy[0]-distant.enemy[0],pursuing.enemy[2]-distant.enemy[2])>3,'the enemy chases beyond its starting area');
+    await opening.page.evaluate(()=>__AN_HOA__.setAIEnabled(false));
     await killSquad(opening);
     const won=await opening.state();
     assert.equal(won.fieldBattle,false);
