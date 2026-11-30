@@ -1,20 +1,29 @@
 import {poses} from './poses.js';
 import {sealCycle} from './seal-timing.js';
+import {SWORD_SWINGS} from './sword-combo.js';
+import {swordPose} from './sword-visual.js';
 const clamp=v=>Math.max(0,Math.min(1,v)),mix=(a,b,t)=>a+(b-a)*t;
 const rest=[{pitch:.06,spread:0,flex:.16},{pitch:.06,spread:0,flex:.16}];
 const arm=(pitch,spread,flex)=>({pitch,spread,flex});
 export function createHeroCombatMotion(){
   let action=null,last=null,sealElapsed=0,sealBlend=0;
   return {
-    play(kind,style=''){if(kind==='seal'){action=null;sealElapsed=0;return;}action={kind,style,age:0,duration:kind==='throw'?.24:kind==='dash'?.25:.42};},
+    play(kind,style=''){if(kind==='seal'){action=null;sealElapsed=0;return;}action={kind,style,age:0,duration:kind==='sword'?SWORD_SWINGS[style].duration:kind==='throw'?.24:kind==='dash'?.25:.42};},
     reset(){action=last=null;sealElapsed=sealBlend=0;},
     update(dt,{pose=-1,ready=false,reducedMotion=false}={}){
       if(action){action.age+=dt;if(action.age>=action.duration)action=null;}
       const sealing=pose>=0||ready;
       if(sealing){sealElapsed+=dt;sealBlend=Math.min(1,sealBlend+dt/.1);}else sealElapsed=sealBlend=0;
       if(!action&&!sealing){last=null;return null;}
-      let arms,lean=0,twist=0,drop=0,legs=null,hands=null,phase='seal',weight=1;
-      if(action?.kind==='throw'){
+      let arms,lean=0,twist=0,drop=0,legs=null,hands=null,sword=null,phase='seal',weight=1;
+      if(action?.kind==='sword'){
+        const [grip,direction]=swordPose(action.style,action.age);
+        const swing=SWORD_SWINGS[action.style],reach=clamp(action.age/swing.contact);
+        hands=[[.48,1.69,.4],grip];sword=direction;
+        arms=[arm(-.45,-.16,.75),arm(-1.35,.1,.75)];
+        phase=action.age<swing.contact?'windup':'cut';twist=(reach-.45)*(action.style===1?-.68:.68);lean=action.style===2?.2:.08;
+        weight=1-clamp((action.age-swing.duration+.06)/.06);
+      }else if(action?.kind==='throw'){
         const keys=[
           {t:0,a:arm(.22,-.12,1.15),twist:-.1,phase:'draw'},
           {t:.045,a:arm(-.45,-.3,1.55),twist:-.18,phase:'draw'},
@@ -42,7 +51,7 @@ export function createHeroCombatMotion(){
         arms=[arm(-.55,.15,.7),arm(-.55,-.15,.7)];drop=.04;weight=sealBlend;phase=cycle.phase;
       }
       if(reducedMotion){lean*=.3;twist*=.3;drop*=.3;}
-      last={kind:action?.kind||'seal',style:action?.style||'',age:action?.age??sealElapsed,phase,weight,arms,lean,twist,drop,legs,hands,pose:hands?pose:-1};return last;
+      last={kind:action?.kind||'seal',style:action?.style??'',age:action?.age??sealElapsed,phase,weight,arms,lean,twist,drop,legs,hands,sword,pose:hands&&!sword?pose:-1};return last;
     },
     state:()=>last&&{...last,arms:last.arms.map(a=>({...a}))}
   };

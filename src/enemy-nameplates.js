@@ -35,7 +35,12 @@ export function createEnemyNameplates(hud,primary){
         if(metrics?.key!==key){metrics={key,barHeight:bar.offsetHeight||6,badgeHeight:status?b.offsetHeight:0,halfWidth:Math.max(bar.offsetWidth/2,status?b.offsetWidth/2:0)};compactMetrics.set(actor.id,metrics);}
         const {barHeight,badgeHeight,halfWidth}=metrics,x=Math.max(halfWidth+4,Math.min(innerWidth-halfWidth-4,(point.x+1)*innerWidth/2)),y=Math.max(barHeight+(status?badgeHeight+8:4),(1-point.y)*innerHeight/2);
         bar.style.left=x+'px';bar.style.top=y+'px';bar.querySelector('span').style.width=Math.max(0,Math.min(100,f.hp/f.maxHp*100))+'%';bar.classList.toggle('selected',actor.id===options.selectedId);b.style.left=x+'px';b.style.top=(y-barHeight-4)+'px';
-        bar.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();options.onSelect?.(actor.id);};bar.onclick=e=>{if(e.detail===0)options.onSelect?.(actor.id);};continue;
+        bar.onpointerdown=e=>{
+          if(e.button===2&&options.onAttack){e.preventDefault();e.stopPropagation();options.onAttack(actor.id,e);}
+          else if(e.button===0){e.preventDefault();e.stopPropagation();options.onSelect?.(actor.id);}
+        };
+        bar.oncontextmenu=options.onAttack?e=>e.preventDefault():null;
+        bar.onclick=e=>{if(e.detail===0)options.onSelect?.(actor.id);};continue;
       }
       if(actor.id!=='primary'){panel.querySelector('[data-health]').textContent=Math.ceil(f.hp)+' / '+f.maxHp;panel.querySelector('[data-chakra]').textContent=Math.floor(actor.chakra)+' MANA';panel.querySelector('[data-fill]').style.width=Math.max(0,Math.min(100,f.hp/f.maxHp*100))+'%';renderEnemySeals(panel.querySelector('.enemy-seals'),actor.sequence,actor.cast);}
       panel.hidden=false;const pos=projectEnemyLabel(camera,actor.position,actor.height,{width:innerWidth,height:innerHeight},panel.offsetHeight,status?b.offsetHeight:0);

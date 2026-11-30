@@ -55,7 +55,7 @@ import {createFieldPatienceHud} from './field-patience-hud.js';
 const FACILITY_ACTIONS={clinic:'Hồi phục',shop:'Mua đồ'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpeed,onBattle,onDuel,onReturn,onLearn=()=>{},onLoadJourney=()=>{},onAdminChange=()=>{},onFieldKey=()=>false,onFieldTarget=()=>null,onFieldAttack=()=>{},onPointerAim=()=>{},onExploreDash=()=>null,onFieldPause=()=>{},onFieldLoadoutCancel=()=>{},onFieldReset=()=>{}}){
+export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpeed,onBattle,onDuel,onReturn,onLearn=()=>{},onLoadJourney=()=>{},onAdminChange=()=>{},onFieldKey=()=>false,onFieldTarget=()=>null,onFieldAttack=()=>{},onFieldMove=()=>{},onPointerAim=()=>{},onExploreDash=()=>null,onFieldPause=()=>{},onFieldLoadoutCancel=()=>{},onFieldReset=()=>{}}){
   let stored;try{stored=readJourney(localStorage);}catch{}
   let intrusionCooldown=0;
   const greeted=new Set();
@@ -147,9 +147,9 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
   const ammoHud=document.createElement('div');ammoHud.id='journeyAmmo';ammoHud.className='journey-ammo';root.querySelector('.journey-character>div:nth-child(2)').append(ammoHud);
   const progressButton=document.createElement('button');progressButton.id='openProgression';progressButton.className='journey-progression-launch';$('journeyHud').append(progressButton);progressButton.onclick=()=>openProgression();$('closeProgression').onclick=()=>closeDialog();
   function syncControlHint(){
-    canvas.setAttribute('aria-label',world.cameraView==='third-person'?'Chuột phải để di chuyển, giữ chuột trái và kéo để xoay camera.':'Mũi tên lên xuống để tiến lùi, mũi tên trái phải để quay hoặc bước ngang khi bám mục tiêu.');
+    canvas.setAttribute('aria-label',world.cameraView==='third-person'?'Chuột phải để chém hoặc di chuyển, giữ chuột trái và kéo để xoay camera.':'Mũi tên lên xuống để tiến lùi, mũi tên trái phải để quay hoặc bước ngang khi bám mục tiêu.');
     const hint=root.querySelector('.journey-controls');
-    hint.innerHTML=world.cameraView==='third-person'?'<span><kbd>Chuột phải</kbd> Di chuyển</span><span><kbd>Chuột</kbd> Ngắm</span><span><kbd>Chuột trái</kbd> Ném phi tiêu</span><span><kbd>Shift</kbd> Nhảy</span><span><kbd>Giữ chuột trái</kbd> Xoay góc nhìn</span><span><kbd>B</kbd> Tương tác</span>':'<span><kbd>Chuột trái</kbd> Ném phi tiêu</span><span><kbd>↑↓</kbd> Tiến / lùi</span><span><kbd>←→</kbd> Quay hướng</span><span><kbd>Shift</kbd> Nhảy</span><span><kbd>B</kbd> Tương tác</span>';
+    hint.innerHTML=world.cameraView==='third-person'?'<span><kbd>Chuột phải</kbd> Chém / Di chuyển</span><span><kbd>Chuột</kbd> Ngắm</span><span><kbd>Shift</kbd> Nhảy</span><span><kbd>Giữ chuột trái</kbd> Xoay góc nhìn</span><span><kbd>B</kbd> Tương tác</span>':'<span><kbd>Chuột phải</kbd> Chém / Di chuyển</span><span><kbd>↑↓</kbd> Tiến / lùi</span><span><kbd>←→</kbd> Quay hướng</span><span><kbd>Shift</kbd> Nhảy</span><span><kbd>B</kbd> Tương tác</span>';
   }
   syncControlHint();
   function releaseLook(){const drag=cameraDrag;cameraDrag=null;canvas.classList.remove('camera-dragging');if(drag&&canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id);if(document.pointerLockElement===canvas)document.exitPointerLock?.();}
@@ -237,10 +237,10 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
   }
   function retreatLocked(){return !admin.active&&!!(encounter?.pursuit||encounter?.storyFight||requiresGuardBattle(save,encounter));}
   let rewardTimer=0;
-  function recordDefeat(victim,position){
-    if(!encounter)return;
-    const result=rewardDefeat(save,encounter,victim);if(!result)return;
-    if(result.item&&encounter.field)world.showLoot(result.item,[position[0],world.combatFloor(position[0],position[2],position[1]),position[2]]);
+  function recordDefeat(victim,position,battle=encounter){
+    if(!battle)return;
+    const result=rewardDefeat(save,battle,victim);if(!result)return;
+    if(result.item&&battle.field)world.showLoot(result.item,[position[0],world.combatFloor(position[0],position[2],position[1]),position[2]]);
     const label=$('fieldRewards');
     if(!rewardTimer)label.replaceChildren();
     const line=document.createElement('div');line.textContent='+'+result.gold+' xu · +'+result.xp+' XP'+(result.item?' · '+result.item.name:'');label.append(line);
@@ -768,12 +768,35 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     }
     offerBattle('village-guard',{guardId:item.id,name:'Cai ngục',element:item.element,occupation:!!item.occupation,militaryIntrusion:true});
   }
+  function roadEncounter(entry){
+    if(entry.kind==='roamer')return infiltratorEncounter(save,entry);
+    const {id,element,guardRole,occupation,label}=entry;
+    return configureOpponent({...encounterProfile(save,occupation?'guardian-guard':'village-guard',element),
+      kind:'village-guard',village:save.village,guardId:id,guardRole,occupation:!!occupation,element,name:label});
+  }
+  function returningTargets(){
+    return phase==='explore'&&!loading&&!fieldBattle&&!world.riding&&!world.interior&&!world.surface?world.roadTargets(true):[];
+  }
+  function resolveReturningHit({entry,pursuit,pos}){
+    if(!pursuit.returning)return;
+    const battle=roadEncounter(entry);
+    if(pursuit.fighter.hp<=0){
+      Object.assign(battle,{field:true,admin:admin.active});
+      recordDefeat('primary',pos,battle);
+      resolveBattle(save,battle,true);
+      if(battle.infiltrationId)world.clearEnemy(battle.infiltrationId);
+      else world.resume(save.village,save,{preserveHero:true});
+      refresh();persist();return;
+    }
+    if(encounter)engagePursuit(pursuit,true);
+    else offerBattle(battle.kind,{...battle,provoked:true});
+  }
   function startEncounter(trigger,authoredScript){
     const battle=encounter;
     battle.storyFight=isMajorBattle(battle);
     const pursuit=battle.field&&!battle.storyFight?world.battlePursuit(battle):null;
     if(pursuit){
-      if(!engagePursuit(pursuit)){encounter=null;return;}
+      if(!engagePursuit(pursuit,battle.provoked)){encounter=null;return;}
       battle.pursuit=pursuit;
     }
     const begin=()=>{
@@ -781,7 +804,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
       if(battle.field){
         if(phase!=='explore')setPhase('explore');
         const actors=world.combatActors(battle,trigger),hero=world.hero.root.position;
-        const close=point=>point&&Math.hypot(point.x-hero.x,point.z-hero.z)<28&&Math.abs((point.y??hero.y)-hero.y)<8;
+        const close=point=>point&&(battle.provoked||battle.targeted||Math.hypot(point.x-hero.x,point.z-hero.z)<28&&Math.abs((point.y??hero.y)-hero.y)<8);
         battle.spawn=actors.map(actor=>{
           const point=actor?.getWorldPosition(new T.Vector3());
           return close(point)?point.toArray():null;
@@ -908,15 +931,16 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     };
     return encounter.field&&(victory||encounter.kind==='lotus-duel'||isEarthDepartureTrial(encounter))?finish():runLoading('Đang trở lại hành trình…',finish);
   }
-  function advanceFieldPursuit(dt,enemyPosition){
+  function advanceFieldPursuit(dt,enemyPosition,fighter,beforeRetreat){
     const battle=encounter,pursuit=battle?.pursuit;
     if(!fieldBattle||!pursuit)return false;
     const hero=world.hero.root.position;
     if(updatePursuit(pursuit,dt,enemyPosition,hero,world.vision.sees(enemyPosition,hero)))return false;
     const disengagePosition=enemyPosition.clone();
+    beforeRetreat(battle.infiltrationId||battle.guardId);
     onReturn();
     fieldBattle=false;encounter=null;world.setFieldCombat();world.hero.resetCombat();
-    world.disengage(battle,disengagePosition);
+    world.disengage(battle,disengagePosition,fighter);
     refresh();persist();toast('Đối thủ đã ngừng truy đuổi.');
     return true;
   }
@@ -925,7 +949,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     if(fieldBattle){
       const pursuit=encounter?.pursuit;
       renderPatience(pursuit&&enemy?[{...enemy,id:'battle',patience:pursuit.left,inCombat:true}]:[]);
-    }else renderPatience(world.roadTargets().filter(t=>t.patience>0).map(t=>({...t,id:t.entry.id})));
+    }else renderPatience(world.roadTargets().filter(t=>t.patience>0||t.pursuit.returning&&t.pursuit.fighter));
   }
   function cancelBattle(){if(loading)return false;if(retreatLocked()){toast('Đối thủ đã áp sát · Phải hoàn tất giao chiến');return false;}return runLoading('Đang trở lại hành trình…',()=>{onReturn();const guardId=encounter?.guardId;encounter=null;cooldown=60;world.clearEnemy();if(guardId){world.dismissGuard(guardId);setPhase('explore');refresh();persist();}else enter(true,{reuseWorld:true});return true;});}
   function openAtlas(){if(phase!=='explore'||fieldBattle)return;path=[];action=null;world.destination.visible=false;atlasSelection=save.village;setPhase('atlas');renderAtlas();}
@@ -989,32 +1013,38 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     }
     return world.pointerActor(x,y,canvas,targets);
   }
-  function attackPointerEnemy(target){
+  function attackPointerEnemy(target,shuriken=false){
     if(target.entry){
       if(storyFightTarget(target.entry)){interact(target.entry);return;}
-      if(!ammoCount(save.equipment)){toast('Hết phi tiêu · Rút lui về cửa hàng để tiếp tế.');return;}
-      if(target.entry.kind==='roamer')offerBattle('infiltrator',infiltratorEncounter(save,target.entry));
-      else interact(target.entry);
-      if(fieldBattle)onFieldAttack();
-    }else onFieldAttack(target);
+      if(shuriken&&!ammoCount(save.equipment)){toast('Hết phi tiêu · Rút lui về cửa hàng để tiếp tế.');return;}
+      if(target.pursuit?.returning){onFieldAttack(target,shuriken);return;}
+      const battle=roadEncounter(target.entry);
+      offerBattle(battle.kind,{...battle,targeted:true});
+      if(fieldBattle)onFieldAttack(undefined,shuriken);
+    }else onFieldAttack(target,shuriken);
   }
   function syncFieldCursor(){
     const target=pointerOnCanvas&&pointerLocation&&!cameraDrag&&pointerEnemy(...pointerLocation);
     canvas.classList.toggle('field-attack-cursor',!!target);
   }
   function moveOnGround(point){
-    if(!point||world.riding)return;
+    if(!point||world.riding)return false;
     const p=world.hero.root.position,nav=world.navigationBlocked(world.surface);
     const way=findPath([p.x,p.z],point,nav,{smooth:true});
-    if(!way.length)return;
+    if(!way.length)return false;
     path=way;journeyLegs=[];automaticJourney=false;action=null;
     world.destination.position.set(point[0],world.heroHeightAt(...point)+.12,point[1]);world.destination.visible=true;
+    return true;
   }
+  function stopFieldPath(){path=[];journeyLegs=[];automaticJourney=false;action=null;world.destination.visible=false;}
   canvas.addEventListener('pointerdown',e=>{
     if(phase!=='explore'||cameraDrag||![0,2].includes(e.button)||document.body.classList.contains('paused'))return;
     focusGame();world.unlockAudio();e.preventDefault();
     if(e.button===2){
       if(thirdPersonMouse()){rememberPointer(e);onPointerAim();}
+      const target=pointerEnemy(e.clientX,e.clientY);
+      if(target){attackPointerEnemy(target,e.ctrlKey);return;}
+      onFieldMove();
       moveOnGround(world.pick(e.clientX,e.clientY,canvas));return;
     }
     cameraDrag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,mouse:e.pointerType==='mouse'};
@@ -1048,7 +1078,6 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     if(e.type==='pointerup'&&drag.mouse){
       pointerOnCanvas=e.target===canvas;pointerLocation=[e.clientX,e.clientY];
       if(thirdPersonMouse()){rememberPointer(e);onPointerAim();}
-      if(!drag.moved&&pointerOnCanvas){const target=pointerEnemy(e.clientX,e.clientY);if(target)attackPointerEnemy(target);}
       syncFieldCursor();
     }
   };
@@ -1057,6 +1086,7 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
   canvas.addEventListener('wheel',e=>{if(phase==='explore'){e.preventDefault();world.zoom(e.deltaY);}},{passive:false});
   window.addEventListener('keydown',e=>{if($('shurikenPurchase').open||inventoryPopup.open||villageMapDialog.open||tournamentBoard.isOpen)return;const key=physicalKey(e);if(textInputTarget(e.target)||e.ctrlKey||e.metaKey||e.altKey)return;
     if(phase==='explore'&&['arrowup','arrowleft','arrowdown','arrowright'].includes(key)){
+      if(!e.repeat)onFieldMove();
       held.add(key);e.preventDefault();return;
     }
     if(phase==='explore'&&onFieldKey(e,key))return;
@@ -1263,5 +1293,6 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     // Deterministic hooks are attached to the public API only by the test-mode caller.
     setTouchMovement(key,down){if(down&&phase==='explore')touchHeld.add(key.toLowerCase());else touchHeld.delete(key.toLowerCase());},
     setMobileSprint(running,locked=false){mobileAutoRun=phase==='explore'&&running&&locked;},
+    returningTargets,roadEncounter,resolveReturningHit,stopFieldPath,moveOnGround,
     test:{moveTo,routeTo,interact:(kind,id)=>{const i=findJourneyItem(kind,id);if(i)moveToItem(i,true);},setRandom:enabled=>{randomEnabled=enabled;},spawn:()=>{cooldown=0;distance=999;spawnAt=0;},offerBattle,travel:id=>{const g=world.gates.find(g=>g.id===id);if(g)moveToItem(g,true);},project:(x,z)=>world.project(x,z,0),openAtlas,openJournal,openProgression,openEquipment,gainExperience:(element,amount)=>{awardExperience(element,amount);persist();refresh();}}};
 }

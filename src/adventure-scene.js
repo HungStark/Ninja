@@ -796,21 +796,21 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     for(const actor of [...actors,companion].filter(Boolean)){hiddenCombatActors.set(actor,actor.visible);actor.visible=false;}
   }
   function guardOnRoad(id){return roadGuards.find(guard=>guard.entry.id===id);}
-  function roadTargets(){
-    const targets=infiltration.roadTargets();
+  function roadTargets(returningOnly=false){
+    const targets=infiltration.roadTargets(returningOnly);
     for(const {entry,char,pursuit} of roadGuards){
-      if(!pursuit||pursuit.returning||!entry.revealed||!char.root.visible||!vision.visible(entry.x,entry.z,entry.y))continue;
+      if(!pursuit||returningOnly&&!pursuit.returning||!entry.revealed||!char.root.visible||!vision.visible(entry.x,entry.z,entry.y))continue;
       const height=char.height||3;
-      targets.push({entry,pos:[entry.x,entry.y+height*.55,entry.z],height,patience:pursuit.active?pursuit.left:null});
+      targets.push({id:entry.id,entry,pursuit,pos:[entry.x,entry.y+height*.55,entry.z],height,patience:pursuit.active?pursuit.left:null});
     }
     return targets;
   }
   function battlePursuit(battle){
     return battle.infiltrationId?infiltration.pursuit(battle.infiltrationId):guardOnRoad(battle.guardId)?.pursuit;
   }
-  function disengage(battle,position){
-    if(battle.infiltrationId)infiltration.disengage(battle.infiltrationId,position);
-    else guardOnRoad(battle.guardId)?.returnHome(position);
+  function disengage(battle,position,fighter){
+    if(battle.infiltrationId)infiltration.disengage(battle.infiltrationId,position,fighter);
+    else guardOnRoad(battle.guardId)?.returnHome(position,fighter);
   }
   function advanceGuards(dt,enabled=true,hostile=true){
     return roadGuards.filter(g=>g.update(dt,{hero:hero.root.position,

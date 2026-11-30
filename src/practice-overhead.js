@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {MOVEMENT_SPEED_MULTIPLIER} from './game-pace.js';
+import {CHARACTER_MOVE_SPEED,ENEMY_MOVE_SPEED} from './game-pace.js';
 import {createSpellAimGuide} from './spell-aim-vfx.js';
 import {spellAimShape} from './spell-aim-shape.js';
 
@@ -8,8 +8,8 @@ import {spellAimShape} from './spell-aim-shape.js';
 export const PRACTICE_ARENA={minX:-16,maxX:16,minZ:-26,maxZ:12};
 export const PRACTICE_DIVIDERS=[1,2].map(i=>PRACTICE_ARENA.minZ+(PRACTICE_ARENA.maxZ-PRACTICE_ARENA.minZ)*i/3);
 export const PRACTICE_BOUNDS={minX:-15.35,maxX:15.35,minZ:-25.35,maxZ:11.35};
-export const PRACTICE_MOVE_SPEED=2.5*MOVEMENT_SPEED_MULTIPLIER;
-export const PRACTICE_BOT_MOVE_SPEED=PRACTICE_MOVE_SPEED*.88;
+export const PRACTICE_MOVE_SPEED=CHARACTER_MOVE_SPEED;
+export const PRACTICE_BOT_MOVE_SPEED=ENEMY_MOVE_SPEED;
 // A narrower lens and three-quarter angle give the tactical view a MOBA feel.
 const CAMERA_HEIGHT=39,CAMERA_PITCH=Math.PI/4,CAMERA_YAW=Math.PI/12,CAMERA_FOV=40;
 const AUTOMATIC_SPELL_STYLES=new Set(['woodseed','ignite','discharge','aircombo','earthcraterspikes','waterbubbles','shadowclone','shadowcommand','domain','shadowdive','flowerpoison','vinebind','snowstorm','snowball','blizzard','icefog']);

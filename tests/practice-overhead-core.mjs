@@ -14,7 +14,7 @@ for(const owner of ['player','enemy'])for(const clearance of [.65,3]){
 }
 const diagonal=stepPracticePoint([0,1.72,7],[3,0,3],2.5);assert.deepEqual(diagonal,[1.5,1.72,5]);
 const stopped=stepPracticePoint([0,1.72,7],[0,0,-24],100);assert.ok(Math.abs(stopped[2]-practiceMovementBounds('player').minZ)<1e-9);assert.equal(stopped[1],1.72);
-assert.equal(PRACTICE_MOVE_SPEED,3.75,'walking speed is half of the previous 7.5 m/s');
+assert.equal(PRACTICE_MOVE_SPEED,7);
 for(const from of [[0,1.72,-24],[0,1.72,-7],[0,1.72,7]]){
   const b=practiceMovementBounds('player',.65,from);
   for(const to of [[0,0,-100],[0,0,100]]){const p=stepPracticePoint(from,to,100);assert.ok(p[2]>=b.minZ-1e-9&&p[2]<=b.maxZ+1e-9,'after skill displacement, walking cannot cross the next fence or snap back home');}

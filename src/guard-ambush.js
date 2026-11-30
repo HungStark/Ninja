@@ -1,8 +1,9 @@
 import * as T from 'three';
 import {insidePlot} from './village-zoning.js';
-import {createFieldPath,createFieldPursuit,engagePursuit,resetPursuit,updatePursuit} from './field-pursuit.js';
+import {ENEMY_MOVE_SPEED} from './game-pace.js';
+import {beginPursuitReturn,createFieldPath,createFieldPursuit,engagePursuit,healRetreatingEnemy,resetPursuit,updatePursuit} from './field-pursuit.js';
 
-export const GUARD_ALERT_RADIUS=10,GUARD_RUN_SPEED=8;
+export const GUARD_ALERT_RADIUS=10,GUARD_RUN_SPEED=ENEMY_MOVE_SPEED;
 export function createGuardAmbush({entry,char,land,physics,heightAt,blocked,findPath,smoke,hasSight=()=>true,constrainMovement=(_from,to)=>to,movementSpeed=()=>1}){
   const standing=entry.occupation&&!entry.disguise||['guardian','gate','jailer','patrol'].includes(entry.guardRole),home={x:entry.x,y:entry.y,z:entry.z},disguise=new T.Group();disguise.name='guard-disguise-'+entry.disguise;disguise.position.set(home.x,home.y,home.z);land.add(disguise);entry.revealed=standing;char.root.visible=standing;disguise.visible=!standing;
   const mesh=(geometry,color,x,y,z)=>{const object=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness:1,flatShading:true}));object.position.set(x,y,z);object.castShadow=true;object.receiveShadow=true;disguise.add(object);return object;};
@@ -37,27 +38,29 @@ export function createGuardAmbush({entry,char,land,physics,heightAt,blocked,find
     moving=Math.hypot(dx,dz)>.001;
     if(moving){velocity={x:dx/dt,z:dz/dt};char.root.rotation.y=Math.atan2(dx,dz);p.set(x,y,z);Object.assign(entry,{x,y,z});}
   }
-  function returnHome(position){
+  function returnHome(position,fighter){
     if(!pursuit)return;
     if(position&&!blocked(position.x,position.z)){
       char.root.position.copy(position);
       char.root.position.y=heightAt(position.x,position.z);
       Object.assign(entry,{x:char.root.position.x,y:char.root.position.y,z:char.root.position.z});
     }
-    pursuit.active=false;pursuit.returning=true;pursuit.left=0;
+    beginPursuitReturn(pursuit,fighter);
     phase='returning';route.clear();
   }
   function update(dt,{hero,enabled=true,riding=false,surface=null}){
-    moving=false;velocity={x:0,z:0};if(!enabled||!pursuit||riding||surface||phase==='withdrawn')return false;
+    moving=false;velocity={x:0,z:0};if(!pursuit||riding||surface||phase==='withdrawn')return false;
+    healRetreatingEnemy(pursuit,dt);
     const p=char.root.position,d=Math.hypot(p.x-hero.x,p.z-hero.z,p.y-hero.y);let revealed=false;
     if(pursuit.returning){
       if(Math.hypot(p.x-home.x,p.z-home.z)<.4)reset();
       else go(dt,pursuit.home,GUARD_RUN_SPEED*.65);
       return false;
     }
+    if(!enabled)return false;
     if(phase!=='revealing')age+=dt;
     const insideCourt=!entry.courtBounds||insidePlot(entry.courtBounds,hero.x,hero.z,-1);
-    const sight=d<=GUARD_ALERT_RADIUS&&insideCourt&&hasSight(p,hero);
+    const sees=insideCourt&&(pursuit.active||d<=GUARD_ALERT_RADIUS)&&hasSight(p,hero),sight=d<=GUARD_ALERT_RADIUS&&sees;
     if(sight&&!pursuit.active&&(phase==='guarding'||phase==='hidden')){
       engagePursuit(pursuit);
       if(phase==='hidden')revealed=reveal();
@@ -65,7 +68,7 @@ export function createGuardAmbush({entry,char,land,physics,heightAt,blocked,find
     }
     if(phase==='revealing'){age+=dt;if(age>=.14){disguise.visible=false;char.root.visible=true;solid.top=-1000;solid.bottom=-1001;}if(age<.6)return revealed;phase='chasing';}
     if(pursuit.active){
-      if(!updatePursuit(pursuit,dt,p,hero,sight)){returnHome();return revealed;}
+      if(!updatePursuit(pursuit,dt,p,hero,sees)){returnHome();return revealed;}
       if(d<4.5&&sight){phase='caught';return revealed;}
       phase='chasing';go(dt,[hero.x,hero.z],GUARD_RUN_SPEED);
     }else if(entry.guardRole==='patrol'&&d<29){

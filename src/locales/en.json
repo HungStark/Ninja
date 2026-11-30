@@ -3088,6 +3088,8 @@
   "Tuyến hành quân": "Campaign route",
   "Đường về ứng cứu": "Relief road",
   "Chuột phải": "Right click",
+  "Chém / Di chuyển": "Sword / Move",
+  "Chuột phải để chém hoặc di chuyển, giữ chuột trái và kéo để xoay camera.": "Right-click to swing a sword or move. Hold and drag the left mouse button to orbit the camera.",
   "Giữ chuột trái": "Hold left mouse",
   "Chuột phải để di chuyển, giữ chuột trái và kéo để xoay camera.": "Right-click to move. Hold and drag the left mouse button to orbit the camera.",
   "Chuột phải để di chuyển": "Right-click to move",
@@ -3100,6 +3102,7 @@
   "Chuột phải để di chuyển, di chuột để ngắm.": "Right click to move. Point the mouse to aim.",
   "Đấu trường ninja": "Ninja arena",
   "Kiên nhẫn": "Patience",
+  "Đang hồi máu": "Recovering",
   "Cảnh vệ tuần tra": "Patrolling guard",
   "Đối thủ đã ngừng truy đuổi.": "The enemy has stopped pursuing you."
 }

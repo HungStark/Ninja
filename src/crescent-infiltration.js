@@ -1,11 +1,12 @@
 import * as T from 'three';
 import {createRoadMonster,ROAD_MONSTERS} from './road-monsters.js';
 import {roadSites} from './road-encounters.js';
+import {ENEMY_MOVE_SPEED} from './game-pace.js';
 import {createNinja} from './ninja.js';
 import {encounterAppearance} from './encounter-appearance.js';
 import {encounterProfile} from './progression.js';
 import {configureOpponent} from './opponent-balance.js';
-import {createFieldPath,createFieldPursuit,engagePursuit,resetPursuit,updatePursuit} from './field-pursuit.js';
+import {beginPursuitReturn,createFieldPath,createFieldPursuit,engagePursuit,healRetreatingEnemy,resetPursuit,updatePursuit} from './field-pursuit.js';
 
 export const infiltrationLimit=id=>['wind','earth'].includes(id)?4:2;
 export function infiltratorEncounter(save,entry){
@@ -40,13 +41,13 @@ export function createInfiltration({land,interactives,blocked,floor,findPath,her
     let prop=null;if(mode==='tamper'){prop=new T.Group();prop.name='crescent-suspicious-seal';prop.position.set(x,entry.y,z+1);const paper=new T.Mesh(new T.BoxGeometry(.7,.03,.8),new T.MeshStandardMaterial({color:'#c8bda3',roughness:1}));paper.position.y=.05;prop.add(paper);const ring=new T.Mesh(new T.TorusGeometry(.23,.025,5,16),new T.MeshStandardMaterial({color:'#4f284e',roughness:1}));ring.rotation.x=-Math.PI/2;ring.position.y=.08;prop.add(ring);land.add(prop);}
     const a={char,entry,cover,prop,age:0,route:createFieldPath(),pursuit:createFieldPursuit(entry,mode==='ambush'?10:14),phase:mode==='ambush'?'hidden':mode==='tamper'?'tamper':'survey'};agents.set(entry.id,a);interactives.push(entry);return char;
   }
-  function returnHome(a,position){
+  function returnHome(a,position,fighter){
     if(position&&!blocked(position.x,position.z)){
       const p=materialize(a).root.position;
       p.set(position.x,floor(position.x,position.z),position.z);
       Object.assign(a.entry,{x:p.x,y:p.y,z:p.z});
     }
-    a.pursuit.active=false;a.pursuit.returning=true;a.pursuit.left=0;
+    beginPursuitReturn(a.pursuit,fighter);
     a.phase='returning';a.route.clear();
   }
   function update(dt,time,paused){
@@ -56,18 +57,20 @@ export function createInfiltration({land,interactives,blocked,floor,findPath,her
       const e=a.entry,road=e.mode==='road',pursuit=a.pursuit;
       if(a.char?.root.parent===land)a.char.root.visible=a.entry.revealed&&playerSight(a.entry);
       if(paused)continue;
+      healRetreatingEnemy(pursuit,dt);
       a.age+=dt;
       const distance=Math.hypot(e.x-h.x,e.z-h.z);
       if(road&&distance>48&&!pursuit.active&&!pursuit.returning){if(a.char)a.char.root.visible=false;continue;}
       const char=materialize(a),p=char.root.position;
       char.root.visible=e.revealed&&playerSight(e);
       if(!road&&!pursuit.active&&!pursuit.returning&&a.age>=90&&distance>25){remove(e.id);continue;}
-      const sight=distance<=pursuit.range&&Math.abs(p.y-h.y)<3.5&&hasSight(p,h);
+      const sees=(pursuit.active||distance<=pursuit.range)&&hasSight(p,h);
+      const sight=distance<=pursuit.range&&Math.abs(p.y-h.y)<3.5&&sees;
       if(!pursuit.active&&sight&&engagePursuit(pursuit)){
         if(!e.revealed){e.revealed=true;char.root.visible=playerSight(e);if(a.cover)a.cover.visible=false;}
         a.phase='chasing';a.route.clear();
       }
-      if(pursuit.active&&!updatePursuit(pursuit,dt,p,h,sight))returnHome(a);
+      if(pursuit.active&&!updatePursuit(pursuit,dt,p,h,sees))returnHome(a);
       if(pursuit.active&&sight&&distance<(e.monsterType?5:6.5)){
         a.phase='caught';
         if(distance<closest){closest=distance;caught=e;}
@@ -84,7 +87,7 @@ export function createInfiltration({land,interactives,blocked,floor,findPath,her
         if(pursuit.active)a.phase='chasing';
         const target=pursuit.active?[h.x,h.z]:pursuit.returning?pursuit.home:
           [pursuit.home[0]+Math.sin(a.age*.3)*3,pursuit.home[1]+Math.cos(a.age*.3)*3];
-        const speed=pursuit.active?(e.monsterType?7.5:8.5):pursuit.returning?5:1.5;
+        const speed=pursuit.active?ENEMY_MOVE_SPEED:pursuit.returning?ENEMY_MOVE_SPEED*.65:1.5;
         const from=p.toArray(),next=a.route.next(dt,[p.x,p.z],target,findPath,blocked,speed*movementSpeed(from));
         if(next){
           const [x,,z]=constrainMovement(from,[next[0],p.y,next[1]]),y=floor(x,z);
@@ -96,16 +99,16 @@ export function createInfiltration({land,interactives,blocked,floor,findPath,her
       Object.assign(e,{x:p.x,y:p.y,z:p.z});
     }return caught;
   }
-  function roadTargets(){
+  function roadTargets(returningOnly=false){
     const targets=[];
     for(const {char,entry,pursuit} of agents.values()){
-      if(pursuit.returning||!char?.root.visible||!playerSight(entry))continue;
+      if(returningOnly&&!pursuit.returning||!char?.root.visible||!playerSight(entry))continue;
       const height=char.height||3,p=char.root.position;
-      targets.push({entry,pos:[p.x,p.y+height*.55,p.z],height,patience:pursuit.active?pursuit.left:null});
+      targets.push({id:entry.id,entry,pursuit,pos:[p.x,p.y+height*.55,p.z],height,patience:pursuit.active?pursuit.left:null});
     }
     return targets;
   }
   return {spawn,populate,update,remove,roadTargets,pursuit:id=>agents.get(id)?.pursuit,
-    disengage(id,position){const a=agents.get(id);if(a)returnHome(a,position);},
+    disengage(id,position,fighter){const a=agents.get(id);if(a)returnHome(a,position,fighter);},
     monster:id=>{const a=agents.get(id);return a?.entry.monsterType?materialize(a):null;},actor:id=>{const a=agents.get(id);return a?materialize(a).root:null;},clearTransient(){for(const a of agents.values())if(a.entry.mode!=='road')remove(a.entry.id);},clear(){sites=null;for(const id of [...agents.keys()])remove(id);},get first(){for(const a of agents.values())if(a.char)return a.char;return null;},get count(){return agents.size;},characters:()=>[...agents.values()].map(a=>a.char).filter(Boolean),state:()=>[...agents.values()].map(a=>({...a.entry,phase:a.phase,age:a.age,patience:{...a.pursuit},visible:!!a.char?.root.visible}))};
 }

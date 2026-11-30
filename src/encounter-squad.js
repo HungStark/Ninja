@@ -6,7 +6,7 @@ import {FIELD_ENEMY_MOVE_SPEED} from './game-pace.js';
 import {createDashAura} from './dash-aura.js';
 import {createOpponentRules} from './opponent-balance.js';
 
-export function createEncounterSquad(scene,{GameRules,Fighter,keys,launch,throwWeapon,getPlayer,getShots,random,constrainMovement=(a,b)=>b,movementSlow=()=>1,seesPlayer=()=>true,pursue=()=>null,dashBlocked=()=>false,isCasting=()=>false,bounds=()=>null,groundAt=(_x,_z,y)=>y}){
+export function createEncounterSquad(scene,{GameRules,Fighter,keys,launch,throwWeapon,getPlayer,getShots,random,constrainMovement=(a,b)=>b,movementSlow=()=>1,seesPlayer=()=>true,pursue=()=>null,isCasting=()=>false,bounds=()=>null,groundAt=(_x,_z,y)=>y}){
   const members=[];
   function reset(){for(const m of members){m.rig.root.removeFromParent();m.rig.dispose();m.aura.dispose();}members.length=0;}
   const pos=m=>[m.rig.root.position.x,m.rig.root.position.y+1.72,m.rig.root.position.z];
@@ -30,7 +30,7 @@ export function createEncounterSquad(scene,{GameRules,Fighter,keys,launch,throwW
           const old=pos(m),fieldBounds=bounds(old);
           const waiting=isCasting(m.id)||m.fighter.controlTime>0;
           const chase=!waiting&&fieldBounds?pursue(dt,m.id,old,seesPlayer(m.rig.root.position)):null;
-          const next=chase||m.movement.update(dt,{position:old,bounds:fieldBounds,moveSpeed:fieldBounds?FIELD_ENEMY_MOVE_SPEED:undefined,moveMultiplier:fieldBounds?1:undefined,smooth:!!fieldBounds,attacker:getPlayer(),shots:getShots(),casting:!!m.spell,blocked:waiting,dashBlocked:dashBlocked(old),slow:movementSlow(old),constrain:goal=>constrainMovement(old,goal)});
+          const next=chase||m.movement.update(dt,{position:old,bounds:fieldBounds,moveSpeed:fieldBounds?FIELD_ENEMY_MOVE_SPEED:undefined,smooth:!!fieldBounds,attacker:getPlayer(),shots:getShots(),blocked:waiting,slow:movementSlow(old),constrain:goal=>constrainMovement(old,goal)});
           m.moving=Math.hypot(next[0]-old[0],next[2]-old[2])>.0001;
           m.rig.root.position.set(next[0],groundAt(next[0],next[2],old[1]-1.72),next[2]);
           if(fieldBounds)m.rig.root.rotation.y=turnToward(m.rig.root.rotation.y,next,getPlayer(),dt);

@@ -1,3 +1,5 @@
+import {ENEMY_MOVE_SPEED} from './game-pace.js';
+
 export function createRoadMonsterCombat(){
   let rest=.55,windup=0,charge=0,heading=[0,1],hit=false;
   function reset(){rest=.55;windup=charge=0;hit=false;}
@@ -27,7 +29,7 @@ export function createRoadMonsterCombat(){
       heading=facing;windup=boar ? .66 : .42;return false;
     }
     if(distance<=spec.reach*.85)return false;
-    const step=Math.min(distance,dt*spec.speed*slow);
+    const step=Math.min(distance,dt*ENEMY_MOVE_SPEED*slow);
     return move(facing[0]*step,facing[1]*step);
   }
   return {reset,update,get charging(){return charge>0||windup>0;}};

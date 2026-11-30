@@ -12,6 +12,7 @@ import {characterInkMaterial,addInkOutline} from './ink-outline.js';
 import {createCharacterMotion,REST_ARM_OPEN} from './character-motion.js';
 import {createHeroCombatMotion} from './hero-combat-motion.js';
 import {reachResidentHand} from './resident-rig-pose.js';
+import {createSwordVisual} from './sword-visual.js';
 
 let heroModelPromise;
 function loadHeroModel(){return heroModelPromise??=new GLTFLoader().loadAsync(new URL('assets/hero-ninja-reference.glb',document.baseURI).href).then(gltf=>prepareCharacterSource(gltf.scene));}
@@ -229,7 +230,8 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
     const apply=(entry,x,z)=>{if(entry)entry.bone.quaternion.copy(entry.base).premultiply(new T.Quaternion().setFromEuler(new T.Euler(x,0,z)));};
     if(!avatarPose)return;apply(avatarPose.legs[i],hip,spread);apply(avatarPose.knees[i],knee,0);apply(avatarPose.feet[i],ankle,-spread);
   }
-  let carrying=false,posedFingers=false;const combatMotion=createHeroCombatMotion();
+  let carrying=false,posedFingers=false,sword=null;const combatMotion=createHeroCombatMotion();
+  const localGrip=new T.Vector3(),bladeDirection=new T.Vector3(),bladeUp=new T.Vector3(0,1,0);
   const wristRotation=new T.Quaternion(),parentRotation=new T.Quaternion(),jointRotation=new T.Quaternion(),jointAngles=new T.Euler();
   function poseSealHand(i,sign,weight){
     const side=i===0?1:-1,wrist=avatarPose.hands[i];
@@ -304,6 +306,13 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
         upper.quaternion.slerpQuaternions(upperBefore,upper.quaternion.clone(),combatWeight);lower.quaternion.slerpQuaternions(lowerBefore,lower.quaternion.clone(),combatWeight);upper.updateWorldMatrix(true,true);
       }
     }
+    if(combat?.sword&&!carrying&&!airborne){
+      if(!sword){sword=createSwordVisual();root.add(sword);}
+      const wrist=avatarPose?.hands[1]?.bone||arms[0].hand;
+      root.worldToLocal(wrist.getWorldPosition(localGrip));sword.position.copy(localGrip);
+      sword.quaternion.setFromUnitVectors(bladeUp,bladeDirection.fromArray(combat.sword).normalize());
+      sword.visible=true;
+    }else if(sword)sword.visible=false;
     if(avatarPose){
       const sign=!carrying&&!airborne&&combat?.hands?poses[combat.pose]:null;
       if(sign||posedFingers)for(let i=0;i<2;i++)poseSealHand(i,sign,combatWeight);

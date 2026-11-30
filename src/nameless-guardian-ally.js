@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {createEncounterCreature} from './encounter-appearance.js';
 import {createGuardianPhases} from './guardian-phases.js';
+import {CHARACTER_MOVE_SPEED,ENEMY_MOVE_SPEED} from './game-pace.js';
 
 export function createNamelessGuardianAlly(scene){
  const root=new T.Group();root.name='nameless-guardian-ally';root.visible=false;scene.add(root);
@@ -33,7 +34,7 @@ export function createNamelessGuardianAlly(scene){
      const focus=field.hostile?living[0].pos:playerPosition;
      const dx=focus[0]-home.x,dz=focus[2]-home.z,distance=Math.hypot(dx,dz);
      if(distance>9){
-      const step=Math.min(distance-9,dt*7.5),from=[home.x,home.y+1.5,home.z];
+      const step=Math.min(distance-9,dt*(field.hostile?ENEMY_MOVE_SPEED:CHARACTER_MOVE_SPEED)),from=[home.x,home.y+1.5,home.z];
       const next=field.move(from,[home.x+dx/distance*step,from[1],home.z+dz/distance*step]);
       speed=dt>0?Math.hypot(next[0]-home.x,next[2]-home.z)/dt:0;
       home.set(next[0],field.ground(next[0],next[2],home.y),next[2]);

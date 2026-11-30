@@ -1,23 +1,39 @@
 export const FIELD_PATIENCE_SECONDS = 6;
+const PURSUIT_RANGE_BONUS=5,HOME_RANGE_BONUS=18,PURSUIT_HEAL_RATE=.12;
 
 export function createFieldPursuit(home,range){
-  return {home:[home.x,home.z],range,limit:range+8,left:FIELD_PATIENCE_SECONDS,active:false,returning:false};
+  return {home:[home.x,home.z],range,limit:range+HOME_RANGE_BONUS,left:FIELD_PATIENCE_SECONDS,active:false,returning:false,fighter:null};
 }
 
-export function engagePursuit(pursuit){
-  if(pursuit.returning)return false;
+export function engagePursuit(pursuit,provoked=false){
+  if(pursuit.returning){
+    if(!provoked)return false;
+    resetPursuit(pursuit);
+  }
   pursuit.active=true;
   return true;
+}
+
+export function beginPursuitReturn(pursuit,fighter=pursuit.fighter){
+  pursuit.left=0;pursuit.active=false;pursuit.returning=true;pursuit.fighter=fighter;
+}
+
+export function healRetreatingEnemy(pursuit,dt){
+  const fighter=pursuit.fighter;
+  if(pursuit.active||!fighter||fighter.hp<=0)return;
+  fighter.tick?.(dt);
+  fighter.hp=Math.min(fighter.maxHp,fighter.hp+fighter.maxHp*PURSUIT_HEAL_RATE*dt);
+  if(!pursuit.returning&&fighter.hp===fighter.maxHp)pursuit.fighter=null;
 }
 
 export function updatePursuit(pursuit,dt,enemy,hero,sees){
   if(!pursuit.active)return !pursuit.returning;
   const distance=Math.hypot(enemy.x-hero.x,enemy.z-hero.z);
-  const inside=distance<=pursuit.range&&Math.abs(enemy.y-hero.y)<3.5&&
+  const inside=distance<=pursuit.range+PURSUIT_RANGE_BONUS&&Math.abs(enemy.y-hero.y)<3.5&&
     Math.hypot(hero.x-pursuit.home[0],hero.z-pursuit.home[1])<=pursuit.limit&&sees;
   pursuit.left=Math.max(0,Math.min(FIELD_PATIENCE_SECONDS,pursuit.left+(inside?1.8:-1)*dt));
   if(pursuit.left>0)return true;
-  pursuit.active=false;pursuit.returning=true;
+  beginPursuitReturn(pursuit);
   return false;
 }
 

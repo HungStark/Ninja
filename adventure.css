@@ -512,3 +512,6 @@ body[data-journey=explore]:has(#fieldCombatHud:not([hidden])) #nearbyAction{bott
 .field-patience progress::-webkit-progress-bar { background: #3c403a; }
 .field-patience progress::-webkit-progress-value { background: #edbc68; }
 .field-patience progress::-moz-progress-bar { background: #edbc68; }
+.field-patience.recovering { width: 76px; color: #adf5c3; }
+.field-patience.recovering progress::-webkit-progress-value { background: #7ed29b; }
+.field-patience.recovering progress::-moz-progress-bar { background: #7ed29b; }
