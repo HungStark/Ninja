@@ -11,6 +11,7 @@ const profiles = {
   block: { duration: .24, shake: .025, zoom: 2, kick: .03 },
   reflect: { duration: .26, shake: .028, zoom: -3, kick: .025 },
   hit: { duration: .38, shake: .045, zoom: 3, kick: .035 },
+  sword: { duration: .26, shake: .047, zoom: 0, kick: .075 },
   defense: { duration: .25, shake: .01, zoom: -2, kick: .01 }
 };
 export class CameraImpacts {

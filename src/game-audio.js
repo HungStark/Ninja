@@ -233,6 +233,14 @@ export function createGameAudio({storage,contextFactory,android=!!(globalThis.An
     impact(element='weapon',damage=0,blocked=false,style=null){if(!canEffect('impact-'+element,.075))return;stats.impacts++;if(['boat','lightray','jacob','lightdome'].includes(style))return;const cue=spellImpactCue({element,style});if(!blocked&&cue){api.cue(cue);return;}if(!blocked&&element==='earth')return;const t=ctx.currentTime,large=damage>=70;noise(effects,t,large?.45:.13,blocked?.12:large?.26:.16,element==='ice'||element==='lightning'?3800:element==='earth'?260:1400);note(effects,blocked?740:large?80:130,t,large?.55:.15,blocked?.06:.12,'triangle',blocked?510:35);},
     shuriken(enemy=false){if(canEffect('shuriken',.09)){stats.shuriken++;noise(effects,ctx.currentTime,.13,enemy?.07:.13,3800,'bandpass',1000);note(effects,1600,ctx.currentTime,.08,enemy?.012:.025,'sine',700);}},
     dash(){if(canEffect('dash',.1)){stats.dashes++;noise(effects,ctx.currentTime,.24,.2,500,'bandpass',3500);}},
+    swordImpact(index,blocked=false){
+      if(!canEffect('sword-contact',.045))return;
+      stats.impacts++;
+      const t=ctx.currentTime,weight=(index+1)/3;
+      noise(effects,t,.055+.09*weight,blocked?.10:.15+.10*weight,blocked?5100:3000-weight*1200,'lowpass',950);
+      note(effects,blocked?670:138-weight*67,t,.09+.12*weight,blocked?.055:.07+.10*weight,
+        blocked?'triangle':'sine',blocked?410:36,.003);
+    },
     windSlash(enemy=false){
       if(!canEffect('wind-slash',0))return;
       stats.cues['wind-cut']=(stats.cues['wind-cut']||0)+1;const level=enemy?.65:1;

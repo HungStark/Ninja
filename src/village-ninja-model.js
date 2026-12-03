@@ -58,13 +58,30 @@ export function attachVillageNinja(root,profile,fallback){
     if(!lastState)lastState=motion.update(0,false,null,0,false,root.rotation.y);pose(lastState,lastTime);
     return true;
   }).catch(error=>{console.warn('Could not load village ninja GLB:',error);return false;});
-  function combatPose(attack,block,bounce){
+  function combatPose(attack,block,bounce,upperOnly=false){
     if(!bones)return;
-    apply(bones.hips,rotation(.12+attack*.16-block*.12,-attack*.28));bones.hips.position.y=hipsY+(-.10+Math.abs(bounce)*.35)/scale;
     for(let i=0;i<2;i++){
       arm(i,i===1?-.75-attack*.95-block*.45:-.85-block*.7,(i===0?-1:1)*(.22+block*.2),i===1?.8-attack*.7+block*.25:1.05+block*.25);
+    }
+    if(upperOnly)return;
+    apply(bones.hips,rotation(.12+attack*.16-block*.12,-attack*.28));bones.hips.position.y=hipsY+(-.10+Math.abs(bounce)*.35)/scale;
+    for(let i=0;i<2;i++){
       apply(bones.legs[i],rotation(i===0?-.22-attack*.2:.25+attack*.18,0,i===0?.11:-.11));apply(bones.knees[i],rotation(.25+attack*.2));
     }
+  }
+  function swordPose(frame,weight){
+    if(!bones)return null;
+    const [,lean,drop]=frame.body;
+    apply(bones.hips,rotation(lean*.44*weight,frame.hip*.53*weight));bones.hips.position.y=hipsY-drop*weight/scale;
+    apply(bones.chest,rotation(lean*.17*weight,frame.shoulder*.55*weight));
+    for(let i=0;i<2;i++){
+      const lead=i===1,hip=(lead?-.24:.19)*weight,knee=(lead?.32:.22)*weight;
+      apply(bones.legs[i],rotation(hip,0,(lead?-.09:.09)*weight));apply(bones.knees[i],rotation(knee));apply(bones.feet[i],rotation(-hip-knee));
+    }
+    const hand=bones.hands[1],wrist=root.worldToLocal(hand.getWorldPosition(new T.Vector3()));
+    const grip=wrist.lerp(new T.Vector3(...frame.grip),weight);
+    reachResidentHand(root,bones.arms[1],bones.elbows[1],hand,grip.toArray(),-1,[-.86,1.62,.14]);
+    return root.worldToLocal(hand.getWorldPosition(wrist));
   }
   function syncCombatHands(sealHands){
     if(!bones)return false;handsVisible();
@@ -75,5 +92,5 @@ export function attachVillageNinja(root,profile,fallback){
     }
     return true;
   }
-  return {ready,update,combatPose,syncCombatHands,setCombatMode(value){combat=value;handsVisible();},setInkViewport(w,h){ink.uniforms.viewport.value.set(w,h);},get loaded(){return !!visual;},get model(){return visual;},get bones(){return bones;},state:()=>lastState,dispose(){alive=false;if(!visual){ink.dispose();return;}visual.removeFromParent();const gs=new Set(),ms=new Set(),skeletons=new Set();visual.traverse(o=>{if(o.skeleton)skeletons.add(o.skeleton);if(o.geometry)gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])ms.add(m);});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());skeletons.forEach(s=>s.dispose());visual=null;ink.dispose();}};
+  return {ready,update,combatPose,swordPose,syncCombatHands,setCombatMode(value){combat=value;handsVisible();},setInkViewport(w,h){ink.uniforms.viewport.value.set(w,h);},get loaded(){return !!visual;},get model(){return visual;},get bones(){return bones;},state:()=>lastState,dispose(){alive=false;if(!visual){ink.dispose();return;}visual.removeFromParent();const gs=new Set(),ms=new Set(),skeletons=new Set();visual.traverse(o=>{if(o.skeleton)skeletons.add(o.skeleton);if(o.geometry)gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])ms.add(m);});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());skeletons.forEach(s=>s.dispose());visual=null;ink.dispose();}};
 }

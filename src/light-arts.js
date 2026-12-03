@@ -128,8 +128,8 @@ export class LightArts {
     const point=add(start,mul(dir,t)),local=new T.Vector3(...sub(point,o.center));local.applyQuaternion(o.root.quaternion.clone().invert());
     return Math.abs(local.x)<=1.1+padding&&Math.abs(local.y)<=1.4+padding?{o,point,t}:null;
   }
-  trace(owner,start,direction,walls=[],range=55,baseDamage=null,intercept){
-    const path=[],seen=new Set(),rayRange=range;let pos=[...start],dir=unit(direction),power=1,amplification=1,spectrum=0,rayOwner=owner;
+  trace(owner,start,direction,walls=[],range=55,baseDamage=null,intercept,initialSpectrum=0){
+    const path=[],seen=new Set(),rayRange=range;let pos=[...start],dir=unit(direction),power=1,amplification=1,spectrum=initialSpectrum,rayOwner=owner;
     for(let step=0;step<10&&range>EPS;step++){
       let event=null,end=add(pos,mul(dir,range));
       const terrainPoint=this.intersectTerrain?.(pos,end);if(terrainPoint)event={terrain:true,point:terrainPoint,t:dist(pos,terrainPoint)};
@@ -160,7 +160,7 @@ export class LightArts {
     }
     return path;
   }
-  hit(owner,spell,power,dir,pos,damage,victimId){return damage({owner,victimId,element:'light',style:spell.style,color:power>1?palette[2]:'#fff2bd',damage:spell.damage*power,v:dir,unreflectable:true,spectrum:power>1?7:0},pos);}
+  hit(owner,spell,power,dir,pos,damage,victimId){const spectrum=spell.spectrum|| (power>1?7:0);return damage({owner,victimId,element:'light',style:spell.style,color:spectrum?palette[2]:'#fff2bd',damage:spell.damage*power,v:dir,unreflectable:true,spectrum},pos);}
   bouncePath(dome,entry,direction,power,spectrum=power>1?7:0){
     const path=[];let pos=add(entry,mul(direction,EPS)),dir=unit(direction);
     for(let i=0;i<14;i++){
@@ -174,14 +174,18 @@ export class LightArts {
     return path;
   }
   resolve(p,actors,walls,damage,intercept){
-    p.path=this.trace(p.owner,p.pos,p.dir,walls,p.spell.range,p.spell.damage,intercept);const hitOwners=new Set();
+    p.path=this.trace(p.owner,p.pos,p.dir,walls,p.spell.range,p.spell.damage,intercept,p.spell.spectrum);const hitOwners=new Set();
     for(const leg of p.path){
       for(const victim of actors.filter(a=>a.owner!==leg.owner&&a.fighter.hp>0)){const hitKey=leg.owner+':'+(victim.id||victim.owner);
       if(victim&&!hitOwners.has(hitKey)){const along=dot(sub(victim.pos,leg.start),leg.dir),reach=dist(leg.start,leg.end);
         if(along>=0&&along<=reach&&dist(add(leg.start,mul(leg.dir,along)),victim.pos)<=actorHitRadius(victim,.67)){this.hit(leg.owner,p.spell,leg.multiplier,leg.dir,victim.pos,damage,victim.id);hitOwners.add(hitKey);}}}
       if(leg.wall)this.flash(leg.end,.3);
       if(leg.event==='mirror'&&leg.optic.hp>0){leg.optic.reflections++;this.reflections++;this.flash(leg.end,.6);}
-      if(leg.event==='dome'){const dome=leg.optic;dome.rays.push({age:0,ticks:0,power:leg.multiplier,spectrum:leg.spectrum,path:this.bouncePath(dome,leg.end,leg.dir,leg.multiplier,leg.spectrum)});this.flash(leg.end,.5);}
+      if(leg.event==='dome'){
+        const dome=leg.optic,spell=p.spell.spectrum?{...dome.spell,damage:p.spell.damage,spectrum:leg.spectrum}:dome.spell;
+        dome.rays.push({age:0,ticks:0,power:leg.multiplier,spectrum:leg.spectrum,spell,path:this.bouncePath(dome,leg.end,leg.dir,leg.multiplier,leg.spectrum)});
+        this.flash(leg.end,.5);
+      }
     }
     this.lastPaths=this.serialize(p.path);p.lastPulse=p.age;
   }
@@ -216,7 +220,7 @@ export class LightArts {
       if(o.kind==='dome')for(const actor of actors)if(actor.owner!==o.owner&&Math.hypot(actor.pos[0]-o.center[0],actor.pos[2]-o.center[2])<o.radius-.5)o.trapped.add(actor.untargetable?actor.id:actor.owner);
       if(o.kind==='dome')for(const ray of o.rays){ray.age+=step;const total=Math.floor(ray.age+1e-6);
         while(ray.ticks<total){ray.ticks++;for(const victim of actors.filter(a=>a.owner!==o.owner&&a.fighter.hp>0)){
-          if(victim&&this.domeContact(o,victim.pos).inside)this.hit(o.owner,o.spell,ray.power,[0,0,-1],victim.pos,damage,victim.id);}}}
+          if(victim&&this.domeContact(o,victim.pos).inside)this.hit(o.owner,ray.spell,ray.power,[0,0,-1],victim.pos,damage,victim.id);}}}
       if(o.life<=1e-6)this.remove(this.optics,o);
     }
     for(const p of [...this.pulses]){p.age+=dt;if(!p.ticks&&p.age+1e-6>=p.spell.chargeTime){p.ticks=1;this.resolve(p,actors,walls,damage,intercept);}if(p.age>=p.spell.chargeTime+.32)this.remove(this.pulses,p);}
@@ -266,7 +270,7 @@ export class LightArts {
       a.floor.scale.setScalar(shot.blastRadius*(1+Math.max(0,shot.age-shot.impactTime)*.4));
       for(const rung of a.stairs){rung.visible=shot.age>=shot.strikeTime&&rung.position.y>=bottom;rung.rotation.z=time*.3;}}
   }
-  status(owner){return this.optics.filter(o=>o.owner===owner).map(o=>`${{sphere:'Huyễn Quang Tinh Cầu',mirror:'Thiên Kính Phản Quang',dome:!this.domeReady(o)?'Vòm đang ghép gương':o.rays.length?`Vòm · ${o.rays.length} laser · ${o.rays.reduce((sum,r)=>sum+o.spell.damage*r.power,0)} sát thương/s`:'Vòm chờ laser'}[o.kind]} ${(!this.domeReady(o)?o.buildTime-o.age:o.life).toFixed(1)}s${o.kind==='mirror'?' · '+Math.ceil(o.hp)+' bền':''}`).join(' · ');}
+  status(owner){return this.optics.filter(o=>o.owner===owner).map(o=>`${{sphere:'Huyễn Quang Tinh Cầu',mirror:'Thiên Kính Phản Quang',dome:!this.domeReady(o)?'Vòm đang ghép gương':o.rays.length?`Vòm · ${o.rays.length} laser · ${o.rays.reduce((sum,r)=>sum+r.spell.damage*r.power,0)} sát thương/s`:'Vòm chờ laser'}[o.kind]} ${(!this.domeReady(o)?o.buildTime-o.age:o.life).toFixed(1)}s${o.kind==='mirror'?' · '+Math.ceil(o.hp)+' bền':''}`).join(' · ');}
   serialize(path){return path.map(({owner,start,end,multiplier,spectrum,event})=>({owner,start:[...start],end:[...end],multiplier,spectrum,event}));}
   state(){const optic=o=>({id:o.id,owner:o.owner,kind:o.kind,hp:o.hp??null,life:o.life,age:o.age,phase:this.domeReady(o)?'active':'assembling',buildTime:o.buildTime,panels:o.assembly?.panels.length||0,landedPanels:o.assembly?.panels.filter(p=>o.age>=p.delay+p.fallTime).length||0,trapped:[...o.trapped],center:[...o.center],normal:[...o.normal],radius:o.radius,reflections:o.reflections,rays:o.rays.map(r=>({age:r.age,ticks:r.ticks,power:r.power,spectrum:r.spectrum,path:this.serialize(r.path)}))});
     return {spheres:this.optics.filter(o=>o.kind==='sphere').map(optic),domes:this.optics.filter(o=>o.kind==='dome').map(optic),mirrors:this.optics.filter(o=>o.kind==='mirror').map(optic),pulses:this.pulses.map(p=>({owner:p.owner,age:p.age,ticks:p.ticks,path:this.serialize(p.path)})),jacobs:[...this.jacobs.keys()].map(s=>({owner:s.owner,target:[...s.target],phase:s.phase,age:s.age})),reflections:this.reflections,lastPath:this.lastPaths,preview:null};}

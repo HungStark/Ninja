@@ -6,6 +6,8 @@ import {villagerAppearance} from './villager-appearance.js';
 import {attachVillageNinja} from './village-ninja-model.js';
 import {VILLAGE_NINJA_STYLES,CRESCENT_NINJA_STYLE} from './village-ninja-style.js';
 import {crescentEmblem} from './island-occupation.js';
+import {SWORD_SWINGS,smooth} from './sword-combo.js';
+import {createSwordVisual,sampleSwordPose} from './sword-visual.js';
 
 export function ninjaProfile(look){
   const village=look.village||'nameless',seed=Array.from(look.id||'duel').reduce((s,c)=>(s*31+c.charCodeAt(0))>>>0,13),base=villagerAppearance(village,{kind:'ninja',id:look.id||'duel'});
@@ -69,7 +71,7 @@ export function createNinja(look){
     scarf=new T.Group();body.add(scarf);for(let i=0;i<2;i++){const shoulder=new T.Group(),bracer=new T.Group();arms[i].pivot.add(shoulder);base.forearms[i].add(bracer);shoulderGuards.push(shoulder);bracers.push(bracer);}
   }
   if(procedural&&profile.faction==='crescent')crescentEmblem(body);
-  let stride=0;
+  let stride=0,sword=null;
   function update(time,moving,velocity=null,dt=1/60,locomotion={}){
     base.update(time,false,null,dt);const yaw=root.rotation.y,vx=moving?(velocity?.x??Math.sin(yaw)*2):0,vz=moving?(velocity?.z??Math.cos(yaw)*2):0,speed=Math.hypot(vx,vz),weight=Math.min(1,speed/2),x=(Math.cos(yaw)*vx-Math.sin(yaw)*vz)/(speed||1),z=(Math.sin(yaw)*vx+Math.cos(yaw)*vz)/(speed||1);stride+=speed*dt*3.6;
     legs.forEach((l,i)=>{const step=Math.sin(stride+i*Math.PI)*weight;l.pivot.rotation.x=-step*z*.35;l.pivot.rotation.z=step*x*.25;});
@@ -77,12 +79,28 @@ export function createNinja(look){
     body.rotation.z=-x*weight*.035;body.rotation.x=z*weight*.025;scarf.rotation.x=Math.sin(time*2)*.025-weight*.08;
     avatar?.update(time,moving,velocity,dt,locomotion);
   }
-  function combatPose(attack=0,block=0,bounce=0){
-    body.rotation.x=.12+attack*.16-block*.12;body.rotation.y=-attack*.28;body.position.y=-.1+Math.abs(bounce)*.35;
+  function combatPose(attack=0,block=0,bounce=0,upperOnly=false){
     arms.forEach((a,i)=>{a.pivot.rotation.x=i===1?-.75-attack*.95-block*.45:-.85-block*.7;a.pivot.rotation.z=(i===0?-1:1)*(.22+block*.2);base.forearms[i].rotation.x=i===1?-.8+attack*.7-block*.25:-1.05-block*.25;});
-    legs[0].pivot.rotation.x=-.22-attack*.2;legs[1].pivot.rotation.x=.25+attack*.18;legs[0].pivot.rotation.z=.11;legs[1].pivot.rotation.z=-.11;head.rotation.y=attack*.15;
-    avatar?.combatPose(attack,block,bounce);
+    if(!upperOnly){
+      body.rotation.x=.12+attack*.16-block*.12;body.rotation.y=-attack*.28;body.position.y=-.1+Math.abs(bounce)*.35;
+      legs[0].pivot.rotation.x=-.22-attack*.2;legs[1].pivot.rotation.x=.25+attack*.18;legs[0].pivot.rotation.z=.11;legs[1].pivot.rotation.z=-.11;head.rotation.y=attack*.15;
+    }
+    avatar?.combatPose(attack,block,bounce,upperOnly);
   }
-  function dispose(){avatar?.dispose();base.dispose();mats.forEach(m=>m.dispose());}
-  return {root,profile,height:profile.height,cloth:base.cloth,hair:base.hair,arms,legs,shoulderGuards,bracers,update,combatPose,ready:trackCharacterLoad(root,profile.id==='ha-ly'?'ha-ly-simple.glb':'village-ninja.glb',avatar?.ready||Promise.resolve(false)),get modelReady(){return avatar?.loaded||false;},get model(){return avatar?.model||null;},get bones(){return avatar?.bones||null;},motionState:()=>avatar?.state(),setStoryPose:value=>avatar?.setStoryPose?.(value),setCombatMode:value=>avatar?.setCombatMode(value),syncCombatHands:hands=>avatar?.syncCombatHands(hands)||false,setInkViewport(w,h){base.setInkViewport(w,h);avatar?.setInkViewport(w,h);},dispose};
+  const swordUp=new T.Vector3(0,1,0),bladeDirection=new T.Vector3();
+  function meleePose(action){
+    if(!action){if(sword)sword.visible=false;return;}
+    if(!sword){sword=createSwordVisual();sword.name='ninja-drawn-sword';root.add(sword);}
+    const {index,age}=action,swing=SWORD_SWINGS[index],frame=sampleSwordPose(index,age);
+    const weight=smooth(age/.07)*(1-smooth((age-swing.link)/(swing.duration-swing.link)));
+    const grip=avatar?.swordPose?.(frame,weight);
+    if(grip)sword.position.copy(grip);
+    else{combatPose(weight*Math.sin(age/swing.duration*Math.PI),0,0);sword.position.fromArray(frame.grip);}
+    sword.quaternion.setFromUnitVectors(swordUp,bladeDirection.fromArray(frame.direction));sword.visible=true;
+  }
+  function dispose(){
+    if(sword){sword.removeFromParent();const materials=new Set();for(const mesh of sword.children){mesh.geometry.dispose();materials.add(mesh.material);}materials.forEach(m=>m.dispose());}
+    avatar?.dispose();base.dispose();mats.forEach(m=>m.dispose());
+  }
+  return {root,profile,height:profile.height,cloth:base.cloth,hair:base.hair,arms,legs,shoulderGuards,bracers,update,combatPose,meleePose,ready:trackCharacterLoad(root,profile.id==='ha-ly'?'ha-ly-simple.glb':'village-ninja.glb',avatar?.ready||Promise.resolve(false)),get modelReady(){return avatar?.loaded||false;},get model(){return avatar?.model||null;},get bones(){return avatar?.bones||null;},motionState:()=>avatar?.state(),setStoryPose:value=>avatar?.setStoryPose?.(value),setCombatMode:value=>avatar?.setCombatMode(value),syncCombatHands:hands=>avatar?.syncCombatHands(hands)||false,setInkViewport(w,h){base.setInkViewport(w,h);avatar?.setInkViewport(w,h);},dispose};
 }

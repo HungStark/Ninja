@@ -1,7 +1,7 @@
 import {poses} from './poses.js';
 import {sealCycle} from './seal-timing.js';
-import {SWORD_SWINGS} from './sword-combo.js';
-import {swordPose} from './sword-visual.js';
+import {SWORD_SWINGS,smooth} from './sword-combo.js';
+import {sampleSwordPose} from './sword-visual.js';
 const clamp=v=>Math.max(0,Math.min(1,v)),mix=(a,b,t)=>a+(b-a)*t;
 const rest=[{pitch:.06,spread:0,flex:.16},{pitch:.06,spread:0,flex:.16}];
 const arm=(pitch,spread,flex)=>({pitch,spread,flex});
@@ -10,20 +10,41 @@ export function createHeroCombatMotion(){
   return {
     play(kind,style=''){if(kind==='seal'){action=null;sealElapsed=0;return;}action={kind,style,age:0,duration:kind==='sword'?SWORD_SWINGS[style].duration:kind==='throw'?.24:kind==='dash'?.25:.42};},
     reset(){action=last=null;sealElapsed=sealBlend=0;},
-    update(dt,{pose=-1,ready=false,reducedMotion=false}={}){
+    update(dt,{pose=-1,ready=false,reducedMotion=false,swordMotion=null}={}){
       if(action){action.age+=dt;if(action.age>=action.duration)action=null;}
+      const active=swordMotion?{kind:'sword',style:swordMotion.index,age:swordMotion.age}:action;
       const sealing=pose>=0||ready;
       if(sealing){sealElapsed+=dt;sealBlend=Math.min(1,sealBlend+dt/.1);}else sealElapsed=sealBlend=0;
-      if(!action&&!sealing){last=null;return null;}
+      if(!active&&!sealing){last=null;return null;}
       let arms,lean=0,twist=0,drop=0,legs=null,hands=null,sword=null,phase='seal',weight=1;
-      if(action?.kind==='sword'){
-        const [grip,direction]=swordPose(action.style,action.age);
-        const swing=SWORD_SWINGS[action.style],reach=clamp(action.age/swing.contact);
-        hands=[[.48,1.69,.4],grip];sword=direction;
-        arms=[arm(-.45,-.16,.75),arm(-1.35,.1,.75)];
-        phase=action.age<swing.contact?'windup':'cut';twist=(reach-.45)*(action.style===1?-.68:.68);lean=action.style===2?.2:.08;
-        weight=1-clamp((action.age-swing.duration+.06)/.06);
-      }else if(action?.kind==='throw'){
+      let hipTwist=0,shoulderTwist=0,shift=0,feet=null;
+      if(active?.kind==='sword'){
+        const {style:index,age}=active,swing=SWORD_SWINGS[index];
+        const frame=swordMotion?.pose||sampleSwordPose(index,age,swordMotion?.entry);
+        const {grip,direction,body,hip,shoulder}=frame;
+        [twist,lean,drop,shift]=body;
+        hipTwist=hip;shoulderTwist=shoulder;
+        const offHand=index===2?[grip[0]+.10,grip[1]-.12,grip[2]-.05]:[.46,1.56+Math.max(0,grip[1]-1.4)*.55,.31-grip[0]*.18];
+        hands=[offHand,grip];sword=direction;
+        arms=[arm(-.62,-.20,.82),arm(-1.23,.13,.79)];
+        phase=age<swing.active[0]?'windup':age<=swing.active[1]?'cut':age<swing.link?'follow-through':'recover';
+        weight=swordMotion?.linked?1:1-smooth((age-swing.link)/(swing.duration-swing.link));
+        const lead=index===0?1:0,step=clamp((age-swing.move[0])/(swing.move[1]-swing.move[0]));
+        if(swordMotion?.air){
+          legs=[{hip:-.70,knee:1.24,ankle:-.34},{hip:.41,knee:1.01,ankle:-.28}];
+          lean*=.7;drop=0;shift=0;
+        }else{
+          const plant=swing.distance*smooth(step),travel=swordMotion?.travel||0;
+          const release=smooth((age-swing.contact)/(swing.duration-swing.contact));
+          feet=[0,1].map(i=>[(i===0?1:-1)*(index===2?.34:.29),
+            .13+(i===lead?Math.sin(step*Math.PI)*.13:Math.sin(release*Math.PI)*.09),
+            (i===lead?.11+plant:-.18+plant*release*.73)-travel]);
+          legs=[0,1].map(i=>{
+            const knee=(i===lead?.24:.19)+drop*1.45,hipPitch=(i===lead?-.29:.19)-drop*.4;
+            return {hip:hipPitch,knee,ankle:-hipPitch-knee};
+          });
+        }
+      }else if(active?.kind==='throw'){
         const keys=[
           {t:0,a:arm(.22,-.12,1.15),twist:-.1,phase:'draw'},
           {t:.045,a:arm(-.45,-.3,1.55),twist:-.18,phase:'draw'},
@@ -50,8 +71,12 @@ export function createHeroCombatMotion(){
         hands=[[gap,height,reach],[-gap,height,reach]];
         arms=[arm(-.55,.15,.7),arm(-.55,-.15,.7)];drop=.04;weight=sealBlend;phase=cycle.phase;
       }
-      if(reducedMotion){lean*=.3;twist*=.3;drop*=.3;}
-      last={kind:action?.kind||'seal',style:action?.style??'',age:action?.age??sealElapsed,phase,weight,arms,lean,twist,drop,legs,hands,sword,pose:hands&&!sword?pose:-1};return last;
+      if(reducedMotion){
+        lean*=sword?.55:.3;twist*=sword?.6:.3;drop*=sword?.6:.3;
+        hipTwist*=.6;shoulderTwist*=.6;shift*=.6;
+      }
+      last={kind:active?.kind||'seal',style:active?.style??'',age:active?.age??sealElapsed,phase,weight,arms,lean,twist,drop,legs,feet,hands,sword,hipTwist,shoulderTwist,shift,pose:hands&&!sword?pose:-1};
+      return last;
     },
     state:()=>last&&{...last,arms:last.arms.map(a=>({...a}))}
   };

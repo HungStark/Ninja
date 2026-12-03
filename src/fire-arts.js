@@ -3,6 +3,7 @@ import { vfxToon } from './vfx-materials.js';
 import { canvasTexture } from './materials.js';
 import {OpaqueInstanceBatch} from './opaque-instance-batch.js';
 import {addSpellModel} from './spell-models.js';
+import {createFireballVisual,createOrbitDragonVisual} from './fire-orbit-visuals.js';
 
 const forward = new T.Vector3(0, 0, -1);
 const up = new T.Vector3(0, 1, 0);
@@ -179,18 +180,17 @@ export class FireArts {
     this.sprite(g, 4.2, .32);
     return g;
   }
-  dragon() {
-    const g = new T.Group(), head = new T.Group(); g.add(head);
-    g.userData.head = head;
+  dragonHead() {
+    const head=new T.Group();
+    let jaw;
     const sculpted = addSpellModel(head, this.spellModels, 'EmberDragonHead');
     if (sculpted) {
-      g.userData.jaw = addSpellModel(head, this.spellModels, 'EmberDragonJaw');
+      jaw=addSpellModel(head, this.spellModels, 'EmberDragonJaw');
     } else {
       part(head, this.rock, this.fire, [0, .08, -.1], [1, .8, 1.1]);
       part(head, this.box, this.fire, [0, -.05, -1.1], [.95, .48, 1.2]);
       part(head, this.box, this.ink, [0, -.39, -1.05], [.8, .25, 1.18]);
-      const jaw = part(head, this.box, this.fire, [0, -.57, -1.05], [.92, .18, 1.25]);
-      g.userData.jaw = jaw;
+      jaw = part(head, this.box, this.fire, [0, -.57, -1.05], [.92, .18, 1.25]);
       for (const side of [-1, 1]) {
         const eye = part(head, this.sphere, this.hot, [side * .82, .27, -.64], [.15, .13, .28]);
         eye.rotation.z = side * -.35;
@@ -209,6 +209,14 @@ export class FireArts {
         }
       }
     }
+    return {head,jaw,sculpted};
+  }
+  orbitDragon(){
+    return createOrbitDragonVisual(this.spellModels.get('EmberOrbitDragon'));
+  }
+  dragon() {
+    const g=new T.Group(),{head,jaw,sculpted}=this.dragonHead();
+    g.add(head);g.userData.head=head;g.userData.jaw=jaw;
     const segments = [];
     for (let j = 0; j < 26; j++) {
       const segment = new T.Group(), size = .82 * (1 - j / 29); g.add(segment);
@@ -449,17 +457,17 @@ export class FireArts {
       if (art.cloud) { this.disposeGroup(art.cloud.g); art.cloud.material.dispose(); }
       this.shots.delete(shot);
     }
-    let orbCount=0;for(const shot of live)if(shot.style!=='dragon'&&shot.style!=='meteor')orbCount++;
+    let orbCount=0;for(const shot of live)if(!shot.orbitOrb&&shot.style!=='dragon'&&shot.style!=='meteor')orbCount++;
     this.orbBatch.begin(orbCount);let orbIndex=0;
     for (const shot of live) {
       let art = this.shots.get(shot);
       if (!art) {
-        const g = shot.style === 'dragon' ? this.dragon() : shot.style === 'meteor' ? this.meteor() : this.orb(shot.style === 'volley');
+        const g = shot.orbitOrb?createFireballVisual(false):shot.style === 'dragon' ? this.dragon() : shot.style === 'meteor' ? this.meteor() : this.orb(shot.style === 'volley');
         this.scene.add(g); art = { g, marker: shot.style === 'meteor' ? this.marker(shot) : null,
           cloud: shot.style === 'meteor' ? this.meteorCloud(shot) : null }; this.shots.set(shot, art);
       }
       const g = art.g;
-      g.position.fromArray(shot.p); g.scale.setScalar(shot.size);
+      g.position.fromArray(shot.p); g.scale.setScalar(shot.orbitOrb?1:shot.size);
       if (shot.style === 'meteor' && shot.phase === 'sky') g.scale.multiplyScalar(1 + .35 * Math.max(0, 1 - shot.preludeAge / shot.skyTime));
       g.quaternion.setFromUnitVectors(forward, this.direction.fromArray(shot.v).normalize());
       if (shot.phase === 'staged') {

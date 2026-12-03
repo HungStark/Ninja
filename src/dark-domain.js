@@ -13,7 +13,7 @@ export const SHADOW_CHARGE={windup:.3,dogSpeed:26,bullSpeed:24};
 export class DarkDomain {
   constructor(world,reducedMotion=false) {
     this.world=world;this.scene=world.scene;this.reducedMotion=reducedMotion;
-    this.active=false;this.transition=null;this.life=0;this.clones=[];this.projectiles=new Map();this.ripples=[];this.serial=0;this.bindings=[];this.dives=[];this.recoveries=[];
+    this.active=false;this.transition=null;this.life=0;this.clones=[];this.projectiles=new Map();this.ripples=[];this.serial=0;this.bindings=[];this.dives=[];this.recoveries=[];this.summoning=[];
     this.group=new T.Group();this.group.name='BlackInkDomain';this.group.visible=false;this.scene.add(this.group);
     this.overlay=document.getElementById('darkEyelids');
     this.header=document.querySelector('.header-center');this.headerText=this.header.innerHTML;
@@ -75,7 +75,7 @@ export class DarkDomain {
   }
   switchEnvironment(ink) {
     this.active=ink;this.group.visible=ink;this.intro.setActive(ink);if(!ink)this.floor.visible=false;document.body.classList.toggle('dark-domain',ink);
-    if(!ink){this.clearDomainArts();for(const c of [...this.clones])if(c.mode==='respawning')this.removeClone(c);this.header.innerHTML=this.headerText;}
+    if(!ink){this.clearDomainArts();this.header.innerHTML=this.headerText;}
   }
   advance(dt,time) {
     this.clock.value=time;this.intro.uniforms.uDomainTime.value=this.reducedMotion?0:time;
@@ -156,10 +156,34 @@ export class DarkDomain {
     root.position.fromArray(clone.p);body.position.y=-1.5;
     this.clones.push(clone);this.splash(p);return clone;
   }
-  commandable(owner){return this.clones.filter(c=>c.owner===owner&&!['respawning','carried','windup'].includes(c.mode));}
-  cloneCount(owner){return this.clones.filter(c=>c.owner===owner).length;}
-  upgradable(owner){return this.clones.filter(c=>c.owner===owner&&c.form==='dog');}
-  canSummon(owner,max=4){return this.cloneCount(owner)<max||this.upgradable(owner).length>0;}
+  commandable(owner){return this.clones.filter(c=>c.owner===owner&&!['carried','windup','charging'].includes(c.mode));}
+  cloneCount(owner){return this.clones.filter(c=>(c.summonerOwner??c.owner)===owner&&!c.domain).length;}
+  canSummon(owner,max=4){return this.cloneCount(owner)<max;}
+  summonClone(owner,position,target,spell,slot,fighter,domain=null){
+    const clone=this.makeClone(owner,position,target,spell,slot);
+    clone.summonerOwner=owner;clone.summonerFighter=fighter;clone.domain=domain;
+    if(Math.random()<.5)this.configureBull(clone,spell);
+    return clone;
+  }
+  startSummoning(owner,fighter,spell,position,region=null){
+    this.summoning=this.summoning.filter(item=>item.owner!==owner);
+    this.summoning.push({owner,fighter,spell,center:region?.center||[...position],radius:region?.radius||12,region,elapsed:0,next:3});
+  }
+  advanceSummoning(dt,fighters){
+    this.summoning=this.summoning.filter(d=>d.fighter.hp>0&&(d.region?d.region.life>0:this.active||this.transition?.destination==='ink'));
+    for(const clone of [...this.clones])if(clone.domain&&!this.summoning.includes(clone.domain))this.removeClone(clone);
+    if(!this.usable)return;
+    for(const domain of this.summoning){
+      domain.elapsed+=dt;
+      while(domain.elapsed+1e-7>=domain.next){
+        domain.next+=3;
+        const angle=Math.random()*Math.PI*2,radius=Math.sqrt(Math.random())*(domain.radius-1);
+        const position=[domain.center[0]+Math.cos(angle)*radius,domain.center[1],domain.center[2]+Math.sin(angle)*radius];
+        const target=fighters.find(a=>a.owner!==domain.owner&&a.fighter.hp>0)?.pos||domain.center;
+        this.summonClone(domain.owner,position,target,domain.spell,null,domain.fighter,domain);
+      }
+    }
+  }
   makeElephant(parent){
     const body=new T.Group();parent.add(body);
     if (addSpellModel(body,this.world.spellModels,'UmbralElephant')) {
@@ -189,7 +213,7 @@ export class DarkDomain {
     this.mesh(body,'cylinder',this.elephantMaterial,[0,1.08,-1.24],[.055,.80,.055]).rotation.x=.14;
     this.summonMarks(body,'elephant');return body;
   }
-  upgradeClone(c,spell){
+  configureBull(c,spell){
     const body=c.body;body.clear();
     if (!addSpellModel(body,this.world.spellModels,'UmbralBull')) {
       this.mesh(body,'sphere',this.summonMaterial,[0,.99,-.13],[.55,.49,.86]);
@@ -232,11 +256,7 @@ export class DarkDomain {
   cast(spell,owner,pos,dir,target,fighter,victim) {
     if(this.transition||(spell.requiresDomain&&!this.usableAt(pos)))return false;
     if(spell.style==='shadowclone'){
-      if(this.cloneCount(owner)>=spell.maxClones){
-        const dogs=this.upgradable(owner).slice(0,2);for(const dog of dogs)this.upgradeClone(dog,spell);return dogs.length>0;
-      }
-      // Reserve slots for the spell's cap, including clones waiting to resurface.
-      const slots=[1,0,2,...Array.from({length:Math.max(0,spell.maxClones-3)},(_,i)=>i+3)].filter(slot=>!this.clones.some(c=>c.owner===owner&&c.rowSlot===slot));
+      const slots=[1,0,2,...Array.from({length:Math.max(0,spell.maxClones-3)},(_,i)=>i+3)].filter(slot=>!this.clones.some(c=>(c.summonerOwner??c.owner)===owner&&!c.domain&&c.rowSlot===slot));
       const count=Math.min(spell.cloneCount,spell.maxClones-this.cloneCount(owner),slots.length);
       if(count<=0)return false;
       const forward=new T.Vector3(victim.pos[0]-pos[0],0,victim.pos[2]-pos[2]).normalize(),right=new T.Vector3(-forward.z,0,forward.x);
@@ -244,7 +264,7 @@ export class DarkDomain {
       const center=new T.Vector3(pos[0],0,pos[2]).lerp(new T.Vector3(victim.pos[0],0,victim.pos[2]),.25);
       for(const slot of slots.slice(0,count)){
         const p=center.clone().addScaledVector(right,(slot-1)*2.2);
-        const clone=this.makeClone(owner,p.toArray(),victim.pos,spell,slot);clone.summonerOwner=owner;clone.summonerFighter=fighter;
+        this.summonClone(owner,p.toArray(),victim.pos,spell,slot,fighter);
       }
     }else if(spell.style==='shadowcommand'){
       if(!victim||victim.fighter.hp<=0)return false;
@@ -280,6 +300,7 @@ export class DarkDomain {
     c.mode='carried';c.age=0;c.body.visible=true;c.body.position.y=0;this.splash(c.p);
   }
   updateClones(dt,time,fighters,strike,crush,intercept=()=>false,block=()=>false,redirect=()=>false) {
+    this.advanceSummoning(dt,fighters);
     for(const c of [...this.clones]) {
       if(!this.clones.includes(c))continue;
       c.age+=dt;const attacking=['windup','charging'].includes(c.mode),opponent=fighters.find(f=>!f.untargetable&&f.owner!==c.owner&&!(f.fighter.hp<=0)&&(!attacking||(f.id??f.owner)===c.targetId));
@@ -293,11 +314,6 @@ export class DarkDomain {
         c.root.position.fromArray(c.p);c.root.rotation.y=Math.atan2(wave.normal[0],wave.normal[2]);c.body.position.y=.25+Math.sin(c.age*9)*.15;
         if(dist<=step+.001){c.p=[...target];c.home=[...target];c.root.position.fromArray(c.p);c.body.position.y=0;c.mode='idle';c.age=0;c.waveCarry=null;this.splash(c.p);}
         continue;
-      }
-      if(c.mode==='respawning'){
-        if(!(this.regions?this.usableAt(c.home):this.active)){this.removeClone(c);continue;}
-        if(c.age>=.7){c.mode='rising';c.age=0;c.p=[...c.home];c.body.visible=true;this.splash(c.home);}
-        else continue;
       }
       if(c.mode==='rising'&&c.age>=.45){c.mode='idle';c.age=0;}
       if(c.mode==='windup'){
@@ -341,8 +357,7 @@ export class DarkDomain {
   // Only a summon's own attack consumes it; incoming damage never does.
   destroyClone(c){
     this.splash(c.p);
-    if(this.regions?this.usableAt(c.p):this.active){c.owner=c.summonerOwner??c.owner;c.reflected=false;c.mode='respawning';c.age=0;c.p=[...c.home];c.root.position.fromArray(c.p);c.body.visible=false;}
-    else this.removeClone(c);
+    this.removeClone(c);
   }
   updateDomainArts(dt,fighters,crush,intercept=()=>false){
     for(const b of [...this.bindings]){
@@ -404,7 +419,7 @@ export class DarkDomain {
       if(r.age>=.8){r.ring.removeFromParent();this.ripples.splice(i,1);}}
   }
   removeClone(c){c.root.removeFromParent();const i=this.clones.indexOf(c);if(i>=0)this.clones.splice(i,1);}
-  clearClones(){for(const c of [...this.clones])this.removeClone(c);for(const g of this.projectiles.values())g.removeFromParent();this.projectiles.clear();for(const r of this.ripples)r.ring.removeFromParent();this.ripples=[];}
+  clearClones(){this.summoning=[];for(const c of [...this.clones])this.removeClone(c);for(const g of this.projectiles.values())g.removeFromParent();this.projectiles.clear();for(const r of this.ripples)r.ring.removeFromParent();this.ripples=[];}
   reset(){this.regions=null;this.permanent=false;this.transition=null;this.life=0;this.blink=0;this.blinkPhase='idle';this.intro.reset();this.switchEnvironment(false);this.clearClones();this.updateSubmergeView(0,1.72);this.overlay.classList.remove('blinking');this.overlay.style.setProperty('--lid',0);}
   state(){return {active:this.active,permanent:!!this.permanent,usable:this.usable,life:this.life,blink:this.blink||0,phase:this.blinkPhase||'idle',intro:this.intro.state(),environmentHidden:this.world.environment.every(o=>!o.visible),clones:this.clones.map(c=>({id:c.id,owner:c.owner,form:c.form,legs:c.limbs.length,damage:c.damage,rowSlot:c.rowSlot,mode:c.mode,position:[...c.p],home:[...c.home],age:c.age})),bindings:this.bindings.map(b=>({owner:b.owner,victim:b.victim?.owner||null,form:'elephant',phase:b.phase,position:[...b.p],elephantPosition:b.elephant.position.toArray(),life:b.life,age:b.age,fallTime:b.fallTime,duration:b.duration,impactDone:b.impactDone,sink:b.sink})),dives:this.dives.map(d=>({owner:d.owner,life:d.life,age:d.age,sink:d.sink})),depth:{player:this.depth('player'),enemy:this.depth('enemy')},projectiles:this.projectiles.size};}
 }

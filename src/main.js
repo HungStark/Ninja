@@ -1,6 +1,10 @@
 import {createRoadMonsterCombat} from './road-monster-combat.js';
-import {createSwordCombo,SWORD_REACH} from './sword-combo.js';
-import {createSwordVisual,swordPose} from './sword-visual.js';
+import {createReworkedSpells} from './reworked-spells.js';
+import {createWindWardVisual} from './wind-ward-visual.js';
+import {bladeTouches,createSwordCombo,SWORD_REACH,SWORD_SWINGS,swordStep} from './sword-combo.js';
+import {createSwordVisual,sampleSwordPose,swordPose} from './sword-visual.js';
+import {createSwordTrails} from './sword-trails.js';
+import {airSwordFrame} from './air-sword.js';
 import {ROAD_MONSTERS} from './road-monsters.js';
 import {createNinjaTelegraphs} from './ninja-telegraphs.js';
 import {COMBAT_PREDICTION_LAYER} from './combat-warning-vfx.js';
@@ -16,6 +20,7 @@ import {PRACTICE_CHARACTER_SCALE,actorHitRadius} from './combat-size.js';
 import {captureVolleyAim,refreshVolleyLaunchTarget} from './fire-volley-targeting.js';
 import {selectShurikenTarget,steerShuriken} from './shuriken-targeting.js';
 import {spellAimShape} from './spell-aim-shape.js';
+import {spellDescription} from './spell-descriptions.js';
 import {setupDesktopBattleLayout} from './desktop-battle-layout.js';
 import {createPracticeOpponentPicker,practiceOpponentEncounter} from './practice-opponent.js';
 import {createPracticeOverhead,clampGuardianMovement,clampPracticeActorPoint,practiceMovementBounds,stepPracticePoint,PRACTICE_MOVE_SPEED,PRACTICE_ARENA} from './practice-overhead.js';
@@ -29,6 +34,7 @@ import {gameAudio} from './game-audio.js';
 import {setupAudioSettings} from './audio-settings.js';
 import {createNamelessGuardianAlly} from './nameless-guardian-ally.js';
 import {createEncounterSquad} from './encounter-squad.js';
+import {createNinjaMelee,NINJA_MELEE_SPACING} from './ninja-melee.js';
 import {createGuardianPhases} from './guardian-phases.js';
 import {createEnemyMovement,turnToward} from './enemy-movement.js';
 import {createDashBoost,STEP_DISTANCE,STEP_DURATION,DASH_DISTANCE,DASH_DURATION,DASH_MANA_COST} from './dash-boost.js';
@@ -38,6 +44,8 @@ import * as T from "three";
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import domainModelBytes from '../assets/spell-domain-models.glb';
 import spellModelBytes from '../assets/spell-models.glb';
+import orbitDragonBytes from '../assets/ember-orbit-dragon.glb';
+import windWardBytes from '../assets/wind-ward.glb';
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
@@ -105,11 +113,13 @@ async function main() {
   renderer.info.autoReset = false;
   const world=createWorld();
   const modelLoader=new GLTFLoader();
-  const [hands,domainAsset,spellAsset]=await Promise.all([
+  const [hands,domainAsset,spellAsset,orbitDragonAsset,windWardAsset]=await Promise.all([
     createHands(),modelLoader.parseAsync(domainModelBytes.buffer,''),modelLoader.parseAsync(spellModelBytes.buffer,''),
+    modelLoader.parseAsync(orbitDragonBytes.buffer,''),modelLoader.parseAsync(windWardBytes.buffer,''),
   ]);
   const domainModels=new Map(domainAsset.scene.children.map(model=>[model.name,model]));
-  const spellModels=new Map(spellAsset.scene.children.map(model=>[model.name,model]));
+  const spellModels=new Map([...spellAsset.scene.children,...orbitDragonAsset.scene.children,...windWardAsset.scene.children]
+    .map(model=>[model.name,model]));
   const practiceHandInset=createPracticeHandInset(renderer,hands);
   const scene = new T.Group();
   scene.name='combat-actors-and-effects';world.scene.add(scene);
@@ -157,7 +167,8 @@ async function main() {
   const reactionPosition = new T.Vector3(), reactionRotation = new T.Quaternion(), reactionEuler = new T.Euler();
   const renderTarget = new T.WebGLRenderTarget(innerWidth, innerHeight, { type: T.HalfFloatType, samples: 4 });
   const composer = new EffectComposer(renderer, renderTarget);
-  composer.addPass(new RenderPass(world.scene, camera3d));
+  const worldRenderPass=new RenderPass(world.scene,camera3d);
+  composer.addPass(worldRenderPass);
   const handsPass = new RenderPass(hands.scene, handCamera);
   handsPass.clear = false;
   handsPass.clearDepth = true;
@@ -207,16 +218,26 @@ async function main() {
   const phaseTitle=document.createElement('div');phaseTitle.id='guardianPhaseTitle';phaseTitle.hidden=true;document.body.append(phaseTitle);
   const cinematicActive=()=>battleIntro.active||guardianPhases.transitioning;
   let guardianAnchor=null;
-  function guardianPhaseChanged(phase){ninjaWarnings.clear();
+  function guardianPhaseChanged(phase){ninjaWarnings.clear();enemyMelee.reset();
     const boss=activeBoss();if(!boss)return;bossEnraged=phase>1;aiRules=createOpponentRules(GameRules,boss,phase);aiRules.spells=aiRules.spells.map(s=>phase===3?{...empowerDarkGuardian(s),cost:opponentStage(boss,phase).infiniteMana?0:s.cost}:s);aiSpell=null;aiStep=0;enemyPose=-1;aiTimer=2;
     if(!fieldBattle())opponent.group.position.copy(world.opponentSpawn);guardianAnchor=opponent.group.position.clone();opponent.setAppearance({...boss,guardianForm:guardianPhases.form},fieldBattle()?adventure.world.opponentGuardian(adventure.encounter):null);
     for(const a of [...windArts.airborne])if(a.victim==='enemy')windArts.release(a,false);
-    if(phase===3){if(fieldBattle())activateFieldDomain('enemy',enemyPos(),spells.find(s=>s.style==='domain').duration);else darkDomain.sustain('enemy');}
+    if(phase===3){
+      const pos=enemyPos(),summon=empowerDarkGuardian(spells.find(s=>s.id==='dark-orb'));
+      if(fieldBattle()){
+        const region=openFieldZone('domain','enemy',pos,spells.find(s=>s.style==='domain').duration);
+        if(darkDomain.beginRegional(region))darkDomain.startSummoning('enemy',enemy,summon,pos,region);
+      }else{
+        darkDomain.sustain('enemy');
+        darkDomain.startSummoning('enemy',enemy,summon,pos);
+      }
+    }
     $('enemyElement').textContent=(phase===2?boss.guardianName||boss.name:boss.name)+' · PHASE '+phase+'/'+boss.phases+' · '+(phase===2?'HỘ VỆ THỨC TỈNH':phase===3?'NHÂN THÚ HỢP NHẤT':'DẠNG NGƯỜI');
   }
   function checkGuardianDefeat(){
     reviveByPhoenix();
     if(!activeBoss()||enemy.hp>0||!guardianPhases.beginTransition(enemy,opponent.group.position.toArray()))return false;
+    resetSwordCombat();
     ninjaWarnings.clear();shots.length=salvos.length=0;heldStepSources.clear();dashBoost.cancelDash();moveTargetX=camera.p[0];moveDirection=0;aiSpell=null;aiRules.clear();enemyPose=-1;stopSpellVoice();clearDragonView();clearMeteorView();clearWindView();clearEarthView();clearWaveView();
     // The new phase starts with a clean arena; player HP, mana, seals and cooldowns survive.
     earthArts.reset(walls);windArts.reset();lightArts.reset();natureArts.resetForPhase(walls);waterBubbles.reset();if(!fieldZones.arena()||fieldZones.arena().style!=='domain')darkDomain.reset();clearFieldZones(zone=>isDomainSpell(zone.style));effects.reset();walls.length=fields.length=particles.length=0;
@@ -247,13 +268,15 @@ async function main() {
 
   const squad=createEncounterSquad(scene,{GameRules,Fighter,keys,random:rand,getPlayer:playerPos,getShots:()=>shots,
     constrainMovement:(old,goal)=>practiceActorPoint('enemy',lightArts.constrainMovement('enemy',old,earthArts.move(old,goal)),old),movementSlow:p=>earthArts.slowAt(p[0],p[2])*lightArts.slowAt('enemy',p)*natureArts.slowAt('enemy',p),
-    isCasting:id=>ninjaWarnings.pending(id),
+    isCasting:id=>ninjaWarnings.pending(id)||flightOffsets.has(id),movementSpeed:(fighter,base)=>revisedArts.speed(fighter,base),
+    lift:id=>windArts.heightFor(id)+(flightOffsets.get(id)?.height||0),
     pursue:(dt,id,position,visible)=>chaseFieldEnemy(dt,id,position,visible),
     seesPlayer:p=>!fieldBattle()||adventure.world.vision.sees(p,adventure.world.hero.root.position),
     bounds:p=>fieldBattle()?combatMovementBounds('enemy',p):null,
     groundAt:(x,z,y)=>fieldBattle()?adventure.world.combatFloor(x,z,y):y,
+    preferMelee:()=>!!adventure.encounter?.pursuit,meleeClear:clearNinjaMelee,meleeHit:impactNinjaMelee,
     launch:(member,spell,pos,dir)=>launch(spell,'enemy',pos,dir,{...member.profile,actorId:member.id,fighter:member.fighter}),
-    throwWeapon:(member,weapon,pos,dir)=>{const before=shots.length;launchShuriken('enemy',weapon,pos,dir,member.profile);for(const shot of shots.slice(before))shot.sourceId=member.id;}
+    throwWeapon:(member,weapon,pos,dir)=>{const before=shots.length;launchShuriken('enemy',weapon,pos,dir,{...member.profile,fighter:member.fighter});for(const shot of shots.slice(before))shot.sourceId=member.id;}
   });
   const campaignAlly=createCampaignAlly(scene),campaignAllyHud=document.createElement('div');campaignAllyHud.id='campaignAllyHud';campaignAllyHud.hidden=true;document.body.append(campaignAllyHud);let campaignAllyHudValue='';
   const guardianAlly=createNamelessGuardianAlly(scene),guardianSupports=[],allyHud=document.createElement('div');allyHud.id='guardianAllyHud';allyHud.hidden=true;document.body.append(allyHud);
@@ -321,65 +344,207 @@ async function main() {
     return adventure.world.pointerActor(x,y,canvas,targets);
   }
   const swordCombo=createSwordCombo();
-  let swordApproachDelay=0,firstPersonSword=null;
-  function cancelFieldSword(){
+  const swordTrails=createSwordTrails(scene),swordCamera=new CameraImpacts(),swordReactions=new Map(),flightOffsets=new Map();
+  const combatRenderCamera=new T.PerspectiveCamera(),swordKick=new T.Vector3(),swordRotation=new T.Quaternion(),swordEuler=new T.Euler();
+  const directionalSword={id:'sword-direction'};
+  let swordApproachDelay=0,firstPersonSword=null,swordStop=0,airSword=null;
+  const swordMotion=()=>airSword||swordCombo.motion();
+  function cancelSword(){
     const {active,pending}=swordCombo.state();
-    if(pending!==null)adventure.stopFieldPath();
-    if(active)adventure.world.hero.resetCombat();
+    if(fieldActions()){
+      if(pending!==null)adventure.stopFieldPath();
+      if(active)adventure.world.hero.resetCombat();
+    }else if(active)playerAvatar.resetMotion();
     swordCombo.reset();
     swordApproachDelay=0;
+  }
+  function resetSwordCombat(){
+    cancelSword();swordStop=0;swordTrails.reset();swordCamera.reset();
+    for(const id of swordReactions.keys()){
+      const root=id==='primary'?opponent.group:squad.root(id);
+      if(root){root.rotation.x=0;root.rotation.z=0;}
+    }
+    swordReactions.clear();
+    airSword=null;flightOffsets.clear();
+    adventure?.world.endCombatFlight();
   }
   function attackFieldEnemy(actor,shuriken=false){
     if(!actor)return;
     if(actor.pursuit?.returning&&!ensureRoamingCast())return;
     if(paused||won||cinematicActive())return;
     mobileTargetId=actor.id;
-    if(shuriken){cancelFieldSword();throwPlayerShuriken(actor);}
+    if(shuriken&&!revisedArts.charges(player)){cancelSword();throwPlayerShuriken(actor);}
     else {swordCombo.request(actor.id);swordApproachDelay=0;adventure.stopFieldPath();}
     updateFieldHud();
   }
-  function updateFieldSword(dt){
+  function updateSword(dt){
     const state=swordCombo.state();
     if(!state.active&&state.pending===null){swordCombo.update(dt);return;}
-    if(cinematicActive()||player.controlTime>0||natureArts.buried('player')||earthArts.captured('player')||darkDomain.transition||adventure.world.riding||
-      fieldDash.state().dashing>0||!adventure.world.physicsState().grounded){cancelFieldSword();return;}
-    swordApproachDelay=Math.max(0,swordApproachDelay-dt);
-    function target(id){
-      const actor=fieldBattle()?selectableEnemies().find(a=>a.id===id):retreatingEnemies().find(a=>a.id===id);
-      return actor&&actor.fighter.hp>0&&!natureArts.hidden('enemy',actor.pos)&&(id!=='primary'||guardianPhases.lockable())?actor:null;
+    const field=fieldActions();
+    if(airSword||cinematicActive()||player.controlTime>0||natureArts.buried('player')||earthArts.captured('player')||darkDomain.transition||
+      (field?adventure.world.riding||fieldDash.state().dashing>0||!adventure.world.physicsState().grounded:dashBoost.state().dashing>0)){
+      cancelSword();return;
     }
-    const distance=actor=>Math.hypot(actor.pos[0]-camera.p[0],actor.pos[2]-camera.p[2]);
+    swordApproachDelay=Math.max(0,swordApproachDelay-dt);
+    const candidates=()=>(roamingCast()?retreatingEnemies():selectableEnemies()).filter(actor=>
+      actor.fighter.hp>0&&!natureArts.hidden('enemy',actor.pos)&&(actor.id!=='primary'||guardianPhases.lockable()));
+    const distance=actor=>{const from=playerPos();return Math.hypot(actor.pos[0]-from[0],actor.pos[2]-from[2]);};
     const reach=actor=>SWORD_REACH+actorHitRadius(actor);
-    const reachable=actor=>distance(actor)<=reach(actor)&&Math.abs(actor.pos[1]-playerPos()[1])<Math.max(1.65,(actor.height||3)*.55);
+    const meleeReachable=actor=>distance(actor)<=reach(actor)&&Math.abs(actor.pos[1]-playerPos()[1])<Math.max(1.65,(actor.height||3)*.55);
+    const target=id=>id===directionalSword.id?directionalSword:candidates().find(a=>a.id===id);
+    const reachable=actor=>actor===directionalSword||meleeReachable(actor)||(revisedArts.charges(player)>0&&distance(actor)<=revisedArts.swordRange);
+    const facingActor=actor=>vnorm([actor.pos[0]-playerPos()[0],0,actor.pos[2]-playerPos()[2]]);
     swordCombo.update(dt,{target,reachable,approach(actor){
       if(swordApproachDelay>0)return true;
       swordApproachDelay=.2;
       const [x,,z]=actor.pos,d=distance(actor);
       if(d<.3)return false;
-      const gap=Math.min(reach(actor)-.65,d*.65);
+      const gap=Math.min(reach(actor)-.80,d*.60);
       return adventure.moveOnGround([x+(camera.p[0]-x)*gap/d,z+(camera.p[2]-z)*gap/d])||adventure.moveOnGround([x,z]);
     },start(action,actor){
-      adventure.stopFieldPath();
-      const delta=vsub(actor.pos,playerPos());
-      action.facing=vnorm([delta[0],0,delta[2]]);
+      const cursor=aim(),cameraForward=[-Math.sin(camera.yaw),0,-Math.cos(camera.yaw)];
+      const direction=actor===directionalSword?vnorm([cursor[0],0,cursor[2]]):facingActor(actor);
+      action.facing=Math.hypot(direction[0],direction[2])>.001?direction:cameraForward;
+      action.travel=0;
+      action.ranged=actor!==directionalSword&&distance(actor)>reach(actor);
       activePose=-1;poseAge=0;
-      playFieldAction('sword',action.index,action.facing);
-      gameAudio.windSlash();
-    },hit(action){
-      const actor=target(action.id),origin=playerPos();
-      if(!actor||!reachable(actor))return;
-      const delta=vsub(actor.pos,origin),direction=vnorm([delta[0],0,delta[2]]);
-      if(distance(actor)>.1&&dot(direction,action.facing)<.45)return;
-      const end=[actor.pos[0],origin[1]+clamp(delta[1],-.65,.65),actor.pos[2]];
-      if(traceCombatTerrain(origin,end,.06))return;
-      const shot={owner:'player',element:'weapon',style:'sword',damage:action.swing.damage,victimId:actor.id,v:direction,
-        unreflectable:true,old:origin,p:end,size:.12,color:'#dce7ef'};
-      if(crossWalls(shot,walls,intersectFireWall,(wall,point,result)=>wallImpact(wall,point,result,shot)))return;
-      impact(shot,actor.pos);
+      if(field)adventure.stopFieldPath();
+      poseSwordAvatar(action);
+    },sample(action,from,to){
+      const {swing,facing}=action,targets=candidates();
+      if(!action.ranged){
+        const closest=targets.filter(a=>dot(facingActor(a),facing)>.5).reduce((d,a)=>Math.min(d,distance(a)),Infinity);
+        const step=Math.min(swordStep(swing,to)-swordStep(swing,from),Math.max(0,closest-.87));
+        if(step>1e-5)action.travel+=moveSwordStep(facing,step)/characterScale();
+      }
+      const blade=poseSwordAvatar(action);
+      if(from<swing.contact&&to>=swing.contact){
+        gameAudio.windSlash();
+        const actor=action.id===directionalSword.id?null:target(action.id),origin=playerPos();
+        revisedArts.useSword(player,{owner:'player',pos:origin},actor?vnorm(vsub(actor.pos,origin)):facing);
+      }
+      if(!blade)return;
+      const oldBlade=action.blade||blade;
+      action.blade=blade;
+      if(to>=swing.active[0]-.03&&from<swing.active[1]+.08)swordTrails.sample(action.serial,blade,swing.trail);
+      if(!action.groundHit&&swing.ground&&to>=swing.ground[0]&&from<=swing.ground[1]){
+        const [x,y,z]=blade.tip,ground=earthArts.heightAt(x,z);
+        if(y<ground+.08&&oldBlade.tip[1]>=ground-.12){
+          action.groundHit=true;swordGroundImpact([x,ground,z],facing);
+        }
+      }
+      if(to>=swing.active[0]&&from<=swing.active[1])for(const enemyActor of targets)sweepSwordTarget(action,oldBlade,blade,enemyActor);
+      if(action.stopped){action.stopped=false;return false;}
     }});
-    if(state.pending!==null&&!swordCombo.state().active&&swordCombo.state().pending===null)adventure.stopFieldPath();
+    if(field&&state.pending!==null&&!swordCombo.state().active&&swordCombo.state().pending===null)adventure.stopFieldPath();
+  }
+  function poseSwordAvatar(motion){
+    motion.pose=sampleSwordPose(motion.index,motion.age,motion.entry);
+    const yaw=Math.atan2(motion.facing[0],motion.facing[2]);
+    if(fieldActions()){
+      const hero=adventure.world.hero;
+      hero.root.rotation.y=yaw;
+      hero.update(animationTime,false,null,0,false,{swordMotion:motion,reducedMotion});
+      return hero.swordBlade();
+    }
+    const origin=playerPos();
+    playerAvatar.group.position.set(origin[0],origin[1]-1.72,origin[2]);
+    playerAvatar.group.rotation.y=yaw;
+    playerAvatar.poseSword(motion,animationTime,reducedMotion);
+    return playerAvatar.swordBlade();
+  }
+  function moveSwordStep(dir,distance){
+    const from=playerPos();
+    const goal=practiceActorPoint('player',earthArts.move(from,vadd(from,vmul(dir,distance))),from);
+    if(traceCombatTerrain(from,goal,.28))return 0;
+    setEarthActorPosition('player',goal);
+    const after=playerPos();
+    return Math.max(0,dot(vsub(after,from),dir));
+  }
+  function sweepSwordTarget(action,previous,blade,actor){
+    if(action.hitIds.has(actor.id))return;
+    const [x,y,z]=actor.pos,scale=actor.hitboxScale||1;
+    const bottom=[x,y-1.15*scale,z],top=[x,y+.68*scale,z];
+    if(!bladeTouches(previous,blade,bottom,top,actorHitRadius(actor)+.14))return;
+    const point=[x,clamp(blade.tip[1],bottom[1],top[1]),z];
+    const origin=playerPos(),v=vnorm([x-origin[0],0,z-origin[2]]);
+    if(traceCombatTerrain(blade.base,point,.065))return;
+    action.hitIds.add(actor.id);
+    const shot={owner:'player',element:'weapon',style:'sword',damage:action.swing.damage,victimId:actor.id,v,
+      unreflectable:true,old:origin,p:point,size:.11,color:'#e4f2ff'};
+    if(crossWalls(shot,walls,intersectFireWall,(w,p,result)=>wallImpact(w,p,result,shot)))return;
+    impact(shot,actor.pos);
+    if(shot.hitResult?.absorbed)gameAudio.swordImpact(action.index,!shot.hitResult.damage);
+    if(!shot.hitResult?.damage)return;
+    if(!shot.hitResult.absorbed)gameAudio.swordImpact(action.index);
+    impactSparks(point,[7,10,15][action.index],1.65+action.index*.58,'#f7dfa9');
+    if(!action.confirmed){
+      action.confirmed=true;action.stopped=true;swordStop=action.swing.hitstop;
+      swordCamera.trigger('sword',action.swing.shake,swordScreenDirection(v,.12+action.index*.1));
+    }
+    if(!actor.pursuit&&!(actor.id==='primary'&&activeBoss()&&guardianPhases.phase>1)){
+      swordReactions.set(actor.id,{fighter:actor.fighter,dir:v,swing:action.swing,age:0,index:action.index});
+    }
+  }
+  function swordGroundImpact(point,dir){
+    swordTrails.shockwave(point);
+    for(let i=0;i<(quality===2?7:13);i++){
+      const angle=i*2.39996,speed=range(1.2,3.4);
+      particle(point,[Math.cos(angle)*speed+dir[0],range(.35,1.15),Math.sin(angle)*speed+dir[2]],range(.055,.12),range(.19,.35),'#bba58d');
+    }
+    gameAudio.cue('stone-impact');
+    swordCamera.trigger('sword',.42,[0,-.5,.22]);
+  }
+  function swordScreenDirection(dir,drop){
+    const view=fieldActions()?adventure.world.camera:camera3d;
+    return swordKick.fromArray(dir).applyQuaternion(view.quaternion.clone().invert()).setY(-drop).toArray();
+  }
+  function swordRenderView(source){
+    if(!swordCamera.pulses.length||reducedMotion)return source;
+    const sample=swordCamera.sample(false);
+    combatRenderCamera.copy(source,false);
+    combatRenderCamera.position.add(swordKick.fromArray(sample.position).applyQuaternion(source.quaternion));
+    combatRenderCamera.quaternion.multiply(swordRotation.setFromEuler(swordEuler.set(...sample.rotation)));
+    combatRenderCamera.updateMatrixWorld(true);
+    return combatRenderCamera;
+  }
+  function updateSwordReactions(dt){
+    for(const [id,reaction] of swordReactions){
+      const root=id==='primary'?opponent.group:squad.root(id);
+      if(!root||reaction.fighter.hp<=0){swordReactions.delete(id);continue;}
+      const {swing,dir,index}=reaction,from=reaction.age;
+      reaction.age=Math.min(swing.reactionTime,from+dt);
+      const push=t=>1-(1-clamp(t/(swing.reactionTime*.72),0,1))**3;
+      const distance=swing.knockback*(push(reaction.age)-push(from));
+      const old=[root.position.x,root.position.y+1.12,root.position.z];
+      const goal=practiceActorPoint('enemy',vadd(old,vmul(dir,distance)),old);
+      if(distance>1e-6&&!traceCombatTerrain(old,goal,.28)){root.position.x=goal[0];root.position.z=goal[2];}
+      const t=reaction.age/swing.reactionTime,weight=Math.min(1,reaction.age/.045)*(1-t)**1.6;
+      const forward=dir[0]*Math.sin(root.rotation.y)+dir[2]*Math.cos(root.rotation.y);
+      const side=dir[0]*Math.cos(root.rotation.y)-dir[2]*Math.sin(root.rotation.y);
+      root.rotation.x=forward*weight*[.22,.36,.72][index];
+      root.rotation.z=-side*weight*[.21,.33,.64][index];
+      if(t>=1)swordReactions.delete(id);
+    }
+  }
+  function advanceFlightRecovery(dt){
+    for(const [id,flight] of flightOffsets){
+      if(flight.landing===undefined)continue;
+      flight.landing=Math.min(.36,flight.landing+dt);
+      flight.height=flight.startHeight*(1-(flight.landing/.36)**2);
+      if(flight.landing>=.36)flightOffsets.delete(id);
+    }
+  }
+  function useSpace(){
+    if(airSword||cinematicActive()||!playerActions()||paused||won||darkDomain.transition||player.controlTime>0)return;
+    if(revisedArts.mounted(player)||rules.ready()){cancelSword();cast();return;}
+    swordCombo.request(directionalSword.id);
+    if(fieldActions())adventure.stopFieldPath();
+    else practiceOverhead.stop();
   }
   function fieldHudAttack(){
+    if(!androidInterface()){useSpace();return;}
+    if(revisedArts.mounted(player)){cast();return;}
     if(adventure.challengeNearby())return;
     if(rules.ready()){cast();return;}
     const target=retreatingEnemies().filter(a=>a.fighter.hp>0).sort((a,b)=>vlen(vsub(a.pos,playerPos()))-vlen(vsub(b.pos,playerPos())))[0];
@@ -437,12 +602,48 @@ async function main() {
     natureArts.pruneDomains(walls);syncFieldArena();
     return zone;
   }
-  function activateFieldDomain(owner,pos,duration){return darkDomain.beginRegional(openFieldZone('domain',owner,pos,duration));}
-  const windArts = new WindArts(scene,{onSlash:owner=>gameAudio.windSlash(owner!=='player'),spellModels});
+  const windArts=new WindArts(scene,{onFlight:stepWindFlight,onLand:landWindFlight,spellModels});
   const waterBubbles = new WaterBubbles(scene);
   const earthArts = new EarthArts(scene,spellModels);
   const lightArts = new LightArts(scene,intersectFireWall,traceCombatTerrain,spellModels);
   const natureArts=new NatureArts(scene,(x,z)=>earthArts.heightAt(x,z),{player:playerAvatar.group,enemy:opponent.group},intersectFireWall,world.plantReferenceHeight,{snowSurfaces:()=>world.environment,domainModels,spellModels,gardenBounds:owner=>boundedCombat()?{own:practiceMovementBounds(owner,0),opponent:practiceMovementBounds(owner==='player'?'enemy':'player',0)}:null});
+  const revisedArts=createReworkedSpells(scene,{
+    models:{dragon:()=>effects.arts.orbitDragon(),boat:()=>effects.waterArts.boat(),bird:()=>effects.lightningArts.bird(),
+      windWard:()=>createWindWardVisual(spellModels.get('WindWard'))},
+    actors:damageActors,ground:(x,z)=>earthArts.heightAt(x,z),
+    canReach:(from,to)=>!traceCombatTerrain(from,to,.08)&&!walls.some(w=>w.hp>0&&w.life>0&&intersectFireWall(from,to,w,.04)),
+    hit(effect,victim,damage){
+      const {spell,owner}=effect;
+      impact({owner,victimId:victim.id,style:spell.style,element:spell.element,damage,color:spell.color,
+        controlDuration:spell.controlDuration,v:vnorm(vsub(victim.pos,effect.origin)),unreflectable:true},victim.pos);
+    },
+    fireOrb(effect,origin,victim){
+      const {spell,owner}=effect;
+      shots.push({owner,element:'fire',style:'volley',orbitOrb:true,p:origin,old:[...origin],v:vmul(vnorm(vsub(victim.pos,origin)),spell.speed),
+        speed:spell.speed,seekerId:victim.id,seekerOwner:owner,target:[...victim.pos],fieldRange:18,damage:spell.damage,
+        size:.34,color:spell.color,life:2,age:0,flightAge:0,phase:'flying',trail:0});
+    },
+    releaseBoat(effect,actor,direction){
+      const {spell,owner}=effect,distance=18,y=owner==='player'&&fieldActions()?adventure.world.hero.root.position.y:earthArts.heightAt(actor.pos[0],actor.pos[2]);
+      const origin=[actor.pos[0],y+1.1,actor.pos[2]],point=vadd(origin,vmul(direction,distance));
+      const target=traceCombatTerrain(origin,point,.18)||point;
+      const travelTime=Math.max(.08,vlen(vsub(target,origin))/spell.speed);
+      shots.push({owner,element:'water',style:'boat',origin,p:[...origin],old:[...origin],target,fieldEnd:target,
+        v:vmul(vsub(target,origin),1/travelTime),travelTime,flightAge:0,phase:'flying',size:spell.size,
+        damage:spell.damage,blastRadius:spell.blastRadius,controlDuration:spell.controlDuration,color:spell.color,
+        unreflectable:true,sweepBoat:true,hitActors:new Set(),life:2,age:0,trail:0});
+      gameAudio.startBoatRush(shots.at(-1));
+    },
+    swordWave(spell,actor,direction){
+      const v=vnorm(direction),origin=vadd(actor.pos,vmul(v,.6));
+      const p=traceCombatTerrain(actor.pos,origin,.1)?[...actor.pos]:origin;
+      shots.push({owner:actor.owner,element:'wind',style:'windslash',p,old:[...p],v:vmul(v,spell.speed),
+        fieldRange:18,size:.55,damage:spell.damage,color:spell.color,life:2,age:0,flightAge:0,phase:'flying',trail:0});
+      gameAudio.windSlash(actor.owner==='enemy');
+    },
+    strike:point=>{effects.lightningArts.blast(point,.48,quality);gameAudio.cue('stone-impact');},
+    heading:actor=>actor.owner==='player'?aim():vnorm(vsub(playerPos(),actor.pos))
+  });
   // The Wind Spirit's cinematic view is independent of the practice view choice.
   let windCameraEnabled=false,windView=null;
   let quality = 1;
@@ -500,8 +701,8 @@ async function main() {
     const activationStats={waterbubbles:'4 bong bóng · nổ lần lượt mỗi 0,25 giây · 7,5 sát thương gốc/quả · nhận hệ số tăng sát thương · hồi '+spell.cooldown+' giây',ignite:'Bỏng 1–5 tầng → 10 / 20 / 30 / 45 / 60 sát thương',discharge:'Tĩnh điện 1–3 → choáng 0,5 / 1 / 2s → từ tính 3 / 5 / 7s'};
     if (!preparation) return carriedSpellMarkup(spell,i,selected);
     const taken = equipped.includes(spell.id), kind = activationStats[spell.style] ? (spell.style==='waterbubbles'?'BẪY':'KÍCH HOẠT') : spell.oncePerMatch?'KHỞI TẠO':spell.kind === 'attack' ? 'CÔNG' : 'THỦ';
-    const stats = iceSpellStats(spell) || spell.balanceSummary || activationStats[spell.style] || (spell.oncePerMatch?'Không gây sát thương · 1 lần mỗi trận':spell.element==='wood'?({flowerpoison:'Khói tím 6 giây · vùng 2–5 m · 5–15 sát thương/giây trong vùng',vinebind:'18–54 sát thương · trói 2–6 giây',bamboostab:'Lá tre bay tới điểm ngắm · 1–3 đợt, tổng 75–225 sát thương',walnutwall:'Quả rơi và hóa lớn · chắn phía trước, 8–10 giây'})[spell.style]:spell.style==='snowball'?'Tiêu hao 35 tuyết · bám theo mục tiêu được chọn · bị tường cản · vỡ khi chạm':spell.style==='icewall'?'Tường băng trồi lên · 120 độ bền · 8 giây':spell.style==='icefog'?'Ẩn người thật · sương thấp phủ nửa sân · ảo ảnh lệch vị trí':spell.style==='icebind'?'Bắn ngay · đóng băng 3 giây':spell.element==='earth'?({earthspikes:'Chạy ngầm · bật gai khi tới địch · 26 sát thương',earthcraterspikes:'50 sát thương · chông trong hố Địa Bộc Thiên Tinh',earthquake:'5 × 20 sát thương · địa hình gồ ghề thêm 5 giây',earthwall:'130 độ bền · tường cong 10 giây · chặn đường',earthgravity:'60 khi giam + 75 khi rơi · giam 3 giây · hố 1,5 giây sau cú rơi'})[spell.style]:spell.element==='light'?({lightray:'Laser thẳng · 26 / 45,5 sát thương',lightsphere:'8 giây · laser thành 7 sắc · +75% sát thương',lightdome:'Vòm 10 giây · khóa G · tốc độ còn 25%, chạm mép lần đầu choáng 1 giây · laser cộng dồn',lightmirror:'2,5 giây · 120 độ bền · gương phản đòn phía trước',jacob:'Cột sáng từ trời · 150 sát thương · bán kính 3,5 m'})[spell.style]:spell.style==='aircombo'?'70 sát thương tổng · nối thêm 2 giây':spell.style==='tornado'?'70 sát thương · hất tung 2 giây':spell.style==='windspirit'?'Tinh linh 5 giây · phản chiêu từ phía trước':spell.style==='domain' ? 'Lãnh địa 30 giây · voi nhấn chìm và mở khóa lặn' : spell.style==='shadowclone'?'Tối đa 4 bóng · mỗi lần nâng tối đa 2 chó thành bò':spell.style==='shadowcommand'?'Chó 20 / bò 30 sát thương · bám theo mục tiêu được chọn · bị tường cản':spell.style==='shadowbind'?'90 sát thương · trong lãnh địa nhấn chìm 2 giây':spell.style==='shadowdive'?'Lặn 3 giây · nhìn qua bóng đen mờ, vẫn thi triển':spell.kind === 'attack' ? spell.damage + (spell.count > 1 ? ' × ' + spell.count : '') + ' sát thương' : ['firewall', 'waterwall','windwall'].includes(spell.style) ? spell.shield + ' độ bền · '+spell.duration+' giây · chặn đạn' : spell.shield + ' khiên' + (spell.heal ? ' · hồi ' + spell.heal + ' máu' : ''));
-    return '<button class="spell ' + (preparation ? taken ? 'equipped' : '' : i === selected ? 'selected' : '') + '" style="--element:' + spell.color + '" data-' + (preparation ? 'equip="' + spell.id : 'spell="' + i) + '"' + (preparation ? ' aria-pressed="' + taken + '"' : '') + '><span class="spell-icon">' + spellImage(spell) + '</span><div><div class="spell-title">' + spell.name + '<small>' + kind + ' · ' + spell.cost + ' MANA · HỒI CHIÊU ' + spell.cooldown + 's' + (spell.snowCost ? ' · ' + spell.snowCost + ' TUYẾT' : '') + '</small></div><p>' + spell.subtitle + (preparation ? '<br>' + stats : '') + '</p><div class="spell-sequence">' + spell.sequence.map(k => '<kbd data-seq="' + k + '">' + k.toUpperCase() + '</kbd>').join('') + '</div></div>' + (preparation ? '<span class="equip-mark">' + (taken ? '✓' : '+') + '</span>' : '') + '</button>';
+    const stats = iceSpellStats(spell) || spell.balanceSummary || activationStats[spell.style] || (spell.oncePerMatch?'Không gây sát thương · 1 lần mỗi trận':spell.element==='wood'?({flowerpoison:'Khói tím 6 giây · vùng 2–5 m · 5–15 sát thương/giây trong vùng',vinebind:'18–54 sát thương · trói 2–6 giây',bamboostab:'Lá tre bay tới điểm ngắm · 1–3 đợt, tổng 75–225 sát thương',walnutwall:'Quả rơi và hóa lớn · chắn phía trước, 8–10 giây'})[spell.style]:spell.style==='snowball'?'Tiêu hao 35 tuyết · bám theo mục tiêu được chọn · bị tường cản · vỡ khi chạm':spell.style==='icewall'?'Tường băng trồi lên · 120 độ bền · 8 giây':spell.style==='icefog'?'Ẩn người thật · sương thấp phủ nửa sân · ảo ảnh lệch vị trí':spell.style==='icebind'?'Bắn ngay · đóng băng 3 giây':spell.element==='earth'?({earthspikes:'Chạy ngầm · bật gai khi tới địch · 26 sát thương',earthcraterspikes:'50 sát thương · chông trong hố Địa Bộc Thiên Tinh',earthquake:'5 × 20 sát thương · địa hình gồ ghề thêm 5 giây',earthwall:'130 độ bền · tường cong 10 giây · chặn đường',earthgravity:'60 khi giam + 75 khi rơi · giam 3 giây · hố 1,5 giây sau cú rơi'})[spell.style]:spell.element==='light'?({lightray:'Laser thẳng · 26 / 45,5 sát thương',lightsphere:'8 giây · laser thành 7 sắc · +75% sát thương',lightdome:'Vòm 10 giây · khóa G · tốc độ còn 25%, chạm mép lần đầu choáng 1 giây · laser cộng dồn',lightmirror:'2,5 giây · 120 độ bền · gương phản đòn phía trước',jacob:'Cột sáng từ trời · 150 sát thương · bán kính 3,5 m'})[spell.style]:spell.style==='aircombo'?'4 nhát trong 1 giây':spell.style==='tornado'?'70 sát thương · hất tung 2 giây':spell.style==='windspirit'?'Tinh linh 5 giây · phản chiêu từ phía trước':spell.style==='domain' ? 'Lãnh địa 30 giây · voi nhấn chìm và mở khóa lặn' : spell.style==='shadowclone'?'Tối đa 4 bóng · mỗi lần nâng tối đa 2 chó thành bò':spell.style==='shadowcommand'?'Chó 20 / bò 30 sát thương · bám theo mục tiêu được chọn · bị tường cản':spell.style==='shadowbind'?'90 sát thương · trong lãnh địa nhấn chìm 2 giây':spell.style==='shadowdive'?'Lặn 3 giây · nhìn qua bóng đen mờ, vẫn thi triển':spell.kind === 'attack' ? spell.damage + (spell.count > 1 ? ' × ' + spell.count : '') + ' sát thương' : ['firewall', 'waterwall','windwall'].includes(spell.style) ? spell.shield + ' độ bền · '+spell.duration+' giây · chặn đạn' : spell.shield + ' khiên' + (spell.heal ? ' · hồi ' + spell.heal + ' máu' : ''));
+    return '<button class="spell ' + (preparation ? taken ? 'equipped' : '' : i === selected ? 'selected' : '') + '" style="--element:' + spell.color + '" data-' + (preparation ? 'equip="' + spell.id : 'spell="' + i) + '"' + (preparation ? ' aria-pressed="' + taken + '"' : '') + '><span class="spell-icon">' + spellImage(spell) + '</span><div><div class="spell-title">' + spell.name + '<small>' + kind + ' · ' + spell.cost + ' MANA · HỒI CHIÊU ' + spell.cooldown + 's' + (spell.snowCost ? ' · ' + spell.snowCost + ' TUYẾT' : '') + '</small></div><p>' + spellDescription(spell) + (preparation ? '<br>' + stats : '') + '</p><div class="spell-sequence">' + spell.sequence.map(k => '<kbd data-seq="' + k + '">' + k.toUpperCase() + '</kbd>').join('') + '</div></div>' + (preparation ? '<span class="equip-mark">' + (taken ? '✓' : '+') + '</span>' : '') + '</button>';
   }
   function renderLoadout() {
     loadout=availableLoadout(loadout);
@@ -570,7 +771,7 @@ async function main() {
   }
   function playerCastContext(){
     const target=aimedEnemy()?.fighter,pos=playerPos();
-    return {burnStacks:target?.burns.length||0,staticStacks:target?.staticStacks||0,woodGarden:natureArts.wood.ready('player',pos),snowFull:natureArts.snowReady('player',pos),snowActive:natureArts.inSnow('player',pos),snowAmount:natureArts.snowAmount('player',pos),earthCrater:!!earthArts.crater('player'),windAirborne:windArts.canCombo('player'),darkDomain:darkDomain.usableAt(pos),shadowClones:darkDomain.commandable('player').length,shadowCloneCount:darkDomain.cloneCount('player'),shadowUpgrades:darkDomain.upgradable('player').length};
+    return {burnStacks:target?.burns.length||0,staticStacks:target?.staticStacks||0,woodGarden:natureArts.wood.ready('player',pos),snowFull:natureArts.snowReady('player',pos),snowActive:natureArts.inSnow('player',pos),snowAmount:natureArts.snowAmount('player',pos),earthCrater:!!earthArts.crater('player'),windAirborne:windArts.canCombo('player'),darkDomain:darkDomain.usableAt(pos),shadowClones:darkDomain.commandable('player').length,shadowCloneCount:darkDomain.cloneCount('player')};
   }
   const targetOnlySpell=spell=>['shadowcommand'].includes(spell.style);
   function canCastPlayerSpell(spell,context=playerCastContext()){
@@ -616,8 +817,10 @@ async function main() {
     $('comboSlots').parentElement.classList.toggle('long-chain',spell.sequence.length>8);
     const ready = rules.ready();
     $('comboLabel').textContent = ready ? 'ẤN HOÀN CHỈNH · ' + ready.name.toUpperCase() : spell.name.toUpperCase() + ' / ' + seq.length + ' / ' + spell.sequence.length + ' ẤN';
-    $('castButton').disabled = cinematicActive()||(adventure?.inBattle&&!rules.ready()&&!adventure.ammoAvailable)||!started || paused || won || !!darkDomain.transition || player.controlTime > 0 || (ready ? !canCastPlayerSpell(ready) : rules.shurikenCooldown>0);
-    const attackStatus=ready?(rules.remaining(ready.id)>0?'HỒI '+rules.remaining(ready.id).toFixed(1)+'s':'THI TRIỂN'):'NÉM PHI TIÊU';
+    const touchAttack=androidInterface()&&!ready&&(adventure?.inBattle&&!adventure.ammoAvailable||rules.shurikenCooldown>0);
+    $('castButton').disabled = cinematicActive()||!started||paused||won||!!darkDomain.transition||player.controlTime>0||(ready?!canCastPlayerSpell(ready):touchAttack);
+    const attackStatus=revisedArts.mounted(player)?'PHÓNG THUYỀN':ready?(rules.remaining(ready.id)>0?'HỒI '+rules.remaining(ready.id).toFixed(1)+'s':'THI TRIỂN'):androidInterface()?'NÉM PHI TIÊU':'CHÉM KIẾM';
+    if(revisedArts.mounted(player)&&!cinematicActive()&&started&&!paused&&!won&&!darkDomain.transition&&player.controlTime<=0)$('castButton').disabled=false;
     $('castButton').querySelector('span').textContent=androidInterface()?'Ghim và tấn công':attackStatus;
     if($('androidAttack')){$('androidAttack').disabled=$('castButton').disabled;$('androidCastStatus').textContent=attackStatus;}
     // Hand readiness effects follow exactly the same gate as the Space button.
@@ -664,19 +867,19 @@ async function main() {
   function fieldPointerPoint(){return fieldActions()&&!mobileManualAim&&!fieldKeyboardTarget?adventure.pointerAim(fieldBattle()?selectableEnemies():[]):null;}
   function practiceAimPoint(){const cursor=fieldPointerPoint();if(cursor)return cursor;if(assistAim()&&!mobileManualAim)return [...mobileEnemy().pos];if(!overheadPractice()&&!mobileManualAim)return volleyTarget('player',playerPos(),aim());const p=practiceOverhead.point();return [p[0],practiceAimHeight(p),p[2]];}
   function aim() { if(mobileManualAim)return mobileManualAim;const cursor=fieldPointerPoint();if(cursor)return vnorm(vsub(cursor,playerPos()));if(assistAim())return vnorm(vsub(mobileEnemy().pos,playerPos()));if(overheadPractice()){const p=practiceOverhead.point(),dx=p[0]-camera.p[0],dz=p[2]-camera.p[2],dy=practiceAimHeight(p)-playerPos()[1],length=Math.hypot(dx,dy,dz);return length>.001?[dx/length,dy/length,dz/length]:[0,0,-1];}if(fieldActions()){if(adventure.world.cameraView==='third-person'){const yaw=adventure.world.hero.root.rotation.y;return [Math.sin(yaw),0,Math.cos(yaw)];}return adventure.world.camera.getWorldDirection(fieldCameraDirection).toArray();}const cp = Math.cos(camera.pitch); return [-Math.sin(camera.yaw) * cp, Math.sin(camera.pitch), -Math.cos(camera.yaw) * cp]; }
-  function earthFloor(owner,x,z){return earthArts.floor(owner,x,z)+(earthArts.captured(owner)?0:windArts.height(owner));}
-  function enemyPos() { const p=opponent.group.position;return [p.x,activeBoss()&&guardianPhases.phase===2?p.y+(opponent.group.userData.height||4)*.55:(adventure?.encounter?.monsterType?opponent.group.userData.height*.58:1.72)+earthFloor('enemy',p.x,p.z),p.z]; }
+  function earthFloor(owner,x,z){return earthArts.floor(owner,x,z)+(earthArts.captured(owner)?0:windArts.heightFor(owner==='enemy'?'primary':owner));}
+  function enemyPos() { const p=opponent.group.position;return [p.x,activeBoss()&&guardianPhases.phase===2?p.y+(opponent.group.userData.height||4)*.55:(adventure?.encounter?.monsterType?opponent.group.userData.height*.58:1.72)+earthFloor('enemy',p.x,p.z)+(flightOffsets.get('primary')?.height||0),p.z]; }
   function playerPos(){
     if(fieldActions()){
       const p=adventure.world.hero.root.position;
       const ground=adventure.world.combatFloor(p.x,p.z,p.y);
       return [p.x,1.72+earthFloor('player',p.x,p.z)+(earthArts.captured('player')?0:Math.max(0,p.y-ground)),p.z];
     }
-    return [camera.p[0],camera.p[1]+earthFloor('player',camera.p[0],camera.p[2]),camera.p[2]];
+    return [camera.p[0],camera.p[1]+earthFloor('player',camera.p[0],camera.p[2])+(flightOffsets.get('player')?.height||0),camera.p[2]];
   }
   function characterScale(){return fieldActions()?1:PRACTICE_CHARACTER_SCALE;}
   function movementClearance(owner){return (owner==='enemy'&&activeBoss()?3:.65)*characterScale();}
-  function combatMovementBounds(owner,from){const c=movementClearance(owner);if(fieldBattle()){const [x,,z]=adventure.encounter.storyFight||adventure.encounter.pursuit?playerPos():fieldSpawn,limit=22;return {minX:x-limit,maxX:x+limit,minZ:z-limit,maxZ:z+limit};}return boundedCombat()?practiceMovementBounds(owner,c,from):{minX:PRACTICE_ARENA.minX+c,maxX:PRACTICE_ARENA.maxX-c,minZ:PRACTICE_ARENA.minZ+c,maxZ:PRACTICE_ARENA.maxZ-c};}
+  function combatMovementBounds(owner,from){const c=movementClearance(owner);if(fieldBattle()){const [x,,z]=adventure.encounter.storyFight||adventure.encounter.pursuit?playerPos():fieldSpawn,limit=22;return {key:'field',minX:x-limit,maxX:x+limit,minZ:z-limit,maxZ:z+limit};}return boundedCombat()?practiceMovementBounds(owner,c,from):{minX:PRACTICE_ARENA.minX+c,maxX:PRACTICE_ARENA.maxX-c,minZ:PRACTICE_ARENA.minZ+c,maxZ:PRACTICE_ARENA.maxZ-c};}
   function practiceActorPoint(owner,p,from=owner==='player'?camera.p:opponent.group.position.toArray()){if(!freeCombatMovement())return p;if(owner==='player')p=guardianPhases.constrainMovement(from,p,movementClearance(owner));if(fieldBattle()){p=fieldZones.limit(owner,from,p);return owner==='player'?p:fieldZones.limit(owner,from,fieldEnemyPoint(from,p));}const b=combatMovementBounds(owner,from);return [clamp(p[0],b.minX,b.maxX),p[1],clamp(p[2],b.minZ,b.maxZ)];}
 
   function fieldEnemyPoint(from,to){
@@ -699,7 +902,7 @@ async function main() {
     if(!fieldChaseRoutes.has(id))fieldChaseRoutes.set(id,createFieldPath());
     const route=fieldChaseRoutes.get(id),world=adventure.world,hero=world.hero.root.position;
     const slow=earthArts.slowAt(position[0],position[2])*lightArts.slowAt('enemy',position)*natureArts.slowAt('enemy',position);
-    const step=route.next(dt,[position[0],position[2]],[hero.x,hero.z],findPath,world.navigationBlocked(world.surface),ENEMY_MOVE_SPEED*slow);
+    const step=route.next(dt,[position[0],position[2]],[hero.x,hero.z],findPath,world.navigationBlocked(world.surface),revisedArts.speed(squad.fighter(id)||enemy,ENEMY_MOVE_SPEED)*slow);
     if(!step)return position;
     const goal=[step[0],position[1],step[1]],next=practiceActorPoint('enemy',lightArts.constrainMovement('enemy',position,earthArts.move(position,goal)),position);
     if(Math.hypot(next[0]-position[0],next[2]-position[2])<.001)route.retry();
@@ -737,6 +940,10 @@ async function main() {
     gameAudio.cast(spell,owner!=='player');
     if(!natureArts.canCast(owner,spell,pos))return false;
     spell=natureArts.empower(owner,spell);if(owner==='player')playerAvatar.cast(spell);
+    const casterId=owner==='player'?'player':sourceProfile?.actorId||'primary';
+    const caster={id:casterId,owner,pos,fighter:owner==='player'?player:sourceProfile?.fighter||enemy};
+    const replacement=revisedArts.create(spell,caster,()=>owner==='player'?practiceAimPoint():(enemyCastPoint||playerPos()),dir);
+    if(replacement!==null)return replacement;
     if(spell.style==='waterbubbles'){
       waterBubbles.cast(owner,spell,roamingCast()?practiceAimPoint():owner==='enemy'&&enemyCastPoint?[...enemyCastPoint]:owner==='player'&&assistAim()?(mobileManualAim?practiceAimPoint():mobileEnemy().pos):owner==='player'&&fieldBattle()?aimedEnemy()?.pos||practiceAimPoint():owner!=='player'?playerPos():natureArts.perceivedPosition(owner,windActors()));
       if(owner==='player')announce('Thủy Bộc Phá Không · 4 bong bóng nổ lần lượt ở giây 0,25; 0,5; 0,75; 1.');
@@ -798,7 +1005,10 @@ async function main() {
     if(spell.style==='domain'){
       if(!usesWindCamera())clearWindView();
       clearDragonView();clearMeteorView();setWorldFov(baseFov);hands.clearEffects();
-      return fieldActions()?activateFieldDomain(owner,pos,spell.duration):darkDomain.begin(owner,spell.duration,camera.p,aim());
+      const region=fieldActions()?openFieldZone('domain',owner,pos,spell.duration):null;
+      const begun=region?darkDomain.beginRegional(region):darkDomain.begin(owner,spell.duration,pos,dir);
+      if(begun)darkDomain.startSummoning(owner,caster.fighter,spells.find(s=>s.id==='dark-orb'),pos,region);
+      return begun;
     }
     if(spell.element==='dark'){
       // The falling elephant applies its hit inside DarkDomain, outside impact().
@@ -811,7 +1021,22 @@ async function main() {
       }
       return result;
     }
-    if(spell.style==='aircombo')return windArts.combo(owner,spell);
+    if(spell.style==='aircombo'){
+      const lifted=windArts.comboTarget(owner,owner==='player'?aimedEnemy()?.id:undefined);
+      const victim=lifted&&damageActors().find(a=>a.id===lifted.victimId);
+      if(!victim)return false;
+      const a=fieldZones.arena();
+      if(a&&insideSpellZone(a,pos)!==insideSpellZone(a,victim.pos))return false;
+      const root=victim.id==='player'?(fieldActions()?adventure.world.hero.root:playerAvatar.group):
+        victim.id==='primary'?opponent.group:squad.root(victim.id);
+      const front=root?[Math.sin(root.rotation.y),0,Math.cos(root.rotation.y)]:[0,0,1];
+      if(owner==='player'){
+        cancelSword();
+        if(fieldActions()){adventure.stopFieldPath();fieldDash.cancelDash();}
+        else{practiceOverhead.stop();dashBoost.cancelDash();}
+      }
+      return windArts.combo(owner,spell,lifted.victimId,caster,front);
+    }
     if(spell.style==='windspirit'){
       const spirit=windArts.summon(owner,spell,pos,dir);
       if(owner==='player'&&spellCameraEnabled&&windCameraEnabled&&!overheadPractice()){
@@ -930,6 +1155,10 @@ async function main() {
     }
   }
   function launchShuriken(owner,weapon,pos,dir,sourceProfile=null,explicitTarget=null){
+    if(owner==='enemy'&&revisedArts.useSword(sourceProfile?.fighter||enemy,{owner,pos},dir)){
+      if(!sourceProfile)opponent.rig.cast();
+      return weapon;
+    }
     if(owner==='enemy')weapon={...weapon,damage:weapon.damage*(sourceProfile?opponentDamageMultiplier(sourceProfile):bossDamageMultiplier())/baseEnemyDamageMultiplier()};
     gameAudio.shuriken(owner!=='player');if(owner==='player')playerAvatar.throwWeapon();else if(!sourceProfile)opponent.throwWeapon();
     const infused=weapon,point=explicitTarget?.pos||(owner==='player'?practiceAimPoint():volleyTarget(owner,pos,dir)),designatedId=owner==='player'&&assistAim()&&!mobileManualAim?mobileTargetId:null;
@@ -979,6 +1208,50 @@ async function main() {
   }
   const fieldCameraDirection=new T.Vector3();
   function traceCombatTerrain(start,end,padding=.04){return (fieldActions()?adventure.world.traceSolid(start,end,padding):null)||earthArts.intersectTerrain(start,end,padding);}
+  function stepWindFlight(combo,target,time,striking){
+    const {caster}=combo,playerCast=caster.owner==='player',motion=airSwordFrame(combo,target,time/combo.duration);
+    const [x,y,z]=motion.destination,from=combo.position||caster.pos;
+    const floor=earthArts.heightAt(x,z),feet=Math.max(floor,y-1.72);
+    const arena=fieldZones.arena();
+    if(arena&&insideSpellZone(arena,from)!==insideSpellZone(arena,motion.destination))return false;
+    if(traceCombatTerrain(from,motion.destination,.13)||walls.some(w=>w.hp>0&&intersectFireWall(from,motion.destination,w,.12)))return false;
+    if(playerCast&&fieldActions()){
+      if(!adventure.world.moveCombatFlight(x,feet,z))return false;
+      syncFieldPlayer();
+    }else{
+      flightOffsets.set(caster.id,{height:feet-floor});
+      if(playerCast){camera.p[0]=x;camera.p[2]=z;moveTargetX=x;}
+      else{
+        const root=caster.id==='primary'?opponent.group:squad.root(caster.id);
+        if(!root)return false;
+        root.position.x=x;root.position.z=z;root.rotation.y=Math.atan2(motion.facing[0],motion.facing[2]);
+      }
+    }
+    combo.position=[x,feet+1.72,z];
+    if(playerCast){
+      motion.serial=combo.serial;
+      airSword=motion;
+      const blade=poseSwordAvatar(motion);
+      const [live,recovery]=SWORD_SWINGS[motion.index].active;
+      if(blade&&motion.age>=live-.012&&motion.age<=recovery+.045)
+        swordTrails.sample('air-'+combo.serial+'-'+motion.side,blade,.88,true);
+    }
+    if(striking&&traceCombatTerrain(combo.position,target,.08))return false;
+    if(striking){
+      gameAudio.windSlash(!playerCast);
+      impactSparks(target,7,2.1,'#baffed');
+      if(playerCast)swordCamera.trigger('sword',.43,swordScreenDirection(motion.facing,.12));
+      else windArts.cut(target,motion.side+1);
+    }
+    return motion.facing;
+  }
+  function landWindFlight(combo){
+    const flight=flightOffsets.get(combo.caster?.id);
+    if(flight){flight.landing=0;flight.startHeight=flight.height;}
+    if(combo.caster?.owner==='player'&&airSword?.serial===combo.serial){
+      airSword=null;adventure?.world.endCombatFlight();
+    }
+  }
   function fieldLaunchOrigin(origin,offset,size,end){
     return end&&traceCombatTerrain(origin,offset,Math.min(size||.04,.15))?[...origin]:offset;
   }
@@ -1013,6 +1286,8 @@ async function main() {
     darkDomain.fieldFloor=earthArts.baseHeight;
   }
   function clearRoamingArts(){
+    resetSwordCombat();
+    revisedArts.reset();
     clearEarthView();earthArts.reset(walls);clearWindView();windArts.reset();lightArts.reset();natureArts.reset(walls);waterBubbles.reset();darkDomain.reset();clearFieldZones();
     clearDragonView();clearMeteorView();clearWaveView();stopSpellVoice();effects.reset();hands.clearEffects();
     shots.length=particles.length=salvos.length=walls.length=fields.length=0;
@@ -1056,13 +1331,13 @@ async function main() {
     return fieldDashDirection.map(axis=>axis*distance);
   }
   function tryFieldDash(){
-    if(adventure.phase!=='explore'||paused||won||cinematicActive()||adventure.world.riding)return;
+    if(airSword||!swordCombo.canCancel()||adventure.phase!=='explore'||paused||won||cinematicActive()||adventure.world.riding)return;
     const usingRules=fieldBattle()||ensureRoamingCast(),mana=usingRules?rules.chakra:(fieldMana??adventure.journeyStats.maxChakra),pos=usingRules?playerPos():null;
     if(mana+1e-8<DASH_MANA_COST||usingRules&&(player.controlTime>0||natureArts.buried('player')||earthArts.captured('player')||lightArts.blocksDash('player',pos)))return;
     const {x,z}=adventure.fieldDirection(adventure.fieldTargetLocked(fieldTrackingTarget())),forward=adventure.world.movementAxes().forward;
     const direction=x||z?[x,z]:forward,p=adventure.world.hero.root.position;
     if(!adventure.world.canHeroMove(p.x+direction[0]*.2,p.z+direction[1]*.2)||!fieldDash.arm())return;
-    cancelFieldSword();
+    cancelSword();
     fieldDashDirection=direction;fieldDash.consume();
     if(usingRules)rules.chakra-=DASH_MANA_COST;else fieldMana=mana-DASH_MANA_COST;
     adventure.world.hero.playCombatAction('dash');gameAudio.dash();updateFieldHud();
@@ -1079,9 +1354,9 @@ async function main() {
     if(blocked||lightArts.blocksDash('player',old))fieldDash.cancelDash();
     const locked=adventure.fieldTargetLocked(target),dash=advanceFieldDash(dt),{x,z,speed}=adventure.fieldDirection(locked,dt);
     const slow=earthArts.slowAt(old[0],old[2])*natureArts.slowAt('player',playerPos())*lightArts.slowAt('player',old)*guardianPhases.slowAt(old,[x,0,z]);
-    const [dx,dz]=blocked?[0,0]:(dash||[x*speed*dt*slow,z*speed*dt*slow]);
+    const motion=swordMotion(),[dx,dz]=blocked||motion?[0,0]:(dash||[x*speed*dt*slow,z*speed*dt*slow]);
     const goal=practiceActorPoint('player',lightArts.constrainMovement('player',old,earthArts.move(old,[old[0]+dx,old[1],old[2]+dz])),old);
-    moveDirection=adventure.advanceField(dt,[goal[0]-old[0],goal[2]-old[2]],{pose:blocked?-1:activePose,ready:!blocked&&!!rules.ready(),reducedMotion},locked)?1:0;
+    moveDirection=adventure.advanceField(dt,[goal[0]-old[0],goal[2]-old[2]],{pose:blocked?-1:activePose,ready:!blocked&&!!rules.ready(),reducedMotion,swordMotion:motion},locked)?1:0;
     syncFieldPlayer();
   }
   function healInAdventure(){
@@ -1130,9 +1405,9 @@ async function main() {
     if(paused||won||cinematicActive())return true;
     if(key==='g')tryFieldDash();
     else if(key==='t')healInAdventure();
-    else if(isSeal){cancelFieldSword();seal(key);}
-    else if(key==='shift'){if(!adventure.world.storyCamera.active&&(!battle||player.controlTime<=0&&!earthArts.captured('player')&&!natureArts.buried('player')&&!darkDomain.transition)){cancelFieldSword();adventure.world.jump();}}
-    else if(key===' '){if(rules.ready())cancelFieldSword();cast();}
+    else if(isSeal){cancelSword();seal(key);}
+    else if(key==='shift'){if(!adventure.world.storyCamera.active&&(!battle||player.controlTime<=0&&!earthArts.captured('player')&&!natureArts.buried('player')&&!darkDomain.transition)){cancelSword();adventure.world.jump();}}
+    else if(key===' ')useSpace();
     else if(key==='tab'){adventure.cycleShuriken();updateFieldHud();}
     else if(key==='backspace'){rules.clear();battleMetrics.clear();hands.clearEffects();activePose=-1;announce('Đã xóa chuỗi ấn.');updateUI();}
     else if(key==='5'&&battle)cycleFieldTarget();
@@ -1146,13 +1421,13 @@ async function main() {
     fieldHudClock=.09;
     const stats=adventure.journeyStats,flask=adventure.flask,ammo=adventure.equipment,actor=battle?mobileEnemy():null;
     if(!battle&&hands.armguardState().id!==ammo.armguard.id)hands.setArmguard(ammo.armguard);
-    const dash=fieldDash.state(),canUse=fieldActions(),mana=canUse?rules.chakra:(fieldMana??stats.maxChakra),ready=canUse?rules.ready():null;
+    const dash=fieldDash.state(),canUse=fieldActions(),mana=canUse?rules.chakra:(fieldMana??stats.maxChakra),ready=canUse?rules.ready():null,mounted=revisedArts.mounted(player);
     const target=actor?.fighter.hp>0?{name:actor.id==='primary'?adventure.encounter.squad?.[0]?.name||adventure.encounter.name:squad.state().find(m=>m.id===actor.id)?.name,
       hp:actor.fighter.hp,maxHp:actor.fighter.maxHp,action:actor.id==='primary'?([...$('enemyAction').querySelectorAll('kbd')].map(key=>key.textContent).join(' ')||$('enemyAction').textContent):''}:null;
     fieldHud.update({battle,strafe:adventure.world.cameraView==='third-person'||adventure.fieldTargetLocked(fieldTrackingTarget()),target,flask,ammo:ammo.count||ammo.bag.capacity?ammo:null,
       hp:battle?player.hp:adventure.healthFraction*stats.maxHp,maxHp:battle?player.maxHp:stats.maxHp,mana,maxMana:battle?rules.maxChakra:stats.maxChakra,
       spells:canUse?rules.spells:loadout.map(id=>spells.find(spell=>spell.id===id)).filter(Boolean),selected,sequence:canUse?rules.sequence.map(key=>key.toUpperCase()):[],
-      enabled:canUse&&!paused&&!won,touch:androidInterface(),ready:!!ready,canAttack:canUse&&!paused&&!won&&!cinematicActive()&&!darkDomain.transition&&player.controlTime<=0&&(ready?canCastPlayerSpell(ready):adventure.ammoAvailable&&!rules.shurikenCooldown),
+      enabled:canUse&&!paused&&!won,touch:androidInterface(),ready:!!ready,mounted,swordCharges:revisedArts.charges(player),canAttack:canUse&&!paused&&!won&&!cinematicActive()&&!darkDomain.transition&&player.controlTime<=0&&(mounted||(ready?canCastPlayerSpell(ready):!androidInterface()||adventure.ammoAvailable&&!rules.shurikenCooldown)),
       canDash:!paused&&!won&&!cinematicActive()&&!dash.cooldown&&!dash.dashing&&mana>=DASH_MANA_COST&&!adventure.world.riding&&(!battle||player.controlTime<=0),
       dashCooldown:dash.cooldown,canHeal:flask.charges>0&&!paused&&!won&&(battle?player.hp<player.maxHp:adventure.healthFraction<1),
       message:messageTime>0?$('message').textContent:'',remaining:id=>canUse?rules.remaining(id):fieldCooldowns[id]||0,available:spell=>!canUse||canCastPlayerSpell(spell)});
@@ -1173,10 +1448,13 @@ async function main() {
     activePose=-1;poseAge=0;recoil=.08;hands.cast();playerAvatar.rig.cast();playFieldAction('throw',undefined,direction);announce('Phi tiêu · '+weapon.damage+' sát thương · không tốn mana');updateUI();return;
   }
   function cast(pinTarget=false) {
-    if(cinematicActive()||!playerActions()||paused||won)return;
+    if(airSword||cinematicActive()||!playerActions()||paused||won)return;
     if(darkDomain.transition){announce('Đang chuyển vào hoặc ra khỏi lãnh địa.',true);return;}
     if (player.controlTime > 0) { announce('Đang bị khóa bởi '+player.controlSource+'!', true); return; }
     if(pinTarget===true)pinMobileAim();
+    if(revisedArts.ride(player,aim())){
+      announce('Thiên Chu Trấn Hải · Phóng thuyền');updateUI();return;
+    }
     if(!rules.ready()){
       if(fieldActions()||rules.sequence.length){announce('Kết đủ chuỗi ấn của một chiêu đã mang theo.',true);return;}
       throwPlayerShuriken();return;
@@ -1184,12 +1462,12 @@ async function main() {
     if(roamingCast()&&targetOnlySpell(rules.ready())){announce('Chiêu này cần có đối thủ.',true);return;}
     if(roamingCast())battlePlayerStats=adventure.combatStats;
     const result = rules.cast(playerCastContext());
-    if (!result.ok) { announce({ burn:'Cần gây bỏng lên đối thủ trước.',static:'Cần tích tĩnh điện lên đối thủ trước.', spellCooldown:'Chiêu này đang hồi · còn '+(result.remaining||0).toFixed(1)+' giây.',snowActive:'Cần gọi tuyết bằng Thiên Địa Tuyết Táng trước khi dùng Bão Tuyết.',snowCost:'Cần gọi mưa tuyết bằng chiêu 6 ấn và tích đủ ' + (rules.ready()?.snowCost||0) + ' tuyết để thi triển.',garden:'Cần gieo hạt bằng chiêu 6 ấn và chờ cây trồi lên trước.',once:'Chiêu 6 ấn này chỉ dùng một lần mỗi trận.',snow:'Cần gọi tuyết và tích đủ 35 tuyết trước khi dùng Tuyết táng.', crater: 'Cần hố Địa Bộc Thiên Tinh của bạn đã hình thành trước khi tạo chông.', sequence: 'Kết đủ chuỗi ấn của một chiêu đã mang theo.',airborne:'Cần địch đang bị lốc của bạn hất tung và chưa nối liên trảm.', domain:'Cần mở U Minh Lĩnh Vực trước khi dùng chiêu này.',clones:'Cần tạo phân thân trước khi ra lệnh tấn công.',cloneLimit:'Bên bạn đã đủ 4 bò bóng, không còn chó để nâng cấp.', cooldown: 'Chờ một nhịp để thi triển tiếp.', chakra: 'Mana chưa đủ — chờ hồi phục.' }[result.reason], true); tone(130, .1); return; }
+    if (!result.ok) { announce({ burn:'Cần gây bỏng lên đối thủ trước.',static:'Cần tích tĩnh điện lên đối thủ trước.', spellCooldown:'Chiêu này đang hồi · còn '+(result.remaining||0).toFixed(1)+' giây.',snowActive:'Cần gọi tuyết bằng Thiên Địa Tuyết Táng trước khi dùng Bão Tuyết.',snowCost:'Cần gọi mưa tuyết bằng chiêu 6 ấn và tích đủ ' + (rules.ready()?.snowCost||0) + ' tuyết để thi triển.',garden:'Cần gieo hạt bằng chiêu 6 ấn và chờ cây trồi lên trước.',once:'Chiêu 6 ấn này chỉ dùng một lần mỗi trận.',snow:'Cần gọi tuyết và tích đủ 35 tuyết trước khi dùng Tuyết táng.', crater: 'Cần hố Địa Bộc Thiên Tinh của bạn đã hình thành trước khi tạo chông.', sequence: 'Kết đủ chuỗi ấn của một chiêu đã mang theo.',airborne:'Cần địch đang bị lốc của bạn hất tung và chưa nối liên trảm.', domain:'Cần mở U Minh Lĩnh Vực trước khi dùng chiêu này.',clones:'Cần tạo phân thân trước khi ra lệnh tấn công.',cloneLimit:'Bên bạn đã có đủ 4 phân ảnh triệu hồi bằng chiêu này.', cooldown: 'Chờ một nhịp để thi triển tiếp.', chakra: 'Mana chưa đủ — chờ hồi phục.' }[result.reason], true); tone(130, .1); return; }
     const spell = result.spell;
     battleMetrics.cast(spell);lastPlayerSpell=spell;
     activePose = -1; poseAge = 0; recoil = .22; flashTimer = .12; hands.cast(); playerAvatar.rig.cast();playFieldAction('cast',spell.style);
-    const upgrading=spell.style==='shadowclone'&&darkDomain.cloneCount('player')>=spell.maxClones;
-    launch(spell, 'player', playerPos(), aim()); announce(upgrading?'Đã nâng cấp chó thành bò bóng!':spell.name + '!');
+    launch(spell, 'player', playerPos(), aim());
+    announce(spell.style==='boat'?'Đang lái thuyền · Space để phóng':spell.name+'!');
     speakSpell(spell);
     battleMetrics.observeWalls(walls);
     updateUI();
@@ -1222,10 +1500,11 @@ async function main() {
   function finish(victory) {ninjaWarnings.clear();
     hands.clearEffects();
     if (won) return;
+    resetSwordCombat();
     battleMetrics.observeWalls(walls);saveBattleStatistics(victory?'victory':'defeat');
     squadHud.hidden=true;guardianPhases.reset();
     enemyMoving=false;enemyMovement.reset(opponent.group.position.x);
-    darkDomain.reset();clearFieldZones();clearDarkArts();
+    revisedArts.reset();darkDomain.reset();clearFieldZones();clearDarkArts();
     clearEarthView();earthArts.reset(walls);clearWindView();windArts.reset();lightArts.reset();natureArts.reset(walls);waterBubbles.reset();
     stopSpellVoice();
     clearDragonView();
@@ -1299,7 +1578,7 @@ async function main() {
     }
     if(result.immune)return true;
     if(result.damage>0)damageFeedback.trigger(shot.owner==='enemy'?'player':victim?.id||'primary',shot.owner==='enemy'?playerPos():victim?.pos||enemyPos());
-    if(!['poisontick','aircut'].includes(shot.style))gameAudio.impact(shot.element,result.damage,!result.damage,shot.style);
+    if(!['poisontick','aircut','sword'].includes(shot.style))gameAudio.impact(shot.element,result.damage,!result.damage,shot.style);
     fighter.applyElementHit(shot.element,result,shot.style);
     if(shot.style==='boat'&&result.damage>0){fighter.boatControlTime=Math.max(fighter.boatControlTime,shot.controlDuration||1);interruptActor(shot.owner==='player'?'enemy':'player');}
     if(shot.style==='poisontick'){
@@ -1308,7 +1587,7 @@ async function main() {
     }
     if (dragonView?.shot === shot && dragonView.phase === 'overhead') { dragonView.phase = 'impact'; dragonView.hold = 0; }
     const cleanVolleyHit = shot.element === 'fire' && shot.style === 'volley';
-    if(shot.element==='weapon'){
+    if(shot.element==='weapon'&&shot.style!=='sword'){
       burst(pos,4,.45,'#bdc9d7');
     }else if(shot.element==='light'){
       lightArts.flash(pos);
@@ -1322,7 +1601,7 @@ async function main() {
       if(!cleanVolleyHit&&shot.style!=='meteor')elementalContactVfx(shot,pos);
     }else if(shot.element==='lightning'){
       if(shot.style!=='thunder')elementalContactVfx(shot,pos);
-    }else burst(pos,14,.9,shot.color);
+    }else if(shot.style!=='sword')burst(pos,14,.9,shot.color);
     if (result.reflected) {
       if (shot.owner === 'enemy') cameraImpacts.trigger('reflect');
       shot.owner = shot.owner === 'enemy' ? 'player' : 'enemy'; shot.reflected = true;
@@ -1336,7 +1615,7 @@ async function main() {
       fighter.controlTime = shot.controlDuration;
       if (shot.owner === 'player') {
         aiRules.clear(); aiSpell = null; aiStep = 0; enemyPose = -1;
-        $('enemyAction').textContent = 'Huyền Thủy Lao Lung · bị giam 3 giây';
+        $('enemyAction').textContent = 'Huyền Thủy Lao Lung · bị giam 2 giây';
       } else {
          activePose = -1; hands.clearEffects(); moveTargetX = camera.p[0]; moveDirection = 0;
       }
@@ -1543,10 +1822,22 @@ async function main() {
         if(snowBlocks(shot)){shots.splice(i,1);continue;}
         if(crossWalls(shot,walls,intersectFireWall,(w,p,r)=>wallImpact(w,p,r,shot))){gameAudio.boatImpact(shot,false);shots.splice(i,1);continue;}
         const blocked=shot.fieldEnd?traceCombatTerrain(shot.old,shot.p,.12):null;
+        const actors=damageActors();
+        if(shot.sweepBoat){
+          const end=blocked||shot.p,segment=vsub(end,shot.old);
+          for(const actor of actors){
+            if(actor.owner===shot.owner||actor.fighter.hp<=0||shot.hitActors.has(actor.id))continue;
+            const offset=vsub(actor.pos,shot.old),t=clamp(dot(offset,segment)/(dot(segment,segment)||1),0,1);
+            const closest=vadd(shot.old,vmul(segment,t));
+            if(vlen(vsub(actor.pos,closest))>shot.size+actorHitRadius(actor))continue;
+            shot.hitActors.add(actor.id);impact({...shot,victimId:actor.id},actor.pos);
+          }
+        }
         if (blocked||shot.flightAge + 1e-6 >= shot.travelTime) {
           const point=blocked||shot.target;
           burst(point,36,3,shot.color);
-          const hits=impactArea(shot,point,shot.blastRadius,damageActors(),impact,false);gameAudio.boatImpact(shot,hits>0);
+          const hits=impactArea(shot,point,shot.blastRadius,actors.filter(actor=>!shot.hitActors?.has(actor.id)),impact,false);
+          gameAudio.boatImpact(shot,hits>0||!!shot.hitActors?.size);
           shots.splice(i, 1);
         }
         if (won) break;
@@ -1585,6 +1876,13 @@ async function main() {
         burst(shot.p, 18, 1.8, shot.color); tone(85, .25, 'sawtooth', .045);
       }
       if(dt>0&&shot.style==='shuriken'&&(shot.homingTargetId!=null||shot.homingOwner!==shot.owner))steerShuriken(shot,shurikenActors[shot.owner]??=volleyAimActors(shot.owner));
+      if(shot.seekerId&&shot.owner===shot.seekerOwner){
+        const victim=damageActors().find(a=>a.id===shot.seekerId&&a.owner!==shot.owner&&a.fighter.hp>0);
+        if(victim){
+          const desired=vnorm(vsub(victim.pos,shot.p)),turn=1-Math.exp(-dt*11),direction=vnorm(vadd(vmul(vnorm(shot.v),1-turn),vmul(desired,turn)));
+          shot.v=vmul(direction,shot.speed);
+        }
+      }
       const travelDt=travelStep(shot,flightDt,true);
       shot.p = vadd(shot.p, vmul(shot.v, travelDt));
       if (shot.gravity) { shot.p = vadd(shot.p, vmul(shot.gravity, .5 * travelDt * travelDt)); shot.v = vadd(shot.v, vmul(shot.gravity, travelDt)); }
@@ -1618,7 +1916,7 @@ async function main() {
     }
   }
   function emitShotTrail(shot, dt) {
-    if(shot.style==='shuriken')return;
+    if(shot.style==='shuriken'||shot.orbitOrb)return;
     shot.trail += dt;
     while (shot.trail > .025) {
       shot.trail -= .025; particle(shot.p, vmul(shot.v, -.06*(shot.flightSpeedRatio??1)), shot.size * .4, shot.style === 'meteor' ? .8 : .4, shot.color, shot);
@@ -1630,28 +1928,56 @@ async function main() {
   }
   function enemyCastDirection(spell){return vnorm(vsub(natureArts.perceivedPosition('enemy',windActors()),enemyPos()));}
   const enemyMovement=createEnemyMovement(rand);
-  let enemyMoving=false;
+  const enemyMelee=createNinjaMelee();
+  let enemyMoving=false,enemyVelocity=[0,0];
   const monsterCombat=createRoadMonsterCombat();
+  function clearNinjaMelee(origin,target){return !traceCombatTerrain(origin,target,.09);}
+  function impactNinjaMelee(sourceId,origin,target,damage,index,profile=null){
+    const shot={owner:'enemy',sourceId,victimId:'player',element:'weapon',style:'sword',damage,
+      old:origin,p:target,size:.10,v:vnorm(vsub(target,origin)),unreflectable:true,color:'#e4f2ff',
+      damageScale:profile?opponentDamageMultiplier(profile):bossDamageMultiplier()};
+    if(crossWalls(shot,walls,intersectFireWall,(wall,point,result)=>wallImpact(wall,point,result,shot)))return;
+    impact(shot,target);
+    if(shot.hitResult?.damage||shot.hitResult?.absorbed){
+      gameAudio.swordImpact(index,!shot.hitResult.damage);
+      impactSparks(target,5,1.4,shot.color);
+    }
+  }
   function updateAI(dt) {
     enemyMoving=false;
-    if(testAIDisabled)return;
+    if(testAIDisabled){enemyMelee.reset();return;}
     const monster=ROAD_MONSTERS[adventure?.encounter?.monsterType];
     const visible=!fieldBattle()||adventure.world.vision.sees(opponent.group.position,adventure.world.hero.root.position);
     const guardian=fieldBattle()&&activeBoss()&&guardianPhases.phase===2&&guardianAnchor;
     const guardianState=guardian&&guardianPhases.state();
+    const blocked=enemy.hp<=0||enemy.controlTime>0||ninjaWarnings.pending('primary')||natureArts.buried('enemy')||earthArts.captured('enemy')||windArts.airborne.some(a=>a.victim==='enemy')||darkDomain.depth('enemy')<-.1||flightOffsets.has('primary');
+    if(!monster&&!guardian){aiRules.tick(dt);aiCastAge+=dt;aiWeaponTimer=Math.max(0,aiWeaponTimer-dt);}
+    const hero=playerPos(),human=fieldBattle()&&!!opponent.ninja;
+    if(human){
+      const old=enemyPos(),melee=enemyMelee.update(dt,{position:old,target:hero,yaw:opponent.group.rotation.y,blocked,
+        ready:visible&&!aiSpell&&aiCastAge>=.35&&player.hp>0,clear:()=>clearNinjaMelee(old,hero),hit:(damage,index)=>impactNinjaMelee('primary',old,hero,damage,index)});
+      if(melee){
+        enemyMovement.update(0,{position:old,blocked:true});
+        if(!enemyMelee.pose())opponent.group.rotation.y=turnToward(opponent.group.rotation.y,old,hero,dt);
+        return;
+      }
+    }
+    if(flightOffsets.has('primary'))return;
     if(guardianState?.aiOwnedMovement){enemyMoving=guardianState.moving;return;}
     const huntOrigin=guardian?[guardianAnchor.x,enemyPos()[1],guardianAnchor.z]:enemyPos();
     const range=monster?6:Math.min(12,(adventure?.encounter?.pursuit?.range??14)-1.5);
     if(!monsterCombat.charging&&!guardianState?.action&&needsFieldChase(huntOrigin,visible,range)){
-      if(enemy.hp<=0||enemy.controlTime>0||ninjaWarnings.pending('primary')||natureArts.buried('enemy')||earthArts.captured('enemy')||windArts.airborne.some(a=>a.victim==='enemy')||darkDomain.depth('enemy')<-.1)return;
+      if(blocked)return;
       const next=chaseFieldEnemy(dt,'primary',huntOrigin,visible,range);
+      if(human)enemyMovement.followRoute(huntOrigin,next,dt,combatMovementBounds('enemy',huntOrigin));
       opponent.group.position.x=next[0];opponent.group.position.z=next[2];
       if(guardian){
         guardianAnchor.x=next[0];guardianAnchor.z=next[2];
         guardianAnchor.y=adventure.world.combatFloor(next[0],next[2],guardianAnchor.y);
       }
-      opponent.group.rotation.y=turnToward(opponent.group.rotation.y,next,playerPos(),dt);
       enemyMoving=Math.hypot(next[0]-huntOrigin[0],next[2]-huntOrigin[2])>.001;
+      const movingToward=human&&enemyMoving;
+      opponent.group.rotation.y=turnToward(opponent.group.rotation.y,movingToward?huntOrigin:next,movingToward?next:hero,dt);
       return;
     }
     fieldChaseRoutes.get('primary')?.clear();
@@ -1675,11 +2001,11 @@ async function main() {
     if(freeMovement&&beast&&guardianPhases.state().aiOwnedMovement){enemyMoving=guardianPhases.state().moving;return;}
     if(freeMovement&&beast&&guardianPhases.state().action){enemyMovement.update(0,{position:enemyPos(),blocked:true});return;}
     const rendered=enemyPos(),old=freeMovement&&beast&&guardianAnchor?[guardianAnchor.x,rendered[1],guardianAnchor.z]:rendered;
-    const next=enemyMovement.update(dt,{position:old,bounds:freeMovement?combatMovementBounds('enemy',old):null,smooth:freeMovement,shots,walls,optics:lightArts.optics,attacker:playerPos(),frontGuard:windArts.spirits.some(s=>s.owner==='enemy'&&s.life>0),heavy:!!activeBoss()&&['earth','wood','nameless','dark'].includes(activeBoss().village),blocked:ninjaWarnings.pending('primary')||enemy.hp<=0||enemy.controlTime>0||natureArts.buried('enemy')||windArts.airborne.some(a=>a.victim==='enemy')||darkDomain.depth('enemy')<-.1,slow:earthArts.slowAt(old[0],old[2])*lightArts.slowAt('enemy',old)*natureArts.slowAt('enemy',old),constrain:goal=>practiceActorPoint('enemy',lightArts.constrainMovement('enemy',old,earthArts.move(old,goal)),old)});
+    const approach=human&&adventure.encounter.pursuit&&!aiSpell?NINJA_MELEE_SPACING:null;
+    const next=enemyMovement.update(dt,{position:old,bounds:freeMovement?combatMovementBounds('enemy',old):null,smooth:freeMovement,moveSpeed:revisedArts.speed(enemy,freeMovement?ENEMY_MOVE_SPEED:undefined),shots,walls,optics:lightArts.optics,attacker:hero,approach,frontGuard:windArts.spirits.some(s=>s.owner==='enemy'&&s.life>0),heavy:!!activeBoss()&&['earth','wood','nameless','dark'].includes(activeBoss().village),blocked,slow:earthArts.slowAt(old[0],old[2])*lightArts.slowAt('enemy',old)*natureArts.slowAt('enemy',old),constrain:goal=>practiceActorPoint('enemy',lightArts.constrainMovement('enemy',old,earthArts.move(old,goal)),old)});
     opponent.group.position.x=next[0];opponent.group.position.z=next[2];enemyMoving=Math.hypot(next[0]-old[0],next[2]-old[2])>.0001;
     if(freeMovement)opponent.group.rotation.y=turnToward(opponent.group.rotation.y,next,playerPos(),dt);
     if(beast){if(guardianAnchor){guardianAnchor.x=next[0]-guardianPhases.offset.x;if(freeMovement){guardianAnchor.z=next[2];if(fieldBattle())guardianAnchor.y=adventure.world.combatFloor(next[0],next[2],guardianAnchor.y);}}return;}
-    aiRules.tick(dt); aiCastAge += dt;aiWeaponTimer=Math.max(0,aiWeaponTimer-dt);
     const boss=activeBoss();
     if(enemy.hp<=0||ninjaWarnings.pending('primary'))return;
     if(boss&&currentEnemySettings().infiniteMana)aiRules.chakra=Math.min(aiRules.maxChakra,aiRules.chakra+dt*(bossEnraged?4:2));
@@ -1698,7 +2024,7 @@ async function main() {
         const desired=!natureArts.weather('enemy')?'snowstorm':natureArts.snowReady('enemy')?'snowball':['blizzard','icefog','icebind'][aiCycle%3];
         aiSpell=aiRules.spells.find(s=>s.element==='ice'&&s.style===desired&&available(s))||[...defenses,...attacks].find(available);
       }else if(aiRules.spells.some(s=>s.style==='woodseed')){
-        const desired=!natureArts.tree('enemy')?'woodseed':incoming?'walnutwall':['flowerpoison','vinebind','bamboostab'][aiCycle%3];aiSpell=aiRules.spells.find(s=>s.element==='wood'&&s.style===desired&&available(s))||choices[aiCycle%choices.length];
+        const desired=!natureArts.tree('enemy')?'woodseed':incoming?'walnutarmor':['flowerpoison','vinebind','bamboostab'][aiCycle%3];aiSpell=aiRules.spells.find(s=>s.element==='wood'&&s.style===desired&&available(s))||choices[aiCycle%choices.length];
       }else if(aiRules.spells.some(s=>s.style==='shadowclone')){
         const hasClones=darkDomain.commandable('enemy').length>0,avatar=activeBoss()&&guardianPhases.phase===3,needsClones=avatar&&darkDomain.cloneCount('enemy')<4;
         const pattern=avatar?['shadowclone','shadowcommand','shadowbind','shadowdive']:['shadowcommand','shadowbind','shadowcommand','shadowdive'];
@@ -1708,7 +2034,7 @@ async function main() {
         aiSpell=windArts.canCombo('enemy')?aiRules.spells.find(s=>s.style==='aircombo'&&available(s)):incoming&&defenses.length?defenses[aiCycle%defenses.length]:aiRules.spells.find(s=>s.style===['tornado','windslash','windspirit','tornado'][aiCycle%4]&&available(s))||choices[aiCycle%choices.length];
       }else if(aiRules.spells.some(s=>s.element==='light')){
         const own=lightArts.optics.filter(o=>o.owner==='enemy');
-        const desired=incoming&&!own.some(o=>o.kind==='mirror')?'lightmirror':own.some(o=>o.kind==='dome'&&!o.rays.length)?'lightray':['lightsphere','lightray','lightdome','lightray','jacob'][aiCycle%5];
+        const desired=incoming&&!own.some(o=>o.kind==='mirror')?'lightmirror':own.some(o=>o.kind==='dome'&&!o.rays.length)?'lightray':['rainbowray','lightray','lightdome','lightray','jacob'][aiCycle%5];
         aiSpell=aiRules.spells.find(s=>s.style===desired&&available(s))||choices[aiCycle%choices.length];
       }else if(aiRules.spells.some(s=>s.element==='earth')){
         const crater=earthArts.crater('enemy'),hasSpikes=earthArts.effects.some(e=>e.owner==='enemy'&&e.kind==='craterspikes');
@@ -1722,7 +2048,7 @@ async function main() {
       const key = aiSpell.sequence[aiStep++]; aiRules.seal(key); gameAudio.seal(keys.indexOf(key),true,false,true); enemyPose = keys.indexOf(key); opponent.rig.seal();
       aiTimer = currentEnemySettings().sealDelay; renderEnemySeals($('enemyAction'),aiRules.sequence);
     } else {
-      const result = darkDomain.transition ? {ok:false} : aiRules.cast({burnStacks:player.burns.length,staticStacks:player.staticStacks,woodGarden:natureArts.wood.ready('enemy'),snowFull:natureArts.snowReady('enemy'),snowActive:!!natureArts.weather('enemy'),snowAmount:natureArts.snowAmount('enemy'),earthCrater:!!earthArts.crater('enemy'),windAirborne:windArts.canCombo('enemy'),darkDomain:darkDomain.usableAt(enemyPos()),shadowClones:darkDomain.commandable('enemy').length,shadowCloneCount:darkDomain.cloneCount('enemy'),shadowUpgrades:darkDomain.upgradable('enemy').length});
+      const result = darkDomain.transition ? {ok:false} : aiRules.cast({burnStacks:player.burns.length,staticStacks:player.staticStacks,woodGarden:natureArts.wood.ready('enemy'),snowFull:natureArts.snowReady('enemy'),snowActive:!!natureArts.weather('enemy'),snowAmount:natureArts.snowAmount('enemy'),earthCrater:!!earthArts.crater('enemy'),windAirborne:windArts.canCombo('enemy'),darkDomain:darkDomain.usableAt(enemyPos()),shadowClones:darkDomain.commandable('enemy').length,shadowCloneCount:darkDomain.cloneCount('enemy')});
       if (result.ok) { launch(aiSpell, 'enemy', enemyPos(), enemyCastDirection(aiSpell)); opponent.rig.cast(); aiCasts++; aiCastAge = 0; renderEnemySeals($('enemyAction'),aiSpell.sequence,true); }
       enemyPose = -1; aiSpell = null; aiTimer = adventure?.inBattle?adventure.encounter.restTime*(bossEnraged ? .85 : 1):1.65;
     }
@@ -1735,6 +2061,7 @@ async function main() {
     for(const f of [player,enemy])if(f.defenseElement==='dark'){f.shield=0;f.shieldTime=0;f.reflect=0;}
   }
   function advancePlayerArts(dt){
+    advanceFlightRecovery(dt);
     windArts.advance(dt,damageActors(),impact);
     earthArts.advance(dt,damageActors(),walls,impact,setEarthActorPosition,earthEvent,undefined,shot=>snowBlocks(shot)||fieldActions()&&shot.owner==='player'&&traceCombatTerrain(shot.old,shot.p,.15));
     const wasSnowReady=natureArts.snowReady('player');
@@ -1758,7 +2085,6 @@ async function main() {
   }
   function tickRoamingCast(dt,moving){
     syncFieldPlayer();
-    updateFieldSword(dt);
     camera3d.copy(adventure.world.camera,false);
     const wasDark=darkDomain.active;
     fieldZones.advance(dt);syncFieldArena();darkDomain.advance(dt,animationTime);
@@ -1768,6 +2094,7 @@ async function main() {
     player.maxHp=adventure.journeyStats.maxHp;
     player.tick(dt);
     advancePlayerArts(dt);
+    revisedArts.advance(dt);
     lightArts.advance(dt,damageActors(),walls,(shot,p)=>{impact(shot,p);return shot.hitResult;},snowBlocks);
     updateShots(dt);
     advanceShadowClones(dt);
@@ -1779,12 +2106,19 @@ async function main() {
     recoil=Math.max(0,recoil-dt*.7);
     const ready=rules.ready(),available=!!ready&&canCastPlayerSpell(ready)&&!cinematicActive();
     hands.update(dt,animationTime,activePose,available,!!moving,Math.min(1,shots.length*.2+recoil*3),reducedMotion);
-    hands.lightFinger.visible=available&&ready.style==='lightray';
+    hands.lightFinger.visible=available&&['lightray','rainbowray'].includes(ready.style);
     showPlayerShield();
     showSpellEffects(dt,true);
     updateUI(dt);
   }
   function tick(dt) {
+    if(!paused){
+      swordCamera.update(dt);
+      const frozen=Math.min(swordStop,dt);
+      swordStop-=frozen;dt-=frozen;
+      swordTrails.update(dt);
+      if(frozen>0&&dt<1e-8)return;
+    }
     if(!paused)damageNumbers.advance(dt);
     if(started&&!adventure?.activeView)damageNumbers.observe(damageActors());
     gameAudio.setScene(adventure?.phase==='duel'?'duel':adventure?.village||'nameless',paused?'pause':won?'result':adventure?.phase||'home',{combat:fieldBattle()||['combat','duel'].includes(adventure?.phase)});
@@ -1799,8 +2133,9 @@ async function main() {
         ensureRoamingCast();
         if(!roamingCast()&&!adventure.world.riding)advanceFieldResources(dt);
         messageTime=Math.max(0,messageTime-dt);
+        if(roamingCast()){syncFieldPlayer();updateSword(dt);}
       }
-      const heroPose=exploring()&&!adventure.world.riding&&activePose>=0?{pose:activePose,reducedMotion}:null;
+      const heroPose=exploring()&&!adventure.world.riding&&(activePose>=0||swordMotion())?{pose:activePose,reducedMotion,swordMotion:swordMotion()}:null;
       const moving=adventure.update(dt,heroPose);
       if(exploring()){
         animationTime+=dt;
@@ -1829,17 +2164,19 @@ async function main() {
       const prepared=rules.ready();battleMetrics.advance(dt,{controlled:player.controlTime>0,cooldown:!!prepared&&(rules.remaining(prepared.id)>0||rules.cooldown>0),chakra:!!prepared&&rules.chakra<prepared.cost});
       advancePlayerArts(dt);
 
-      if(fieldBattle()){updateFieldMovement(dt);updateFieldSword(dt);}
+      updateSword(dt);
+      if(fieldBattle())updateFieldMovement(dt);
+      else if(swordMotion())moveDirection=0;
       else if(freeCombatMovement()){
         if(lightArts.blocksDash('player',playerPos()))dashBoost.cancelDash();
         const dash=dashBoost.state(),isDashing=dash.dashing>0,rawMove=mobileTactical()?mobileMoveVector:combatMovementMode()==='arrows'?arrowMovement(combatHeld):!overheadPractice()?mouseMoveVector:null,stick=rawMove&&Math.hypot(...rawMove)>.01?mobileWorldVector(rawMove):null,target=practiceOverhead.target(),blocked=player.controlTime>0||natureArts.buried('player')||earthArts.captured('player')||guardianPhases.slowAt(playerPos())===0;
         moveDirection=0;
         if(blocked){practiceOverhead.stop();dashBoost.cancelDash();}
         else if(stick&&!isDashing){
-          const old=playerPos(),distance=PRACTICE_MOVE_SPEED*dt*earthArts.slowAt(old[0],old[2])*lightArts.slowAt('player',old)*natureArts.slowAt('player',playerPos())*guardianPhases.slowAt(old,stick),goal=vadd(old,vmul(stick,distance)),next=practiceActorPoint('player',lightArts.constrainMovement('player',old,earthArts.move(old,goal)),old);
+          const old=playerPos(),distance=revisedArts.speed(player,PRACTICE_MOVE_SPEED)*dt*earthArts.slowAt(old[0],old[2])*lightArts.slowAt('player',old)*natureArts.slowAt('player',playerPos())*guardianPhases.slowAt(old,stick),goal=vadd(old,vmul(stick,distance)),next=practiceActorPoint('player',lightArts.constrainMovement('player',old,earthArts.move(old,goal)),old);
           camera.p[0]=next[0];camera.p[2]=next[2];moveTargetX=next[0];moveDirection=Math.hypot(next[0]-old[0],next[2]-old[2])>1e-6?1:0;
         }else if(target&&(!stick||isDashing)){
-          const distance=(isDashing?(DASH_DISTANCE/DASH_DURATION)*Math.min(dt,dash.dashing):PRACTICE_MOVE_SPEED*dt*earthArts.slowAt(camera.p[0],camera.p[2])*lightArts.slowAt('player',playerPos()))*natureArts.slowAt('player',playerPos())*guardianPhases.slowAt(playerPos(),vnorm(vsub(target,playerPos())));
+          const distance=(isDashing?(DASH_DISTANCE/DASH_DURATION)*Math.min(dt,dash.dashing):revisedArts.speed(player,PRACTICE_MOVE_SPEED)*dt*earthArts.slowAt(camera.p[0],camera.p[2])*lightArts.slowAt('player',playerPos()))*natureArts.slowAt('player',playerPos())*guardianPhases.slowAt(playerPos(),vnorm(vsub(target,playerPos())));
           const old=playerPos(),delta=vsub(target,old),goal=boundedCombat()?stepPracticePoint(old,target,distance,movementClearance('player')):vadd(old,vmul(delta,Math.min(1,distance/(Math.hypot(delta[0],delta[2])||1)))),next=practiceActorPoint('player',lightArts.constrainMovement('player',old,earthArts.move(old,goal)));
           camera.p[0]=next[0];camera.p[2]=next[2];moveTargetX=next[0];moveDirection=Math.hypot(next[0]-old[0],next[2]-old[2])>1e-6?1:0;
           if(Math.hypot(target[0]-next[0],target[2]-next[2])<.02||dt>1e-8&&Math.hypot(next[0]-old[0],next[2]-old[2])<1e-6)practiceOverhead.stop();
@@ -1853,7 +2190,7 @@ async function main() {
       const dash=dashBoost.state(),isDashing=dash.dashing>0;
       moveDirection = player.controlTime <= 0 && Math.abs(remaining) > .001 ? Math.sign(remaining) : 0;
       if(player.controlTime>0||natureArts.buried('player')||guardianPhases.slowAt(playerPos())===0){dashBoost.cancelDash();moveTargetX=camera.p[0];moveDirection=0;}
-      const travel=(isDashing?(DASH_DISTANCE/DASH_DURATION)*Math.min(dt,dash.dashing):sidestepSpeed*dt*earthArts.slowAt(camera.p[0],camera.p[2])*guardianPhases.slowAt(playerPos())*lightArts.slowAt('player',playerPos()))*natureArts.slowAt('player',playerPos());
+      const travel=(isDashing?(DASH_DISTANCE/DASH_DURATION)*Math.min(dt,dash.dashing):revisedArts.speed(player,sidestepSpeed)*dt*earthArts.slowAt(camera.p[0],camera.p[2])*guardianPhases.slowAt(playerPos())*lightArts.slowAt('player',playerPos()))*natureArts.slowAt('player',playerPos());
       const goal=[camera.p[0]+moveDirection*Math.min(Math.abs(remaining),travel),playerPos()[1],camera.p[2]];
       if(!natureArts.buried('player'))camera.p[0]=lightArts.constrainMovement('player',playerPos(),earthArts.move(playerPos(),goal))[0];
       dashBoost.tick(dt);
@@ -1862,27 +2199,30 @@ async function main() {
       dashAura.update(dt,[camera.p[0],earthFloor('player',camera.p[0],camera.p[2])+darkDomain.depth('player'),camera.p[2]],dashBoost.state().ready>0,reducedMotion);
       poseAge += dt; if (poseAge > 2.8 && !rules.sequence.length) activePose = -1;
       lightArts.advance(dt,damageActors(),walls,(shot,p)=>{impact(shot,p);return shot.hitResult;},shot=>snowBlocks(shot)||guardianObjectBlocks(shot));
-      if(checkGuardianDefeat()){updateUI();return;}
+      if(!swordStop&&checkGuardianDefeat()){updateUI();return;}
       const guardianBase=guardianAnchor?[guardianAnchor.x,guardianAnchor.y+(opponent.group.userData.height||4)*characterScale()*.55,guardianAnchor.z]:enemyPos();
       const fieldBeast=guardianAnchor&&guardianPhases.phase===2&&fieldBattle();
       const guardianSeesHero=!fieldBeast||adventure.world.vision.sees(opponent.group.position,adventure.world.hero.root.position);
       const guardianPursuing=fieldBeast&&needsFieldChase(enemyPos(),guardianSeesHero);
       const pursueBoss=guardianPursuing?p=>chaseFieldEnemy(dt,'primary',[p[0],guardianBase[1],p[2]],guardianSeesHero):null;
       guardianPhases.update(dt,enemy,playerPos(),guardianBase,guardianImpact,{enabled:!testAIDisabled,pursuing:guardianPursuing,pursueBoss,controlled:enemy.controlTime>0,mouthPosition:p=>opponent.guardianMouth(p),launchWaterPrison:launchGuardianWaterPrison,control:guardianControl,targets:alliedTargets(),playerHitboxScale:characterScale(),interceptProjectile:guardianIntercept,bounds:fieldBattle()?combatMovementBounds('enemy',guardianBase):{minX:PRACTICE_ARENA.minX+1,maxX:PRACTICE_ARENA.maxX-1,minZ:PRACTICE_ARENA.minZ+1,maxZ:PRACTICE_ARENA.maxZ-1},attackBounds:combatMovementBounds('player',playerPos()),quality,incomingShots:shots,movementMultiplier:1.25,constrainBossMovement:(from,to,mode)=>fieldBattle()?(mode==='air'?fieldZones.limit('enemy',from,to):practiceActorPoint('enemy',to,from)):clampGuardianMovement(mode==='walk'?guardianBase:from,to,mode,movementClearance('enemy'),boundedCombat()),setTargetPosition:(id,p)=>{if(id==='player')setEarthActorPosition('player',practiceActorPoint('player',p));},walls,intersectWall:intersectFireWall,random:rand});
-      ninjaWarnings.advance(dt);updateAI(dt);squad.update(dt,animationTime,!testAIDisabled,reducedMotion);updateGuardianSupport(dt);battleMetrics.observeWalls(walls);updateShots(dt);ninjaWarnings.sync();battleMetrics.observeWalls(walls);
+      const {x:enemyX,z:enemyZ}=opponent.group.position;
+      ninjaWarnings.advance(dt);updateAI(dt);
+      enemyVelocity=dt>0?[(opponent.group.position.x-enemyX)/dt,(opponent.group.position.z-enemyZ)/dt]:[0,0];
+      squad.update(dt,animationTime,!testAIDisabled,reducedMotion);updateGuardianSupport(dt);battleMetrics.observeWalls(walls);revisedArts.advance(dt);updateShots(dt);ninjaWarnings.sync();battleMetrics.observeWalls(walls);
       campaignAlly.update(dt,animationTime,combatEnemies(),player,playerPos(),undefined,!testAIDisabled);
       advanceShadowClones(dt);
-      if(checkGuardianDefeat()){updateUI();return;}
+      if(!swordStop&&checkGuardianDefeat()){updateUI();return;}
       reviveByPhoenix();
       if(adventure?.inBattle&&!won){for(const actor of combatEnemies())if(actor.fighter.hp<=0)adventure.recordDefeat(actor.id,actor.pos);}
-      if(adventure?.inBattle&&!won&&(player.hp<=0||allEnemiesDefeated())){finish(player.hp>0);return;}
+      if(adventure?.inBattle&&!won&&!swordStop&&(player.hp<=0||allEnemiesDefeated())){finish(player.hp>0);return;}
       let releasedShots;
       if(fieldBattle()&&adventure.advanceFieldPursuit(dt,opponent.group.position,enemy,id=>{releasedShots=keepReleasedFieldShots(id);})){
         if(releasedShots.length&&ensureRoamingCast())shots.push(...releasedShots);
         updateFieldHud();return;
       }
       messageTime -= dt;
-      if (messageTime <= 0) { $('message').textContent = androidInterface()?'Ghim và tấn công để ngắm đối thủ · Tấn công để đánh theo tâm':rules.ready() ? overheadPractice()?'SPACE thi triển · di chuột để ngắm':'SPACE thi triển · chuột trái/phải để né' : 'SPACE ném phi tiêu · kết ấn theo quyển trục'; $('message').style.color = '#c7c5b6'; }
+      if (messageTime <= 0) { $('message').textContent = androidInterface()?'Ghim và tấn công để ngắm đối thủ · Tấn công để đánh theo tâm':rules.ready() ? overheadPractice()?'SPACE thi triển · di chuột để ngắm':'SPACE thi triển · chuột trái/phải để né' : 'SPACE chém kiếm · kết ấn theo quyển trục'; $('message').style.color = '#c7c5b6'; }
       if(player.controlTime<=0&&activePose<0&&rules.sequence.length){activePose=keys.indexOf(rules.sequence.at(-1));hands.seal(activePose);poseAge=0;}
       updateUI(dt);
       if(messageTime<=0&&guardianPhases.state().counter){$('message').textContent=guardianPhases.state().counter;$('message').style.color='#e4cf8d';}
@@ -1893,17 +2233,18 @@ async function main() {
       recoil = Math.max(0, recoil - dt * .7); flashTimer = Math.max(0, flashTimer - dt); hitTimer = Math.max(0, hitTimer - dt); enemyHit = Math.max(0, enemyHit - dt);
       updateParticles(dt);if(!fieldBattle())world.update(animationTime, dt);
       hands.update(dt, animationTime, activePose, !!rules.ready()&&!$('castButton').disabled, !!moveDirection, Math.min(1, shots.filter(s => s.phase !== 'staged').length * .2 + recoil * 3), reducedMotion);
-      const movement=enemyMovement.state();
-      opponent.update(dt, animationTime, enemyPose, !!aiRules.ready(), enemy, enemyHit, aiCastAge < .35, enemyMoving, reducedMotion, [movement.velocity,movement.velocity2d[1]]);
-      opponent.group.position.y=darkDomain.depth('enemy')+earthFloor('enemy',opponent.group.position.x,opponent.group.position.z);
+      opponent.update(dt, animationTime, enemyPose, !!aiRules.ready(), enemy, enemyHit, aiCastAge < .35, enemyMoving, reducedMotion, enemyVelocity, enemyMelee.pose());
+      opponent.group.position.y=darkDomain.depth('enemy')+earthFloor('enemy',opponent.group.position.x,opponent.group.position.z)+(flightOffsets.get('primary')?.height||0);
       if(activeBoss()&&guardianPhases.phase>1){const offset=guardianPhases.offset;if(guardianPhases.phase===2&&guardianAnchor){opponent.group.position.set(guardianAnchor.x+offset.x,guardianAnchor.y+offset.y,guardianAnchor.z+offset.z);opponent.group.rotation.x=offset.lean;if(offset.yaw!==undefined)opponent.group.rotation.y=offset.yaw;}else if(opponent.guardianAura){opponent.guardianAura.position.set(offset.x,.35+offset.y-darkDomain.depth('enemy'),-.8+offset.z);}}
       opponent.setGuardianArtPose(guardianPhases.offset);
       if(activeBoss())opponent.setGuardianCombatState(guardianPhases.state());
-      playerAvatar.group.position.set(camera.p[0],darkDomain.depth('player')+earthFloor('player',camera.p[0],camera.p[2]),camera.p[2]);
+      playerAvatar.group.position.set(camera.p[0],darkDomain.depth('player')+earthFloor('player',camera.p[0],camera.p[2])+(flightOffsets.get('player')?.height||0),camera.p[2]);
       if(overheadPractice()){const direction=aim();camera.yaw=Math.atan2(-direction[0],-direction[2]);}
-      playerAvatar.group.rotation.set(0,Math.PI+camera.yaw,0);
-      playerAvatar.update(dt,animationTime,activePose,!!rules.ready()&&!$('castButton').disabled,player,flashTimer,recoil>.05,!!moveDirection,reducedMotion);
+      const motion=swordMotion();
+      playerAvatar.group.rotation.set(0,motion?Math.atan2(motion.facing[0],motion.facing[2]):Math.PI+camera.yaw,0);
+      playerAvatar.update(dt,animationTime,activePose,!!rules.ready()&&!$('castButton').disabled,player,flashTimer,recoil>.05,!!moveDirection,reducedMotion,motion);
       const air=windArts.airborne.find(a=>a.victim==='enemy');opponent.group.rotation.z=air?Math.sin(air.age*8)*.10:activeBoss()&&guardianPhases.phase===2?(guardianPhases.offset.roll||0):0;opponent.group.rotation.x=air?-.12:activeBoss()&&guardianPhases.phase===2?guardianPhases.offset.lean:0;
+      updateSwordReactions(dt);
     }
     const shadowDepth=Math.max(0,-darkDomain.depth('player')/3);
     $('shadowSubmerge').style.setProperty('--sink',shadowDepth);
@@ -1971,7 +2312,7 @@ async function main() {
     if(!windView)camera3d.quaternion.multiply(reactionRotation);
     syncCombatView();
     showSpellEffects(dt,running);
-    hands.lightFinger.visible=started&&!won&&!paused&&rules.ready()?.style==='lightray';
+    hands.lightFinger.visible=started&&!won&&!paused&&['lightray','rainbowray'].includes(rules.ready()?.style);
     const readyLightStyle=running?rules.ready()?.style:null;
     if(readyLightStyle==='lightray'&&lightArts.optics.some(o=>o.owner==='player'&&o.kind==='dome'&&!o.rays.length))$('message').textContent='Bắn laser vào mái vòm để tia nảy và gây sát thương mỗi giây';
     const opticalHint={lightsphere:'SPACE tạo cầu thủy tinh trước mặt · 8 giây · laser xuyên qua thành 7 sắc',lightdome:'SPACE gọi gương rơi ghép vòm · đủ đi ra tự do · khóa G · tốc độ còn 25%, chạm mép lần đầu choáng 1 giây · 10 giây',lightmirror:'SPACE tạo gương trước mặt · phản đòn phía trước trong 2,5 giây'}[readyLightStyle];
@@ -1987,17 +2328,17 @@ async function main() {
       return;
     }
     if(!overheadPractice()){handsPass.enabled=!natureArts.buried('player')&&!guardianPhases.transitioning;playerAvatar.group.visible=false;return;}
-    practiceOverhead.camera(camera3d,canvas);handsPass.enabled=false;playerAvatar.group.visible=started&&!natureArts.hidden('player');
+    practiceOverhead.camera(camera3d,canvas);handsPass.enabled=false;playerAvatar.group.visible=started&&!natureArts.hidden('player')&&!revisedArts.bird(player);
   }
   function adventureHandsVisible(){
     return adventure?.phase==='explore'&&adventure.world.cameraView==='first-person'&&!adventure.world.storyCamera.active&&
       (!fieldBattle()||!guardianPhases.transitioning&&!natureArts.buried('player')&&!won);
   }
   function drawHands(withEffects=false){
-    const swing=swordCombo.state().active;
+    const swing=swordMotion();
     if(swing){
       if(!firstPersonSword){firstPersonSword=createSwordVisual();firstPersonSword.scale.setScalar(.66);firstPersonSword.traverse(o=>o.layers.set(1));hands.scene.add(firstPersonSword);}
-      const [grip,direction]=swordPose(swing.index,swing.age);
+      const [grip,direction]=swordPose(swing.index,swing.age,swing.entry);
       firstPersonSword.position.set(grip[0]*.57,grip[1]-2.28,-.72-grip[2]*.45);
       firstPersonSword.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(direction[0],direction[1],-direction[2]).normalize());
       firstPersonSword.visible=true;
@@ -2012,11 +2353,11 @@ async function main() {
     const {scene:map,camera:mapCamera,hero,cameraView}=adventure.world;
     const firstPerson=cameraView==='first-person';
     fieldZones.render(reducedMotion);
-    if(!firstPerson&&natureArts.hidden('player',playerPos()))hero.root.visible=false;
+    if(!firstPerson&&(natureArts.hidden('player',playerPos())||revisedArts.bird(player)))hero.root.visible=false;
     mapCamera.layers.disable(COMBAT_PREDICTION_LAYER);
     squad.syncVisibility();
-    for(const a of squad.actors())if(!visibleEnemy(a))squad.root(a.id).visible=false;
-    opponent.group.visible=fieldBattle()&&visibleEnemy({id:'primary'})&&(enemy.hp>0||guardianPhases.transitioning)&&!natureArts.hidden('enemy',enemyPos())&&!guardianPhases.hidden();
+    for(const a of squad.actors())if(!visibleEnemy(a)||revisedArts.bird(a.fighter))squad.root(a.id).visible=false;
+    opponent.group.visible=fieldBattle()&&visibleEnemy({id:'primary'})&&(enemy.hp>0||guardianPhases.transitioning)&&!natureArts.hidden('enemy',enemyPos())&&!guardianPhases.hidden()&&!revisedArts.bird(enemy);
     if(fieldBattle())adventure.world.vision.revealActors([opponent.group,...squad.actors().map(a=>squad.root(a.id))].filter(root=>root.visible).map(root=>root.position));
     playerAvatar.group.visible=false;battleShadows.mesh.visible=false;
     earthArts.visuals(animationTime,reducedMotion);natureArts.visuals(shots,windActors(),mapCamera,quality,reducedMotion);
@@ -2028,7 +2369,8 @@ async function main() {
     practiceOverhead.update({enabled:false,active:showGuide,spell:ready,position:playerPos(),aimPoint,domainRadius,field:true,
       target:showGuide?practiceSpellTarget(ready,aimPoint):null,heightAt:(x,z)=>earthFloor('player',x,z),
       available:showGuide&&player.controlTime<=0&&!darkDomain.transition&&canCastPlayerSpell(ready)});
-    renderer.info.reset();adventure.world.renderSpellArena(scene,!fieldBattle(),()=>{renderer.clear();renderer.render(map,mapCamera);});
+    const renderCamera=swordRenderView(mapCamera);
+    renderer.info.reset();adventure.world.renderSpellArena(scene,!fieldBattle(),()=>{renderer.clear();renderer.render(map,renderCamera);});
     if(adventureHandsVisible())drawHands(true);
     damageNumbers.drawOverlay(renderer,mapCamera);
     adventure.syncFieldPatience({pos:enemyPos(),height:opponent.group.userData.height||3,visible:opponent.group.visible});
@@ -2047,7 +2389,7 @@ async function main() {
     if(fieldActions()){renderField();return;}
     if(adventure?.phase!=='explore')fieldHud?.hide();
     if(adventure?.activeView){const key=adventure.phase==='dialog'?[adventure.village,canvas.width,canvas.height,adventure.world.scene.userData.tournamentRevision||0,adventure.world.scene.userData.dialogueRevision||0].join(':'):null;if(key&&key===dialogueFrameKey)return;dialogueFrameKey=key;enemyNameplates.update(camera3d,[],false);renderer.info.reset();adventure.world.renderSpellArena(scene,true,()=>{renderer.clear();renderer.render(adventure.world.scene,adventure.world.camera);});if(adventureHandsVisible())drawHands();return;}dialogueFrameKey=null;
-    squad.syncVisibility();opponent.group.visible=(enemy.hp>0||guardianPhases.transitioning)&&!natureArts.hidden('enemy',enemyPos())&&!guardianPhases.hidden();if(natureArts.hidden('player'))playerAvatar.group.visible=false;
+    squad.syncVisibility();for(const a of squad.actors())if(revisedArts.bird(a.fighter))squad.root(a.id).visible=false;opponent.group.visible=(enemy.hp>0||guardianPhases.transitioning)&&!natureArts.hidden('enemy',enemyPos())&&!guardianPhases.hidden()&&!revisedArts.bird(enemy);if(natureArts.hidden('player'))playerAvatar.group.visible=false;
     if(['wood','ice'].includes(enemy.defenseElement))opponent.shield.visible=false;
     earthArts.visuals(animationTime,reducedMotion);
     world.terrain.deform((x,z)=>earthArts.heightAt(x,z),earthArts.revision);
@@ -2067,7 +2409,10 @@ async function main() {
       for(const clone of darkDomain.clones)if(!['rising','respawning','carried'].includes(clone.mode))characters.push({root:clone.root,shadowScale:clone.form==='bull'?1.4:.85});
       battleShadows.update(characters,(x,z)=>earthArts.heightAt(x,z));
     }else battleShadows.mesh.count=0;
-    renderer.info.reset(); renderer.clear(); composer.render();
+    renderer.info.reset(); renderer.clear();
+    worldRenderPass.camera=swordRenderView(camera3d);
+    composer.render();
+    worldRenderPass.camera=camera3d;
     enemyNameplates.update(camera3d,[{id:'primary',position:opponent.group.position.toArray(),height:(opponent.group.userData.height||3)*characterScale(),visible:opponent.group.visible,fighter:enemy},...squad.state().map(s=>({...s,position:[s.position[0],s.position[1]-1.72,s.position[2]],fighter:squad.fighter(s.id),sequence:s.sealTrace,cast:s.traceCast}))],started&&!won,{player:{position:playerAvatar.group.position.toArray(),height:(playerAvatar.group.userData.height||3)*characterScale(),visible:playerAvatar.group.visible,fighter:player},compact:mobileTactical(),selectedId:mobileTargetId,onSelect:id=>{if(!paused){mobileTargetId=id;mobileAim(null);updateUI();}}});
     if(handsPass.enabled)drawHands();
     damageNumbers.drawOverlay(renderer,camera3d);
@@ -2294,7 +2639,7 @@ async function main() {
     heldStepSources.set(source,direction);sidestep(direction);return true;
   }
   function releaseStep(source){heldStepSources.delete(source);}
-  function armDash(){if(cinematicActive())return;
+  function armDash(){if(airSword||!swordCombo.canCancel()||cinematicActive())return;
     if(fieldBattle())return tryFieldDash();
     if(!started||paused||won||rules.chakra+1e-8<DASH_MANA_COST)return;
     if(freeCombatMovement()){
@@ -2303,6 +2648,7 @@ async function main() {
       const target=practiceActorPoint('player',[pos[0]+(point[0]-pos[0])/length*DASH_DISTANCE,0,pos[2]+(point[2]-pos[2])/length*DASH_DISTANCE],pos);
       if(Math.hypot(target[0]-pos[0],target[2]-pos[2])<.01)return;
       if(!dashBoost.arm(player.controlTime>0||natureArts.buried('player')||earthArts.captured('player')||lightArts.blocksDash('player',pos)))return;
+      cancelSword();
       dashBoost.consume();playerAvatar.dash([target[0]-pos[0],0,target[2]-pos[2]]);rules.chakra=Math.max(0,rules.chakra-DASH_MANA_COST);
       practiceOverhead.moveTo(target,pos,!boundedCombat());gameAudio.dash();updateUI();return;
     }
@@ -2340,7 +2686,7 @@ async function main() {
     fieldChaseRoutes.clear();
     const field=!!adventure?.encounter?.field,keepFieldArts=field&&roamMap===fieldMapKey();
     const recoveringEnemy=adventure?.encounter?.pursuit?.fighter;
-    if(!recoveringEnemy)cancelFieldSword();
+    if(!recoveringEnemy)cancelSword();
     if(roamMap!==null){storeFieldResources();roamMap=null;}
     ninjaWarnings.clear();combatHeld.clear();mouseMoveVector=[0,0];
     damageNumbers.reset();
@@ -2363,7 +2709,7 @@ async function main() {
     const cooldownOverrides=introductoryCooldowns(adventure?.state().save.learnedSpells,!!adventure?.encounter);
     if(!keepFieldArts){rules=new GameRules(loadout,{maxChakra:battlePlayerStats.maxChakra,chakraRegen:battlePlayerStats.chakraRegen,cooldownOverrides});player=new Fighter(battlePlayerStats.maxHp);}
     else{rules.casts=0;rules.shurikenThrows=0;}
-    enemy = recoveringEnemy||new Fighter(adventure?.encounter?.hp||practiceEncounter?.hp||PRACTICE_BOT_HP);player.resistances={...(battlePlayerStats.resistances||{})};playerAvatar.setEquipment(adventure?.encounter?adventure.equipment:null);hands.setArmguard(adventure?.encounter?adventure.equipment.armguard:null);bossEnraged=false;aiWeaponTimer=4;monsterCombat.reset();
+    enemy = recoveringEnemy||new Fighter(adventure?.encounter?.hp||practiceEncounter?.hp||PRACTICE_BOT_HP);player.resistances={...(battlePlayerStats.resistances||{})};playerAvatar.setEquipment(adventure?.encounter?adventure.equipment:null);hands.setArmguard(adventure?.encounter?adventure.equipment.armguard:null);bossEnraged=false;aiWeaponTimer=4;monsterCombat.reset();enemyMelee.reset();enemyVelocity=[0,0];
     if(adventure?.encounter){player.hp=adventure.healthFraction*player.maxHp;adventure.beginCombat();player.autoRestore=false;enemy.autoRestore=false;}
     if(field){
       fieldKeyboardTarget=false;
@@ -2417,7 +2763,8 @@ async function main() {
   }
   function pause() { if (!started || won) return;if(fieldBattle()){fieldDash.cancelDash();adventure.clearFieldInput();}$('changeLoadout').hidden=!!adventure?.retreatLocked;$('changeLoadout').disabled=!!adventure?.retreatLocked;$('changeLoadout').style.display=adventure?.retreatLocked?'none':''; $('resetButton').hidden=fieldBattle();paused = true;practiceOverhead.stop();dashBoost.cancelDash(); gameAudio.pauseVoice(true); moveTargetX = camera.p[0]; moveDirection = 0; releaseAimLock(); document.body.classList.add('paused'); $('pauseScreen').classList.remove('hidden'); updateUI(); }
   function resume(event) { paused = false; gameAudio.pauseVoice(false); moveTargetX = camera.p[0]; moveDirection = 0; document.body.classList.remove('paused'); $('pauseScreen').classList.add('hidden'); updateUI(); requestAimLock(event); }
-  function prepare(next = false) {ninjaWarnings.clear();cancelFieldSword();
+  function prepare(next = false) {ninjaWarnings.clear();resetSwordCombat();
+    revisedArts.reset();
     if(roamMap!==null){storeFieldResources();roamMap=null;}
     scene.visible=true;
     damageNumbers.reset();
@@ -2458,7 +2805,7 @@ async function main() {
   }
   $('cycleAmmo').onclick=()=>{if(started&&!paused&&!won&&adventure?.inBattle){adventure.cycleShuriken();updateUI();}};
   for(const parent of ['pauseScreen','winScreen','startScreen']){const b=document.createElement('button');b.id=parent+'AdminExit';b.className='outline';b.textContent='Thoát admin · Khôi phục tiến trình';b.hidden=true;b.onclick=()=>adventure?.setAdminEnabled(false);$(parent).querySelector(parent==='startScreen'?'.scroll-heading>div':'.pause-card').append(b);adminExitButtons.push(b);}
-  $('startButton').onclick = start; $('resumeButton').onclick = resume; $('resetButton').onclick = () => { if(fieldBattle())return;prepare();if(adventure?.encounter)adventure.showLoadout(); }; $('changeLoadout').onclick = () => {if(adventure?.retreatLocked){announce('Không thể rút lui khi chưa có dấu ấn hòa bình.',true);return;}if(adventure?.inBattle){adventure.finishBattle(false);}else prepare();}; $('nextButton').onclick = nextBattle; $('castButton').onclick = cast; $('soundButton').onclick = toggleSound;
+  $('startButton').onclick = start; $('resumeButton').onclick = resume; $('resetButton').onclick = () => { if(fieldBattle())return;prepare();if(adventure?.encounter)adventure.showLoadout(); }; $('changeLoadout').onclick = () => {if(adventure?.retreatLocked){announce('Không thể rút lui khi chưa có dấu ấn hòa bình.',true);return;}if(adventure?.inBattle){adventure.finishBattle(false);}else prepare();}; $('nextButton').onclick = nextBattle; $('castButton').onclick = ()=>androidInterface()?cast():useSpace(); $('soundButton').onclick = toggleSound;
   function toggleGuide(){const expanded=$('guide').classList.toggle('is-expanded');$('guide').classList.remove('hidden');for(const id of ['helpButton','guideToggle'])$(id).setAttribute('aria-expanded',String(expanded));}
   $('helpButton').onclick=toggleGuide;$('guideToggle').onclick=toggleGuide;
   $('dashBoostButton').onclick=armDash;
@@ -2484,7 +2831,7 @@ async function main() {
     if(key==='g'){e.preventDefault();armDash();return;}
     if(key==='t'&&adventure?.inBattle){e.preventDefault();healWithFlask();return;}
     if(key==='tab'&&adventure?.inBattle){e.preventDefault();adventure.cycleShuriken();updateUI();return;}
-    if (keys.includes(key)) seal(key); else if (key === ' ') cast(); else if (key === 'backspace') { rules.clear();battleMetrics.clear(); hands.clearEffects(); activePose = -1; announce('Đã xóa chuỗi ấn.'); updateUI(); } else if (['1', '2', '3', '4', '5'].includes(key)) selectSpell(Number(key) - 1);
+    if (keys.includes(key)) seal(key); else if (key === ' ') useSpace(); else if (key === 'backspace') { rules.clear();battleMetrics.clear(); hands.clearEffects(); activePose = -1; announce('Đã xóa chuỗi ấn.'); updateUI(); } else if (['1', '2', '3', '4', '5'].includes(key)) selectSpell(Number(key) - 1);
   });
   window.addEventListener('keyup',e=>{combatHeld.delete(physicalKey(e));});
   canvas.addEventListener('mouseleave',()=>{mouseMoveVector=[0,0];});
@@ -2524,7 +2871,7 @@ async function main() {
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); pause(); $('errorScreen').classList.remove('hidden'); $('errorScreen').textContent = 'Kết nối đồ họa bị gián đoạn. Tải lại trang để tiếp tục.'; });
   const state = () => ({damageNumbers:damageNumbers.state(),ninjaWarnings:ninjaWarnings.state(),combatControls:{...combatOptions,speed:PRACTICE_MOVE_SPEED,effectiveMovement:combatMovementMode(),targetId:assistAim()?mobileEnemy().id:null,held:[...combatHeld]},graphics:{renderPath:adventure?.activeView||fieldBattle()?'direct':'postprocessing',pixelRatio:renderer.getPixelRatio(),bufferWidth:canvas.width,bufferHeight:canvas.height,postprocessWidth:composer.renderTarget1.width,postprocessHeight:composer.renderTarget1.height,antialias:renderer.getContext().getContextAttributes().antialias,shadowMap:renderer.shadowMap.enabled,circularShadows:battleShadows.mesh.visible?battleShadows.mesh.count:0,groundCoverMeshes:world.terrain.instances.length,particleLimit:quality===2?180:650,particles:particles.length,renderedParticles:effects.sparks.geometry.drawRange.count,smoke:effects.smoke.length,drawCalls:renderer.info.render.calls},mobileTactical:touchControls?.tacticalState?.()||null,damageFeedback:damageFeedback.state(),combatSize:{scale:characterScale(),hitRadius:.54*characterScale(),playerScale:playerAvatar.group.scale.toArray(),enemyScale:opponent.group.scale.toArray()},practiceView:overheadPractice()?'overhead':'first-person',practiceOverhead:practiceOverhead.state(),enemyAI:{timer:aiTimer,sealDelay:currentEnemySettings().sealDelay,mana:aiRules.maxChakra,infiniteMana:currentEnemySettings().infiniteMana,baseDamagePercent:bossDamageMultiplier()*100,profileId:currentEnemySettings().id},campaignAlly:campaignAlly.state(),guardianAlly:guardianAlly.state(),guardianParticipants:guardianSupports.map(({controller})=>controller.state()),flask:adventure?.flask||null,arenaEnvironment:world.arenaActive, guardianModel:{hands:opponent.rig.root.visible,aura:!!opponent.guardianAura,auraOpacity:opponent.guardianAura?.userData.opacity??null},enemySpells:aiRules.spells.map(s=>({id:s.id,cost:s.cost,damage:s.damage,cooldown:s.cooldown,maxClones:s.maxClones,cloneCount:s.cloneCount})),battleIntro:battleIntro.state(),balanceVersion:BALANCE_VERSION,combatMetrics:battleMetrics.snapshot(),opportunities:opportunities.map(o=>({...o})),spellCooldowns:Object.fromEntries(rules.spells.map(s=>[s.id,s.cooldown])),enemyLabels:enemyNameplates.state(),squad:roamingCast()?[]:[{id:'primary',hp:enemy.hp,maxHp:enemy.maxHp,element:adventure?.encounter?.element,spellIds:[...aiRules.loadout],position:enemyPos()},...squad.state()],guardianPhases:guardianPhases.state(),guardianAnimation:opponent.guardianAnimation,waterBubbles:waterBubbles.state(),dashBoost:{...dashBoost.state(),aura:dashAura.state()},enemyAppearance:{...opponent.group.userData.appearance},enemyMovement:{...enemyMovement.state(),moving:enemyMoving},playerResistance:{...player.resistances},playerElementBonuses:{...battlePlayerStats.elementBonuses},handArmguard:hands.armguardState(),avatarArmguard:playerAvatar.rig.armguardState(),playerEquipment:adventure?.equipment||null,playerMaxHealth:player.maxHp,maxChakra:rules.maxChakra,playerDamageMultiplier:battlePlayerStats.damageMultiplier,journeyLearning,boss:activeBoss()?{name:activeBoss().name,phase:bossEnraged?'enraged':'guarding',phaseNumber:guardianPhases.state().phase,maxPhase:activeBoss().phases,damageMultiplier:bossDamageMultiplier()}:null,enemyMaxHealth:enemy.maxHp,enemyLoadout:[...aiRules.loadout], learnedSpells:[...learnedSpells], elemental:{player:player.elementalState(),enemy:enemy.elementalState(),visuals:effects.elemental.state()}, flightBurst:effects.flightBursts.state(), natureArt:natureArts.state(),usedOnce:[...rules.usedOnce],enemyVisible:opponent.group.visible,enemyPerceivedPosition:natureArts.perceivedPosition('player',windActors()),aiPerceivedTarget:natureArts.perceivedPosition('enemy',windActors()),earthArt:{...earthArts.state(),terrainVertices:world.terrain.changedVertices,playerHeight:earthFloor('player',camera.p[0],camera.p[2]),enemyHeight:earthFloor('enemy',opponent.group.position.x,opponent.group.position.z)},playerPosition:playerPos(),lightArt:lightArts.state(),playerAvatar:{...playerAvatar.animationState(),visible:playerAvatar.group.visible,position:playerAvatar.group.position.toArray(),yaw:playerAvatar.group.rotation.y,pose:activePose,handPose:playerAvatar.rig.hands[0].wrapper.quaternion.toArray(),legs:playerAvatar.legs.map(l=>l.pivot.rotation.x),aimVisible:windAim.visible},windArt:windArts.state(), cooldown:rules.cooldown,cooldowns:{...rules.cooldowns},enemyCooldowns:{...aiRules.cooldowns},chakraRegen:rules.chakraRegen,shurikenCooldown:rules.shurikenCooldown,shurikenThrows:rules.shurikenThrows,invulnerableTime:player.invulnerableTime,enemyInvulnerableTime:enemy.invulnerableTime,enemyRenderPosition:opponent.group.position.toArray(),darkDomain: darkDomain.state(), lightningArt: { projectiles: effects.lightningArts.shots.size, fields: fields.map(f=>({owner:f.owner,position:[...f.p],radius:f.radius,height:f.height,life:f.life,slowFactor:f.slowFactor})), shields: [...effects.lightningArts.shields.values()].filter(g=>g.visible).length, bolts: [...effects.lightningArts.shots.values()].filter(g=>g.userData.bolt?.visible).length, clouds: [...effects.lightningArts.shots.values()].filter(g=>g.userData.cloud).length, bursts: effects.lightningArts.bursts.length }, cameraView: adventure?.phase==='explore'?adventure.world.cameraView:overheadPractice()?'practice-overhead':guardianPhases.transitioning?'guardian-transform':natureArts.buried('player')?'snow-burial':earthView?'earth-'+earthView.phase:windView?'wind-'+windView.phase:waveView ? 'wave-' + waveView.phase : meteorView ? (meteorView.shot.style==='thunder'?'thunder-':meteorView.shot.style==='jacob'?'jacob-':'meteor-') + meteorView.phase : dragonView ? (dragonView.shot.style === 'boat' ? 'boat-' : dragonView.shot.style === 'bird' ? 'bird-' : '') + dragonView.phase : 'first-person', viewFov: camera3d.fov, cameraReaction: { ...cameraReaction, pulses: cameraImpacts.pulses.length }, viewPosition: camera3d.position.toArray(), viewRotation: camera3d.quaternion.toArray(), handsVisible: fieldBattle()||adventure?.activeView?adventureHandsVisible():handsPass.enabled, sealShadow: hands.shadow.state(), handWind:hands.handWind.mesh.visible,handDark:hands.handDark.mesh.visible,handLight:hands.handLight.mesh.visible,handElementRings:Object.fromEntries(['Wind','Dark','Light','Earth','Wood','Ice'].map(name=>{const r=hands['hand'+name];return [name.toLowerCase(),{visible:r.mesh.visible,motes:r.motes.visible,stones:r.stones.visible,stoneCount:r.stones.children.length,position:r.mesh.position.toArray(),time:r.mesh.material.uniforms.uTime.value,reducedMotion:r.mesh.material.uniforms.uReducedMotion.value}];})), handLightning: hands.handLightning.mesh.visible, handLightningPosition: hands.handLightning.mesh.position.toArray(), handLightningTime: hands.handLightning.mesh.material.uniforms.uTime.value, handWater: hands.handWater.mesh.visible, handWaterPosition: hands.handWater.mesh.position.toArray(), handFlames: hands.handFire.mesh.visible, handFlamePosition: hands.handFire.mesh.position.toArray(), ready: true, time: animationTime, handPose: hands.hands[0].wrapper.quaternion.toArray(), fingerPose: hands.hands[0].joints.index_0.quaternion.toArray(), score, round, casting: null, castElapsed: 0, casts: rules.casts, chakra: rules.chakra, sequence: [...rules.sequence], paused, won, victory: won && player.hp > 0, started, activePose, position: [...camera.p], yaw: camera.yaw, pitch: camera.pitch, quality: qualities[quality].name, bones: Object.keys(hands.hands[0].joints).length, triangles: renderer.info.render.triangles, shots: shots.length, smoke: effects.smoke.length, light: effects.lights.reduce((n, l) => n + l.intensity, 0), loadout: [...loadout], equipped: [...rules.loadout], controlTime: player.controlTime, enemyControlTime: enemy.controlTime, waterArt: { projectiles: effects.waterArts.shots.size, walls: effects.waterArts.walls.size, shields: [...effects.waterArts.shields.values()].filter(g => g.visible).length, prisons: [...effects.waterArts.prisons.values()].filter(g => g.visible).length }, health: player.hp, shield: player.shield, shieldTime: player.shieldTime, reflect: player.reflect, enemyHealth: enemy.hp, enemyPosition: enemyPos(), gatePosition: world.opponentSpawn.toArray(), enemyShield: enemy.shield, enemyChakra: aiRules.chakra, enemyPose, aiCasts, battleTime, moveDirection, moveTargetX,heldStepDirection:heldStepDirection(), aimLocked: document.pointerLockElement === canvas, enemySequence: [...aiRules.sequence], salvos: salvos.length, walls: walls.map(w => ({ owner: w.owner, element: w.element, radius: w.radius || 0, hp: w.hp, life: w.life, position: [...w.p] })), fireArt: { projectiles: effects.arts.shots.size, walls: effects.arts.walls.size, shields: [...effects.arts.shields.values()].filter(g => g.visible).length, bursts: effects.arts.bursts.length, meteorImpacts: effects.arts.bursts.filter(b => b.meteor).map(b => ({ age: b.age, rocks: b.debris.filter(d => d.mesh.visible).map(d => d.mesh.position.toArray()), dust: b.dust.filter(d => d.mesh.visible).length })), clouds: [...effects.arts.shots.values()].filter(a => a.cloud?.g.visible).length }, projectiles: shots.map(s => ({ owner: s.owner, element: s.element, waterInfused:!!s.waterInfused,shurikenType:s.shurikenType||null,energy:!!s.energy, style: s.style, introStage: s.introStage || null, visual: s.element==='weapon'?effects.shurikens.visualState(s):s.element==='wind'?{style:s.style,volume:s.style==='tornado'?'3d-spiral':'3d-crescent'}:s.element==='lightning'?effects.lightningArts.visualState(s):effects.waterArts.visualState(s), growth: s.growth ?? null, depth: s.depth || 0, riseTime: s.riseTime || 0, growthTime: s.growthTime || 0, carried: s.carried ? s.carried.map(c => ({ ...c })) : [], hitTarget: !!s.hitTarget,targetMode:s.targetMode||null,hitTargetIds:s.hitActors?[...s.hitActors].filter(id=>typeof id==='string'):[], phase: s.phase || 'flying', age: s.age, flightAge: s.flightAge || 0, fallAge: s.fallAge || 0, preludeAge: s.preludeAge || 0, slowFactor: s.slowFactor ?? 1, color: s.color, reflected: s.reflected, position: [...s.p], velocity: [...s.v], motionTime:s.motionTime||0, motionDistance:s.motionDistance||0, speedRatio:s.flightSpeedRatio??(s.element==='weapon'?1:FLIGHT_PROFILE.launchSpeedRatio), actualSpeed:s.motionSpeed||0, size: s.size, damage:s.damage, lightBends:s.lightBends||0,rowIndex: s.rowIndex ?? null, aimedTargetId:s.aimedTargetId??null,homingTargetId:s.homingTargetId??null, holdTime: s.holdTime || 0, target: s.target ? [...s.target] : null })) });
   window.__AN_HOA__ = { state, flightProfile:{...FLIGHT_PROFILE} };
-  adventure=createAdventure({canvas,renderer,onRoadMove:(from,to)=>fieldZones.limit('enemy',from,to),onRoadSpeed:p=>natureArts.slowAt('enemy',p),cameraView:combatOptions.adventureView,onFieldKey:fieldKeyboard,onFieldTarget:fieldEnemyAt,onFieldAttack:(actor=selectableEnemies().find(a=>a.id==='primary'),shuriken=false)=>attackFieldEnemy(actor,shuriken),onFieldMove:cancelFieldSword,onPointerAim:()=>{fieldKeyboardTarget=false;},onExploreDash:advanceFieldDash,onFieldPause:pause,onFieldLoadoutCancel:()=>{if(fieldLoadoutSnapshot)loadout=fieldLoadoutSnapshot;fieldLoadoutSnapshot=null;},onFieldReset:resetFieldResources,onAdminChange:enabled=>{if(enabled)adminLoadoutSnapshot={loadout:[...loadout],duelLoadout:[...duelLoadout],filterElement,filterLearning};else if(adminLoadoutSnapshot){({loadout,duelLoadout,filterElement,filterLearning}=adminLoadoutSnapshot);adminLoadoutSnapshot=null;}},onLoadJourney:loadJourneySpells,onLearn:id=>{if(spells.some(s=>s.id===id)){learnedSpells.add(id);renderLoadout();}},onBattle:encounter=>{if(encounter.field){startBattle();return;}prepare();adventure.showLoadout();$('startButton').innerHTML='GIAO CHIẾN <span>→</span>';$('changeLoadout').textContent=isEarthDepartureTrial(encounter)?'Dừng thử thách · trở lại phòng họp':'Rút lui · hồi sinh tại điểm lưu';},onDuel:()=>{restoreDuelSpells();prepare();$('startButton').innerHTML='VÀO TRẬN <span>→</span>';$('changeLoadout').textContent='Về quyển trục chọn chiêu';},onReturn:()=>{if(fieldBattle())storeFieldResources();if(adventure?.inBattle){adventure.recordHealth(player.hp,player.maxHp);campaignAlly.record();adventure.recordCompanionHealth(campaignAlly.state().hp);}prepare();}});
+  adventure=createAdventure({canvas,renderer,onRoadMove:(from,to)=>fieldZones.limit('enemy',from,to),onRoadSpeed:p=>natureArts.slowAt('enemy',p),onMoveSpeed:base=>revisedArts.speed(player,base),cameraView:combatOptions.adventureView,onFieldKey:fieldKeyboard,onFieldTarget:fieldEnemyAt,onFieldAttack:(actor=selectableEnemies().find(a=>a.id==='primary'),shuriken=false)=>attackFieldEnemy(actor,shuriken),onFieldMove:()=>{if(swordCombo.canCancel())cancelSword();},onPointerAim:()=>{fieldKeyboardTarget=false;},onExploreDash:advanceFieldDash,onFieldPause:pause,onFieldLoadoutCancel:()=>{if(fieldLoadoutSnapshot)loadout=fieldLoadoutSnapshot;fieldLoadoutSnapshot=null;},onFieldReset:resetFieldResources,onAdminChange:enabled=>{if(enabled)adminLoadoutSnapshot={loadout:[...loadout],duelLoadout:[...duelLoadout],filterElement,filterLearning};else if(adminLoadoutSnapshot){({loadout,duelLoadout,filterElement,filterLearning}=adminLoadoutSnapshot);adminLoadoutSnapshot=null;}},onLoadJourney:loadJourneySpells,onLearn:id=>{if(spells.some(s=>s.id===id)){learnedSpells.add(id);renderLoadout();}},onBattle:encounter=>{if(encounter.field){startBattle();return;}prepare();adventure.showLoadout();$('startButton').innerHTML='GIAO CHIẾN <span>→</span>';$('changeLoadout').textContent=isEarthDepartureTrial(encounter)?'Dừng thử thách · trở lại phòng họp':'Rút lui · hồi sinh tại điểm lưu';},onDuel:()=>{restoreDuelSpells();prepare();$('startButton').innerHTML='VÀO TRẬN <span>→</span>';$('changeLoadout').textContent='Về quyển trục chọn chiêu';},onReturn:()=>{if(fieldBattle())storeFieldResources();if(adventure?.inBattle){adventure.recordHealth(player.hp,player.maxHp);campaignAlly.record();adventure.recordCompanionHealth(campaignAlly.state().hp);}prepare();}});
   fieldHud=createAdventureCombatHud({onLoadout:openFieldLoadout,onDash:tryFieldDash,onHeal:healInAdventure,onAttack:fieldHudAttack,onSeal:index=>{if(fieldBattle()||ensureRoamingCast()){if(androidInterface())sealCarriedSpell(index);else selectSpell(index);}},onAmmo:()=>{adventure.cycleShuriken();updateFieldHud();}});
   touchControls=setupAndroidControls({canvas,exploreMove:adventure.setTouchMovement,handsImage:()=>practiceHandInset.snapshot(),getState:mobileControlState,seal,sealSpell:sealCarriedSpell,cast,tacticalMove:v=>{mobileMoveVector=v;if(Math.hypot(...v)>.01&&dashBoost.state().dashing<=0)practiceOverhead.stop();},tacticalAim:mobileAim,tacticalCast:mobileCast,selectTarget:pickMobileTarget,heal:healWithFlask,resume,pinAndCast:()=>cast(true),holdStep,releaseStep,boost:armDash,look,pause,toggleGuide,sprint:(running,locked)=>adventure.setMobileSprint(running,locked),selectAmmo:id=>{if(adventure.inBattle&&adventure.selectShuriken(id))updateUI();}});
   if(androidInterface())setQuality(2);
@@ -2537,7 +2884,10 @@ async function main() {
   if(testMode)window.__AN_HOA__.setWindCameraEnabled=enabled=>{windCameraEnabled=!!enabled;if(!enabled)clearWindView();};
   if(testMode)window.__AN_HOA__.setAIEnabled=enabled=>{testAIDisabled=!enabled;};
   if(testMode)window.__AN_HOA__.combatTest={
-    fieldSword:()=>({...swordCombo.state(),visible:!!adventure.world.hero.root.getObjectByName('hero-drawn-sword')?.visible}),
+    fieldNinjas:()=>[['primary',opponent.group,opponent.ninja?.motionState(),enemyMelee.pose()],...squad.state().map(m=>[m.id,squad.root(m.id),null,m.melee])].map(([id,root,gait,melee])=>({id,position:root.position.toArray(),gait,melee,
+      blade:!!root.getObjectByName('ninja-drawn-sword')?.visible,shins:['L','R'].map(s=>root.getObjectByName('J_Bip_'+s+'_LowerLeg')?.quaternion.toArray()||null)})),
+    revisedSpells:()=>({active:revisedArts.state(),swordCharges:revisedArts.charges(player),movement:revisedArts.speed(player,7)}),
+    fieldSword:()=>({...swordCombo.state(),hitstop:swordStop,flight:airSword&&{side:airSword.side,facing:airSword.facing},visuals:swordTrails.state(),visible:!!adventure.world.hero.root.getObjectByName('hero-drawn-sword')?.visible}),
     fieldAim:()=>({direction:aim(),point:practiceAimPoint()}),fieldZones:fieldZones.state,
     fieldHeroPose(){
       const hero=adventure.world.hero,root=hero.root;
@@ -2550,7 +2900,7 @@ async function main() {
     launch(id,owner='player'){const spell=spells.find(s=>s.id===id);if(!spell)throw Error('Unknown spell');const pos=owner==='player'?playerPos():enemyPos();return launch(spell,owner,pos,owner==='player'?aim():vnorm(vsub(playerPos(),pos)));},
     position(id,p){if(id==='player'){camera.p=[p[0],1.72,p[2]];practiceOverhead.stop();}else{const root=id==='primary'?opponent.group:squad.root(id);if(root)root.position.set(p[0],0,p[2]);}},
     opponents(count=2){const profile={kind:'intro-trio',name:'Ninja',element:'fire',village:'fire',hp:10000,spellIds:['fire-volley'],sealDelay:1,initialDelay:100,restTime:100,weaponInterval:100};squad.start(Array.from({length:count},()=>profile),world.opponentSpawn);for(const actor of squad.actors())squad.root(actor.id).scale.setScalar(characterScale());enemy.autoRestore=false;},
-    resetArts(){ninjaWarnings.clear();clearDragonView();clearMeteorView();clearWaveView();clearWindView();clearEarthView();shots.length=salvos.length=fields.length=particles.length=0;darkDomain.reset();clearFieldZones();earthArts.reset(walls);natureArts.reset(walls);lightArts.reset();windArts.reset();waterBubbles.reset();effects.reset();walls.length=0;},
+    resetArts(){resetSwordCombat();revisedArts.reset();ninjaWarnings.clear();clearDragonView();clearMeteorView();clearWaveView();clearWindView();clearEarthView();shots.length=salvos.length=fields.length=particles.length=0;darkDomain.reset();clearFieldZones();earthArts.reset(walls);natureArts.reset(walls);lightArts.reset();windArts.reset();waterBubbles.reset();effects.reset();walls.length=0;},
     prepare(id,owner='enemy'){const spell=spells.find(s=>s.id===id),pos=owner==='player'?playerPos():enemyPos(),dir=owner==='player'?aim():vnorm(vsub(playerPos(),pos));if(spell.requiresGarden&&!natureArts.wood.ready(owner)){natureArts.cast(owner,spells.find(s=>s.style==='woodseed'),pos,dir,windActors(),walls,shots);natureArts.advance(60,damageActors(),undefined,walls,impact);}if(spell.requiresSnow||spell.snowCost){if(!natureArts.weather(owner))natureArts.cast(owner,spells.find(s=>s.style==='snowstorm'),pos,dir,windActors(),walls,shots);natureArts.weather(owner).amount=90;}if(spell.requiresCrater){const crater=earthArts.cast(owner,spells.find(s=>s.style==='earthgravity'),pos,dir,windActors(),walls,owner==='enemy'?playerPos():aimedEnemy().pos);crater.age=crater.spell.chargeTime+crater.spell.pullTime+1;}if(spell.requiresDomain){darkDomain.active=true;darkDomain.life=100;}if(spell.requiresClones&&!darkDomain.cloneCount(owner))darkDomain.cast(spells.find(s=>s.style==='shadowclone'),owner,pos,dir,owner==='enemy'?playerPos():aimedEnemy().pos,owner==='enemy'?enemy:player,owner==='enemy'?{id:'player',owner:'player',pos:playerPos(),fighter:player}:aimedEnemy());if(spell.requiresAirborne)windArts.lift(owner,owner==='enemy'?{id:'player',owner:'player',pos:playerPos(),fighter:player}:aimedEnemy(),10);}
   };
   if (testMode) window.__AN_HOA__.launchEnemy = (id, pos = enemyPos(), dir = vnorm(vsub(playerPos(), pos))) => {

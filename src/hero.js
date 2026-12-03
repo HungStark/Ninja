@@ -261,6 +261,7 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
     const {weight,side,forward,sprintLean,gait}=state;
     const acting=root.userData.storyActing,kneel=acting?.kneel||0;
     const combat=combatMotion.update(dt,combatOptions||{}),combatWeight=combat?.weight||0,blend=(a,b)=>T.MathUtils.lerp(a,b,combatWeight);
+    const regularAir=airborne&&!combat?.sword;
     legs.forEach((leg,i)=>{
       const step=gait.legs[i];
       leg.pivot.rotation.x=step.hip-sprintLean;
@@ -279,7 +280,9 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
     body.position.z=-Math.sin(sprintLean)*1.21;
     body.position.y=(1-Math.cos(sprintLean))*1.21-gait.drop*1.01+Math.sin(time*2)*.008*(1-weight);
     const combatLean=(combat?.lean||0)*combatWeight,combatTwist=(combat?.twist||0)*combatWeight,combatDrop=(combat?.drop||0)*combatWeight;
+    const combatShift=(combat?.shift||0)*combatWeight;
     body.rotation.x=forward*weight*.045*(1-sprintBlend)+sprintLean+combatLean;body.rotation.z=-side*weight*.05;body.rotation.y=combatTwist;body.position.y-=combatDrop;
+    body.position.z+=combatShift;
     scarf.rotation.y=Math.sin(time*1.6)*.018+side*weight*.045;
     tails.forEach((tail,i)=>{tail.rotation.x=-.05-weight*.12+Math.sin(time*2.1+i*1.7)*(.025+weight*.045);tail.rotation.z=Math.sin(time*1.7+i)*.025+side*weight*.06;});
     head.rotation.x=acting?.nod||0;
@@ -288,16 +291,32 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
     if(avatarPose){
       const rotation=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z));
       for(let i=0;i<2;i++){
-        avatarArm(i,airborne?-.6:arms[i].pivot.rotation.x,airborne?(i===0?.22:-.22):arms[i].pivot.rotation.z,airborne?.35:-arms[i].elbow.rotation.x,airborne?0:REST_ARM_OPEN);
-        const step=gait.legs[i];avatarLeg(i,airborne?-.3:legs[i].pivot.rotation.x,airborne?(airVerticalSpeed>0?.48:.62):legs[i].knee.rotation.x,airborne?-.22:legs[i].foot.rotation.x,airborne?0:step.side);
+        avatarArm(i,regularAir?-.6:arms[i].pivot.rotation.x,regularAir?(i===0?.22:-.22):arms[i].pivot.rotation.z,regularAir?.35:-arms[i].elbow.rotation.x,regularAir?0:REST_ARM_OPEN);
+        const step=gait.legs[i];avatarLeg(i,regularAir?-.3:legs[i].pivot.rotation.x,regularAir?(airVerticalSpeed>0?.48:.62):legs[i].knee.rotation.x,regularAir?-.22:legs[i].foot.rotation.x,airborne?0:step.side);
       }
-      if(avatarPose.hips){avatarPose.hips.bone.quaternion.copy(avatarPose.hips.base).premultiply(rotation(airborne?-.04:forward*weight*.045*(1-sprintBlend)+sprintLean+combatLean+(acting?.lean||0),combatTwist*.35,airborne?0:-side*weight*.05));avatarPose.hips.bone.position.y=avatarPose.hips.position.y+(airborne?0:-gait.drop*avatarPose.legLength+(Math.sin(time*2)*.008*(1-weight)-combatDrop-kneel*.52)/avatarPose.scale);}
+      if(avatarPose.hips){
+        const hips=avatarPose.hips;
+        const yaw=combat?.sword?combat.hipTwist*.67*combatWeight:combatTwist*.35;
+        hips.bone.quaternion.copy(hips.base).premultiply(rotation((regularAir?-.04:forward*weight*.045*(1-sprintBlend)+sprintLean+(acting?.lean||0))+combatLean,yaw,airborne?0:-side*weight*.05));
+        hips.bone.position.copy(hips.position);
+        hips.bone.position.y+=airborne?0:-gait.drop*avatarPose.legLength+(Math.sin(time*2)*.008*(1-weight)-combatDrop-kneel*.52)/avatarPose.scale;
+        hips.bone.position.z+=combatShift/avatarPose.scale;
+      }
       if(avatarPose.spine)avatarPose.spine.bone.quaternion.copy(avatarPose.spine.base).premultiply(rotation((airborne?.08:-forward*weight*.018)+combatLean*.15,combatTwist*.35,airborne?0:side*weight*.018));
-      if(avatarPose.chest)avatarPose.chest.bone.quaternion.copy(avatarPose.chest.base).premultiply(rotation((airborne?-.04:-forward*weight*.012)+combatLean*.1,combatTwist*.3,airborne?0:side*weight*.012));
+      if(avatarPose.chest)avatarPose.chest.bone.quaternion.copy(avatarPose.chest.base).premultiply(rotation((airborne?-.04:-forward*weight*.012)+combatLean*.1,combat?.sword?combat.shoulderTwist*.37*combatWeight:combatTwist*.3,airborne?0:side*weight*.012));
+      if(combat?.feet&&!airborne)for(let i=0;i<2;i++){
+        const upper=avatarPose.legs[i]?.bone,lower=avatarPose.knees[i]?.bone,foot=avatarPose.feet[i]?.bone;
+        if(!upper||!lower||!foot)continue;
+        const upperBefore=upper.quaternion.clone(),lowerBefore=lower.quaternion.clone(),footWorld=foot.getWorldQuaternion(new T.Quaternion());
+        reachResidentHand(root,upper,lower,foot,combat.feet[i],i===0?1:-1,[combat.feet[i][0],.72,1.2]);
+        upper.quaternion.slerpQuaternions(upperBefore,upper.quaternion.clone(),combatWeight);
+        lower.quaternion.slerpQuaternions(lowerBefore,lower.quaternion.clone(),combatWeight);
+        foot.quaternion.copy(foot.parent.getWorldQuaternion(parentRotation).invert().multiply(footWorld));
+      }
     }
     if(avatarPose?.head)avatarPose.head.bone.quaternion.copy(avatarPose.head.base).premultiply(new T.Quaternion().setFromEuler(new T.Euler(acting?.nod||0,0,0)));
     if(carrying){root.updateMatrixWorld(true);for(let i=0;i<2;i++){const side=i===0?1:-1,arm=arms.find(a=>a.side===side),upper=avatarPose?.arms[i]?.bone||arm.pivot,lower=avatarPose?.elbows[i]?.bone||arm.elbow,hand=avatarPose?.hands[i]?.bone||arm.hand;reachResidentHand(root,upper,lower,hand,[side*.55,1.45,.7],side,[side*.85,1.4,.25]);}}
-    if(!carrying&&combat?.hands&&!airborne){
+    if(!carrying&&combat?.hands&&!regularAir){
       root.updateMatrixWorld(true);
       for(let i=0;i<2;i++){
         const side=i===0?1:-1,arm=arms.find(a=>a.side===side),upper=avatarPose?.arms[i]?.bone||arm.pivot,lower=avatarPose?.elbows[i]?.bone||arm.elbow,hand=avatarPose?.hands[i]?.bone||arm.hand;
@@ -306,7 +325,7 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
         upper.quaternion.slerpQuaternions(upperBefore,upper.quaternion.clone(),combatWeight);lower.quaternion.slerpQuaternions(lowerBefore,lower.quaternion.clone(),combatWeight);upper.updateWorldMatrix(true,true);
       }
     }
-    if(combat?.sword&&!carrying&&!airborne){
+    if(combat?.sword&&!carrying){
       if(!sword){sword=createSwordVisual();root.add(sword);}
       const wrist=avatarPose?.hands[1]?.bone||arms[0].hand;
       root.worldToLocal(wrist.getWorldPosition(localGrip));sword.position.copy(localGrip);
@@ -315,11 +334,20 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
     }else if(sword)sword.visible=false;
     if(avatarPose){
       const sign=!carrying&&!airborne&&combat?.hands?poses[combat.pose]:null;
-      if(sign||posedFingers)for(let i=0;i<2;i++)poseSealHand(i,sign,combatWeight);
-      posedFingers=!!sign;
+      if(sign||posedFingers||combat?.sword)for(let i=0;i<2;i++)poseSealHand(i,sign,combatWeight);
+      if(combat?.sword)avatarPose.fingers[1].forEach((chain,f)=>chain.forEach((joint,j)=>{
+        if(joint)joint.bone.quaternion.multiply(jointRotation.setFromEuler(jointAngles.set(0,0,(f===4?.32:1.0-j*.18)*combatWeight)));
+      }));
+      posedFingers=!!sign||!!combat?.sword;
     }
+  }
+  function swordBlade(){
+    if(!sword?.visible)return null;
+    sword.updateWorldMatrix(true,false);
+    return {base:new T.Vector3(0,.16,0).applyMatrix4(sword.matrixWorld).toArray(),
+      tip:new T.Vector3(0,1.32,0).applyMatrix4(sword.matrixWorld).toArray()};
   }
   function airPose(v){setAirborne(true,v);legs.forEach((l,i)=>{l.pivot.rotation.x=-.3;l.pivot.rotation.z=0;l.knee.rotation.x=(v>0?.65:.38)+(i===0?.1:0);l.foot.rotation.x=-l.pivot.rotation.x-l.knee.rotation.x;avatarLeg(i,l.pivot.rotation.x,l.knee.rotation.x,l.foot.rotation.x);});arms.forEach((a,i)=>{a.pivot.rotation.x=-.6;a.pivot.rotation.z=-a.side*.22;a.elbow.rotation.x=-.35;avatarArm(i,-.6,i===0?.22:-.22,.35);});}
   function climbPose(t){arms.forEach((a,i)=>{a.pivot.rotation.x=-2+Math.sin(t*6+i*Math.PI)*.35;a.elbow.rotation.x=-.5;avatarArm(i,a.pivot.rotation.x,0,.5);});legs.forEach((l,i)=>{l.knee.rotation.x=.4+Math.sin(t*6+i*Math.PI)*.25;avatarLeg(i,-.15,l.knee.rotation.x,-l.knee.rotation.x+.15);});body.rotation.x=-.1;}
-  return {root,group:root,ready,setCarrying:value=>{carrying=!!value;root.userData.carryingCompanion=carrying;},setEyeOpening,get eyeOpening(){return eyeOpening;},facePosition(){root.updateMatrixWorld(true);return faceAnchor?faceAnchor.getWorldPosition(new T.Vector3()):root.localToWorld(new T.Vector3(0,2.64,.2));},get modelReady(){return root.userData.referenceAppearance===true;},cloth,hair,legs,arms,armorAnchors,get equippedArmorAnchors(){return avatarArmorAnchors||armorAnchors;},get pouch(){return pouch;},update,playCombatAction:(kind,style)=>combatMotion.play(kind,style),resetCombat:()=>combatMotion.reset(),combatState:()=>combatMotion.state(),airPose,setAirborne,climbPose,setEquipment,setInkViewport:(w,h)=>ink.uniforms.viewport.value.set(w,h),locomotionState:()=>({side:localX,forward:localZ,speed:Math.hypot(localX,localZ),stride,sprintBlend,arms:arms.map(a=>({shoulder:[a.pivot.rotation.x,a.pivot.rotation.z],elbow:a.elbow.rotation.x})),legs:legs.map(l=>({hip:[l.pivot.rotation.x,l.pivot.rotation.z],knee:l.knee.rotation.x,ankle:l.foot.rotation.x})),lean:[body.rotation.x,body.rotation.z]}),get equipment(){return equipment;}};
+  return {root,group:root,ready,setCarrying:value=>{carrying=!!value;root.userData.carryingCompanion=carrying;},setEyeOpening,get eyeOpening(){return eyeOpening;},facePosition(){root.updateMatrixWorld(true);return faceAnchor?faceAnchor.getWorldPosition(new T.Vector3()):root.localToWorld(new T.Vector3(0,2.64,.2));},get modelReady(){return root.userData.referenceAppearance===true;},cloth,hair,legs,arms,armorAnchors,get equippedArmorAnchors(){return avatarArmorAnchors||armorAnchors;},get pouch(){return pouch;},update,playCombatAction:(kind,style)=>combatMotion.play(kind,style),resetCombat:()=>combatMotion.reset(),swordBlade,combatState:()=>combatMotion.state(),airPose,setAirborne,climbPose,setEquipment,setInkViewport:(w,h)=>ink.uniforms.viewport.value.set(w,h),locomotionState:()=>({side:localX,forward:localZ,speed:Math.hypot(localX,localZ),stride,sprintBlend,arms:arms.map(a=>({shoulder:[a.pivot.rotation.x,a.pivot.rotation.z],elbow:a.elbow.rotation.x})),legs:legs.map(l=>({hip:[l.pivot.rotation.x,l.pivot.rotation.z],knee:l.knee.rotation.x,ankle:l.foot.rotation.x})),lean:[body.rotation.x,body.rotation.z]}),get equipment(){return equipment;}};
 }

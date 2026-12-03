@@ -30,9 +30,10 @@ assert.equal(intersectFireWall([0,10,-8],[0,10,-14],wall('enemy',100),1),null);
 for(const owner of ['player','enemy'])for(const form of ['dog','bull'])for(const type of types){
   const scene=new T.Scene(),domain=new DarkDomain({scene,environment:[]});
   const caster=actor('caster',owner,0,0),target=actor('chosen',owner==='player'?'enemy':'player',0,-40),other=actor('other',target.owner,18,-30),actors=[caster,other,target];
-  domain.cast(spell('dark-orb'),owner,caster.pos,[1,0,0],target.pos,{},target);
+  const random=Math.random;Math.random=()=>form==='bull'?.25:.75;
+  try{domain.cast(spell('dark-orb'),owner,caster.pos,[1,0,0],target.pos,{},target);}
+  finally{Math.random=random;}
   domain.removeClone(domain.clones[1]);const clone=domain.clones[0];
-  if(form==='bull')domain.upgradeClone(clone,spell('dark-orb'));
   const damage=clone.damage,w=wall(target.owner,damage/2,-18,type),hits=[];
   domain.cast(spell('dark-lance'),owner,caster.pos,[1,0,0],[30,0,0],{},target);
   const step=dt=>domain.updateClones(dt,0,actors,(c,p,attack)=>hits.push(attack),undefined,undefined,s=>crossWalls(s,[w],intersectFireWall));
@@ -41,20 +42,20 @@ for(const owner of ['player','enemy'])for(const form of ['dog','bull'])for(const
   assert.equal(hits.length,1,form+' follows the chosen target for '+owner);assert.equal(hits[0].victimId,'chosen');close(hits[0].damage,damage/2);close(w.hp,0);close(clone.damage,damage);
   domain.reset();
 }
-// A surviving wall stops the charge; a later charge gets the original damage.
+// A surviving wall stops the charge and consumes the shadow inside the domain.
 {
   const domain=new DarkDomain({scene:new T.Scene(),environment:[]}),caster=actor('caster','player',0,0),target=actor('chosen','enemy',0,-40),actors=[caster,target];
   domain.switchEnvironment(true);domain.cast(spell('dark-orb'),'player',caster.pos,[0,0,-1],target.pos,{},target);domain.removeClone(domain.clones[1]);
   const c=domain.clones[0],w=wall('enemy',50),hits=[];
   domain.cast(spell('dark-lance'),'player',caster.pos,[1,0,0],[30,0,0],{},target);
   const step=dt=>domain.updateClones(dt,0,actors,(_c,_p,s)=>hits.push(s),undefined,undefined,s=>crossWalls(s,[w],intersectFireWall));
-  for(let i=0;i<65;i++)step(.01);assert.equal(c.mode,'respawning');close(w.hp,30);assert.equal(hits.length,0);
-  step(1);step(.5);domain.cast(spell('dark-lance'),'player',caster.pos,[1,0,0],[30,0,0],{},target);close(c.chargeDamage,c.damage);
-  target.fighter.hp=0;step(.01);assert.equal(hits.length,0,'dead targets are not replaced');
-  actors.push(actor('survivor','enemy',10,-40));step(1);step(.5);assert.equal(c.mode,'idle','images can resurface when another enemy is still alive');domain.reset();
+  for(let i=0;i<80;i++)step(.01);
+  assert.equal(domain.clones.length,0);close(w.hp,50-c.damage);assert.equal(hits.length,0);
+  step(1);step(.5);assert.equal(domain.clones.length,0);domain.reset();
 }
 
-for(const owner of ['player','enemy'])for(const type of types)for(const hp of [100,250,300]){
+const snowballDamage=spell('ice-orb').damage;
+for(const owner of ['player','enemy'])for(const type of types)for(const hp of [snowballDamage-50,snowballDamage,snowballDamage+50]){
   const arts=new NatureArts(new T.Scene(),()=>0,{},intersectFireWall),caster=actor('caster',owner,0,0),target=actor('chosen',owner==='player'?'enemy':'player',0,-40),other=actor('other',target.owner,25,-12),actors=[caster,other,target],walls=[wall(target.owner,hp,-18,type)],hits=[];
   arts.cast(owner,spell('ice-reflect'),caster.pos,[1,0,0],actors);arts.weather(owner).amount=90;
   assert.equal(arts.cast(owner,spell('ice-orb'),caster.pos,[1,0,0],actors,walls,[],undefined,'chosen'),true);
@@ -62,9 +63,9 @@ for(const owner of ['player','enemy'])for(const type of types)for(const hp of [1
   arts.advance(1,actors,undefined,walls);target.pos[0]=2;
   arts.advance(.02,actors,undefined,walls);assert.ok(b.axis[0]>0,'snowball tracks a lateral move');
   for(let t=0;t<9&&arts.balls.length;t+=.02)arts.advance(.02,actors,undefined,walls,s=>hits.push(s));
-  assert.equal(arts.balls.length,0);close(walls[0].hp,Math.max(0,hp-250));
-  if(hp<250){assert.equal(hits.length,1);assert.equal(hits[0].victimId,'chosen');close(hits[0].damage,250-hp);}else assert.equal(hits.length,0);
-  close(spell('ice-orb').damage,250);arts.reset(walls);
+  assert.equal(arts.balls.length,0);assert.equal(walls[0].hp,0);
+  assert.equal(hits.length,1);assert.equal(hits[0].victimId,'chosen');close(hits[0].damage,snowballDamage);
+  arts.reset(walls);
 }
 {
   const arts=new NatureArts(new T.Scene()),caster=actor('caster','player',0,0),target=actor('chosen','enemy',0,-40),other=actor('other','enemy',20,-20),actors=[caster,other,target];

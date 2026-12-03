@@ -35,9 +35,11 @@ export function createAdventureCombatHud({onLoadout,onDash,onHeal,onAttack,onSea
     heal.hidden=!s.flask.owned;heal.disabled=!s.canHeal;setText(heal.lastElementChild,'Bình thuốc '+s.flask.charges+'/'+s.flask.maxCharges);
     ammo.hidden=!s.ammo;ammo.disabled=!s.ammo?.count;setText(ammo.lastElementChild,s.ammo?s.ammo.shuriken.name+' · '+s.ammo.available:'');
     dash.disabled=!s.canDash;setText(dash.lastElementChild,s.dashCooldown>0?s.dashCooldown.toFixed(1)+'s':'');
-    loadout.hidden=s.battle;attack.hidden=!s.enabled||!s.ready&&!s.touch;attack.disabled=!s.canAttack;
-    attack.querySelector('kbd').hidden=!s.ready;setText(attack.querySelector('kbd'),s.ready?'Space':'');setText(attack.lastElementChild,s.ready?'Thi triển':'Phi tiêu');
-    setText(combo,s.sequence.join('  '));message.hidden=!s.message;setText(message,s.message||'');
+    loadout.hidden=s.battle;attack.hidden=!s.enabled;attack.disabled=!s.canAttack;
+    attack.querySelector('kbd').hidden=s.touch&&!s.ready&&!s.mounted;
+    setText(attack.lastElementChild,s.mounted?'Phóng thuyền':s.ready?'Thi triển':s.touch?'Phi tiêu':'Chém kiếm');
+    const swordBuff=s.swordCharges?'Kiếm khí × '+s.swordCharges:'';
+    setText(combo,s.sequence.join('  ')||swordBuff);message.hidden=!s.message;setText(message,s.message||'');
     const ids=s.spells.map(spell=>spell.id).join('|');
     if(ids!==spellList){
       spellList=ids;

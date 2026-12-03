@@ -55,7 +55,7 @@ import {createFieldPatienceHud} from './field-patience-hud.js';
 const FACILITY_ACTIONS={clinic:'Hồi phục',shop:'Mua đồ'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpeed,onBattle,onDuel,onReturn,onLearn=()=>{},onLoadJourney=()=>{},onAdminChange=()=>{},onFieldKey=()=>false,onFieldTarget=()=>null,onFieldAttack=()=>{},onFieldMove=()=>{},onPointerAim=()=>{},onExploreDash=()=>null,onFieldPause=()=>{},onFieldLoadoutCancel=()=>{},onFieldReset=()=>{}}){
+export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpeed,onMoveSpeed=base=>base,onBattle,onDuel,onReturn,onLearn=()=>{},onLoadJourney=()=>{},onAdminChange=()=>{},onFieldKey=()=>false,onFieldTarget=()=>null,onFieldAttack=()=>{},onFieldMove=()=>{},onPointerAim=()=>{},onExploreDash=()=>null,onFieldPause=()=>{},onFieldLoadoutCancel=()=>{},onFieldReset=()=>{}}){
   let stored;try{stored=readJourney(localStorage);}catch{}
   let intrusionCooldown=0;
   const greeted=new Set();
@@ -149,7 +149,8 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
   function syncControlHint(){
     canvas.setAttribute('aria-label',world.cameraView==='third-person'?'Chuột phải để chém hoặc di chuyển, giữ chuột trái và kéo để xoay camera.':'Mũi tên lên xuống để tiến lùi, mũi tên trái phải để quay hoặc bước ngang khi bám mục tiêu.');
     const hint=root.querySelector('.journey-controls');
-    hint.innerHTML=world.cameraView==='third-person'?'<span><kbd>Chuột phải</kbd> Chém / Di chuyển</span><span><kbd>Chuột</kbd> Ngắm</span><span><kbd>Shift</kbd> Nhảy</span><span><kbd>Giữ chuột trái</kbd> Xoay góc nhìn</span><span><kbd>B</kbd> Tương tác</span>':'<span><kbd>Chuột phải</kbd> Chém / Di chuyển</span><span><kbd>↑↓</kbd> Tiến / lùi</span><span><kbd>←→</kbd> Quay hướng</span><span><kbd>Shift</kbd> Nhảy</span><span><kbd>B</kbd> Tương tác</span>';
+    const action='<span><kbd>Space</kbd> Chém / Thi triển</span>';
+    hint.innerHTML=world.cameraView==='third-person'?'<span><kbd>Chuột phải</kbd> Chém / Di chuyển</span><span><kbd>Chuột</kbd> Ngắm</span>'+action+'<span><kbd>Shift</kbd> Nhảy</span><span><kbd>Giữ chuột trái</kbd> Xoay góc nhìn</span><span><kbd>B</kbd> Tương tác</span>':'<span><kbd>Chuột phải</kbd> Chém / Di chuyển</span><span><kbd>↑↓</kbd> Tiến / lùi</span><span><kbd>←→</kbd> Quay hướng</span>'+action+'<span><kbd>Shift</kbd> Nhảy</span><span><kbd>B</kbd> Tương tác</span>';
   }
   syncControlHint();
   function releaseLook(){const drag=cameraDrag;cameraDrag=null;canvas.classList.remove('camera-dragging');if(drag&&canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id);if(document.pointerLockElement===canvas)document.exitPointerLock?.();}
@@ -1139,19 +1140,19 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
       const {forward,side}=movementInput();
       const beforeGate=world.hero.root.position.clone();
       if(world.riding){const completed=world.advanceTraversal(dt*(world.traversalState().automatic?companionMoveMultiplier(save):1),forward,automaticJourney);if(completed){persist();if(waypoint)markWaypoint(waypoint,waypointSource);}}
-      else {
+      else if(!heroPose?.swordMotion){
         const dash=onExploreDash(dt);
         if(dash){
           path=[];journeyLegs=[];automaticJourney=false;action=null;world.destination.visible=false;
           const delta=world.moveHero(...dash);moving=Math.hypot(delta.x,delta.z)>.001;distance+=Math.hypot(delta.x,delta.z);if(moving)faceTravel(...dash,dt);
         }else if(forward||side||turning||save.village==='ice'&&Math.hypot(momentum.x,momentum.z)>.015){
-          path=[];journeyLegs=[];automaticJourney=false;action=null;world.destination.visible=false;const axes=world.movementAxes(),dx=axes.forward[0]*forward+axes.right[0]*side,dz=axes.forward[1]*forward+axes.right[1]*side,length=Math.hypot(dx,dz)||1,speed=ADVENTURE_RUN_SPEED*companionMoveMultiplier(save),blend=save.village==='ice'?1-Math.exp(-dt*(forward||side?9:5.5)):1;
+          path=[];journeyLegs=[];automaticJourney=false;action=null;world.destination.visible=false;const axes=world.movementAxes(),dx=axes.forward[0]*forward+axes.right[0]*side,dz=axes.forward[1]*forward+axes.right[1]*side,length=Math.hypot(dx,dz)||1,speed=onMoveSpeed(ADVENTURE_RUN_SPEED*companionMoveMultiplier(save)),blend=save.village==='ice'?1-Math.exp(-dt*(forward||side?9:5.5)):1;
           momentum.x+=(dx/length*speed-momentum.x)*blend;momentum.z+=(dz/length*speed-momentum.z)*blend;
           const delta=world.moveHero(momentum.x*dt,momentum.z*dt);if(Math.abs(delta.x)<.0001)momentum.x=0;if(Math.abs(delta.z)<.0001)momentum.z=0;moving=Math.hypot(delta.x,delta.z)>.001;if(moving){faceTravel(dx,dz,dt);distance+=Math.hypot(delta.x,delta.z);}
         }
         nextJourneyLeg();
         if(path.length){
-          const speed=ADVENTURE_RUN_SPEED*companionMoveMultiplier(save),p=world.hero.root.position;
+          const speed=onMoveSpeed(ADVENTURE_RUN_SPEED*companionMoveMultiplier(save)),p=world.hero.root.position;
           let remaining=speed*dt;
           while(path.length&&remaining>.001){
             const target=path[0],dx=target[0]-p.x,dz=target[1]-p.z,d=Math.hypot(dx,dz);
@@ -1268,12 +1269,12 @@ export function createAdventure({canvas,renderer,cameraView,onRoadMove,onRoadSpe
     else if(path.length){
       const p=world.hero.root.position;
       while(path.length&&Math.hypot(path[0][0]-p.x,path[0][1]-p.z)<.10)path.shift();
-      if(path.length){const dx=path[0][0]-p.x,dz=path[0][1]-p.z,d=Math.hypot(dx,dz);return {x:dx/d,z:dz/d,speed:Math.min(ADVENTURE_RUN_SPEED*companionMoveMultiplier(save),dt?d/dt:Infinity)};}
+      if(path.length){const dx=path[0][0]-p.x,dz=path[0][1]-p.z,d=Math.hypot(dx,dz);return {x:dx/d,z:dz/d,speed:Math.min(onMoveSpeed(ADVENTURE_RUN_SPEED*companionMoveMultiplier(save)),dt?d/dt:Infinity)};}
       world.destination.visible=false;
     }
     const length=Math.hypot(side,forward)||1;
     return {x:(axes.forward[0]*forward+axes.right[0]*side)/length,z:(axes.forward[1]*forward+axes.right[1]*side)/length,
-      speed:ADVENTURE_RUN_SPEED*companionMoveMultiplier(save)};
+      speed:onMoveSpeed(ADVENTURE_RUN_SPEED*companionMoveMultiplier(save))};
   }
   function advanceField(dt,step,combat,locked){
     tickRewards(dt);

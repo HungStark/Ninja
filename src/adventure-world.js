@@ -130,7 +130,7 @@ export const REGIONS = {
       {id:'light-khai',name:'Khai Quang',role:'Thầy chế tác lăng kính',kind:'mentor',x:-26,z:-25,dialogue:'Nhìn ánh nắng trong Vườn Lăng Kính, rồi đọc bóng trên Quảng Trường Nhật Luân. Con sẽ hiểu ánh sáng cũng có hình dáng.'}
     ],
     boss:{id:'light-seraph',name:'Kim Giáp Nhật Thần',title:'Hộ thần bị ánh sáng thiêu đốt',x:35,z:-45,hp:2150,rewardGold:250,rewardXp:330,story:'Giáp vàng và những cánh quạt mặt trời bao quanh vị hộ thần. Chiếc gương vỡ trong ngực khiến ánh sáng của nó không còn sưởi ấm.'},
-    mentor:{npcId:'light-khai',spellId:'light-barrier',clue:'Khám phá Vườn Lăng Kính và Quảng Trường Nhật Luân rồi gặp Khai Quang bên Cầu Kính Bình Minh.',zoneIds:['prism-garden','sun-plaza'],lesson:'Một khối kính không ngăn ánh sáng; nó giúp ánh sáng bộc lộ sức mạnh. Con hãy giữ lấy Huyễn Quang Tinh Cầu này.'},
+    mentor:{npcId:'light-khai',spellId:'light-barrier',clue:'Khám phá Vườn Lăng Kính và Quảng Trường Nhật Luân rồi gặp Khai Quang bên Cầu Kính Bình Minh.',zoneIds:['prism-garden','sun-plaza'],lesson:'Hãy ngắm thẳng vào mục tiêu. Luồng sáng bảy sắc này gọi là Cực Quang Thất Sắc.'},
     houses:[[-18,15,4,3],[-35,16,4,3],[-27,32,4,3],[18,16,4,3],[35,18,4,3],[28,33,4,3],[-24,-18,4,3],[-39,-22,4,3],[19,-25,4,3],[37,-27,4,3],[10,30,3,3]]
   },
   ice: {

@@ -46,22 +46,24 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
   const shield=new T.Mesh(new T.SphereGeometry(1,20,14),new T.MeshBasicMaterial({color:'#a6edff',transparent:true,opacity:.17,wireframe:true,depthWrite:false}));shield.position.set(0,1.55,0);shield.scale.set(1.03,1.55,.85);group.add(shield);
   const up=new T.Vector3(0,1,0),down=new T.Vector3(0,-1,0);
   function segment(m,a,b){const d=b.clone().sub(a);m.position.copy(a).add(b).multiplyScalar(.5);m.scale.y=d.length();m.quaternion.setFromUnitVectors(up,d.normalize());}
-  function update(dt,time,pose,ready,fighter,hit=0,casting=false,moving=false,reducedMotion=false,velocity=[0,0]){
+  function update(dt,time,pose,ready,fighter,hit=0,casting=false,moving=false,reducedMotion=false,velocity=[0,0],melee=null){
     attackAge+=dt;rig.root.visible=!creature&&!naturalCombat;
     const skinned=!!ninja?.modelReady;rig.root.position.set(0,skinned?2.45:2,skinned?-.24:.02);
     if(ninja)for(const anchor of [...ninja.shoulderGuards,...ninja.bracers])anchor.visible=!skinned;
     for(const hand of rig.hands)for(const mesh of hand.surfaces)if(mesh.name==='sleeve'||mesh.name.startsWith('sleeve_seam')||mesh.name.startsWith('gold_cuff_tip'))mesh.visible=!skinned;
     rig.update(dt,time,pose,ready,moving,casting?.8:0,reducedMotion);
-    ninja?.update(reducedMotion?0:time,moving&&!reducedMotion,{x:velocity[0],z:velocity[1]},dt);
+    const cos=Math.cos(group.rotation.y),sin=Math.sin(group.rotation.y),[vx,vz]=velocity;
+    ninja?.update(reducedMotion?0:time,moving&&!reducedMotion,{x:cos*vx-sin*vz,z:sin*vx+cos*vz},dt);
     creature?.update(time,moving,reducedMotion,Math.hypot(...velocity));
     guardianAura?.update(time,false,reducedMotion,0);
     group.rotation.z=fighter.hp<=0?T.MathUtils.damp(group.rotation.z,-1.4,4,dt):Math.sin(hit*45)*hit*.15;group.updateMatrixWorld(true);
     if(naturalCombat&&ninja){
       for(const a of ninja.arms)a.pivot.visible=true;for(const s of sleeves)s.upper.visible=s.lower.visible=false;
-      if(casting||pose>=0||attackAge<.24)ninja.combatPose(casting?1:attackAge<.24?Math.sin(attackAge/.24*Math.PI):0,pose>=0?.6:0,0);
+      if(!melee&&(casting||pose>=0||attackAge<.24))ninja.combatPose(casting?1:attackAge<.24?Math.sin(attackAge/.24*Math.PI):0,pose>=0?.6:0,0,true);
       if(pose>=0&&pose!==lastSealPose)naturalMotion.play('seal');lastSealPose=pose;
       const seal=naturalMotion.update(dt,{pose,ready:pose>=0,reducedMotion});
-      if(seal?.hands&&ninja.bones)for(let i=0;i<2;i++){const side=i===0?1:-1;reachResidentHand(ninja.root,ninja.bones.arms[i],ninja.bones.elbows[i],ninja.bones.hands[i],seal.hands[i],side,[side*.8,1.65,.25]);}
+      if(!melee&&seal?.hands&&ninja.bones)for(let i=0;i<2;i++){const side=i===0?1:-1;reachResidentHand(ninja.root,ninja.bones.arms[i],ninja.bones.elbows[i],ninja.bones.hands[i],seal.hands[i],side,[side*.8,1.65,.25]);}
+      ninja.meleePose(fighter.hp>0?melee:null);
     }else if(skinned){ninja.syncCombatHands(rig.hands);for(const s of sleeves)s.upper.visible=s.lower.visible=false;group.userData.appearance.ninja={...ninja.root.userData.ninja};}
     else if(ninja)for(let i=0;i<sleeves.length;i++){
       const s=sleeves[i],index=1-i,wrist=group.worldToLocal(rig.hands[i].wrapper.getWorldPosition(new T.Vector3())),shoulder=group.worldToLocal(ninja.arms[index].pivot.getWorldPosition(new T.Vector3())),elbow=shoulder.clone().add(new T.Vector3(-s.side*.08,-.4,.32));segment(s.upper,shoulder,elbow);segment(s.lower,elbow,wrist);
@@ -88,15 +90,18 @@ export async function createPlayerAvatar(scene) {
   const hero=createHero(),group=hero.root;scene.add(group);group.userData.height=3.2;
   const rig=await createHands();rig.scene.remove(rig.root);
   const previousPosition=group.position.clone();let dashFacing=null,dashFacingTime=0;
-  function update(dt,time,pose,ready,fighter,hit=0,casting=false,moving=false,reducedMotion=false){
+  function update(dt,time,pose,ready,fighter,hit=0,casting=false,moving=false,reducedMotion=false,swordMotion=null){
     const velocity={x:dt>0?(group.position.x-previousPosition.x)/dt:0,z:dt>0?(group.position.z-previousPosition.z)/dt:0};previousPosition.copy(group.position);
     dashFacingTime=Math.max(0,dashFacingTime-dt);if(dashFacingTime>0)group.rotation.y=dashFacing;
-    hero.update(reducedMotion?0:time,moving&&!reducedMotion,velocity,dt,false,{pose,ready,reducedMotion});
+    hero.update(reducedMotion?0:time,moving&&!reducedMotion,velocity,dt,false,{pose,ready,reducedMotion,swordMotion});
     rig.update(dt,time,pose,ready,moving,casting?.8:0,reducedMotion);group.updateMatrixWorld(true);
   }
   return {group,rig,legs:hero.legs,update,
     seal:()=>hero.playCombatAction('seal'),
     throwWeapon:()=>hero.playCombatAction('throw'),cast:spell=>hero.playCombatAction('cast',spell.style),
+    swingSword:index=>hero.playCombatAction('sword',index),
+    swordBlade:hero.swordBlade,
+    poseSword:(motion,time,reducedMotion)=>hero.update(time,false,null,0,false,{swordMotion:motion,reducedMotion}),
     dash:direction=>{hero.playCombatAction('dash');dashFacing=Math.atan2(direction[0],direction[2]);dashFacingTime=.25;},
     resetMotion:()=>{hero.resetCombat();dashFacingTime=0;previousPosition.copy(group.position);},
     animationState:()=>({action:hero.combatState(),naturalArms:true,attachedFirstPersonHands:rig.root.parent===group,locomotion:hero.locomotionState()}),

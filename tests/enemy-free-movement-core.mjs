@@ -28,4 +28,12 @@ for(let i=0;i<45;i++){
   speed=current;
 }
 assert.ok(speed>5,'reaches a running pace');
+const fieldRunner=createEnemyMovement(()=>.75);
+let road=[20,1.72,0];
+for(let i=0;i<90;i++){
+  const hero=[32+i*step*2,1.72,0],before=road;
+  road=fieldRunner.update(step,{position:road,bounds:{key:'field',minX:hero[0]-22,maxX:hero[0]+22,minZ:-22,maxZ:22},moveSpeed:pace,smooth:true,attacker:hero,approach:1.48});
+  assert.ok(road[0]>=before[0]&&road[0]-before[0]<=pace*step+1e-8);
+}
+assert.ok(road[0]>27,'moving bounds preserve acceleration across frames');
 console.log('PASS: two-axis patrol, full-width destinations, normalized speed, bounds, control/slow/heavy/terrain, hazard evasion, cover and skill-displaced sections.');

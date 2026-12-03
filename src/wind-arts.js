@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {AIR_SWORD_HITS} from './air-sword.js';
 import {addSpellModel} from './spell-models.js';
 import { vfxToon } from './vfx-materials.js';
 import { WindSpiritModel } from './wind-spirit.js';
@@ -18,8 +19,9 @@ function spiralGeometry(){
 }
 
 export class WindArts {
-  constructor(scene,{onSlash=()=>{},spellModels}={}){
+  constructor(scene,{onSlash=()=>{},onFlight=()=>[0,0,1],onLand=()=>{},spellModels}={}){
     this.onSlash=onSlash;
+    this.onFlight=onFlight;this.onLand=onLand;this.comboSerial=0;
     this.spellModels=spellModels;
     this.scene=scene;this.spiritModel=new WindSpiritModel(spellModels);this.shots=new Map();this.walls=new Map();this.airborne=[];this.recoveries=[];this.spirits=[];this.cuts=[];this.reflections=0;
     this.mint=ribbon('#b8f6df',.8);this.white=ribbon('#effff6');this.soft=ribbon('#73c4ac',.16);
@@ -40,14 +42,27 @@ export class WindArts {
     const a={owner,victim:victim.owner,victimId:victim.id??victim.owner,fighter:victim.fighter,life:duration,age:0,height:0,extended:false,combo:null};
     this.airborne.push(a);victim.fighter.windControlTime=duration;return a;
   }
-  canCombo(owner){return this.airborne.some(a=>a.owner===owner&&a.life>1e-6&&!a.extended&&a.fighter.invulnerableTime<=0);}
-  combo(owner,spell){
-    const a=this.airborne.find(a=>a.owner===owner&&a.life>1e-6&&!a.extended&&a.fighter.invulnerableTime<=0);if(!a)return false;
-    a.extended=true;a.life+=spell.duration;a.fighter.windControlTime=a.life;
-    a.combo={age:0,ticks:0,duration:spell.duration,count:spell.count,damage:spell.damage};return true;
+  canCombo(owner){return !!this.comboTarget(owner);}
+  comboTarget(owner,targetId){
+    const targets=this.airborne.filter(a=>a.owner===owner&&a.life>1e-6&&!a.extended&&a.fighter.invulnerableTime<=0&&!a.fighter.lightningBird);
+    return targets.find(a=>a.victimId===targetId)||targets[0];
+  }
+  combo(owner,spell,targetId,caster=null,forward=[0,0,1]){
+    const a=this.comboTarget(owner,targetId);if(!a)return false;
+    a.extended=true;a.life=Math.max(a.life,spell.duration);a.fighter.windControlTime=a.life;
+    a.combo={owner,caster,forward,from:caster?.pos,serial:++this.comboSerial,age:0,ticks:0,duration:spell.duration,damage:spell.damage};
+    return true;
   }
   height(owner){return Math.max(0,...this.airborne.filter(a=>a.victim===owner).map(a=>a.height),...this.recoveries.filter(r=>r.owner===owner).map(r=>r.height*(1-ease(r.age/.35))));}
-  release(a,recover=true){a.fighter.windControlTime=0;this.airborne.splice(this.airborne.indexOf(a),1);if(recover)this.recoveries.push({owner:a.victim,height:a.height,age:0});}
+  heightFor(id){
+    const active=this.airborne.find(a=>a.victimId===id),landing=this.recoveries.find(r=>r.id===id);
+    return active?.height??(landing?landing.height*(1-ease(landing.age/.35)):0);
+  }
+  release(a,recover=true){
+    if(a.combo)this.onLand(a.combo);
+    a.fighter.windControlTime=0;this.airborne.splice(this.airborne.indexOf(a),1);
+    if(recover)this.recoveries.push({owner:a.victim,id:a.victimId,height:a.height,age:0});
+  }
   summon(owner,spell,pos,dir){
     for(const s of [...this.spirits])if(s.owner===owner){s.root.removeFromParent();this.spirits.splice(this.spirits.indexOf(s),1);}
     const root=this.group(),model=this.spiritModel.create(),body=model.body;root.add(body);
@@ -64,11 +79,23 @@ export class WindArts {
   }
   advance(dt,actors,damage){
     for(const a of [...this.airborne]){
+      const oldHeight=a.height;
       a.age+=dt;a.life=Math.max(0,a.life-dt);a.height=3.1*ease(a.age/.28);
       if(a.combo){
-        const c=a.combo;c.age=Math.min(c.duration,c.age+dt);const total=Math.min(c.count,Math.floor((c.age+1e-6)/(c.duration/c.count)));
+        const c=a.combo;c.age=Math.min(c.duration,c.age+dt);
         const victim=actors.find(f=>(f.id??f.owner)===a.victimId&&f.fighter.hp>0);
-        while(c.ticks<total){c.ticks++;if(victim){this.cut(victim.pos,c.ticks);this.onSlash(a.owner);damage({owner:a.owner,damage:c.damage/c.count,element:'wind',color:'#9fe9ce',style:'aircut',victimId:victim.id,v:[0,0,1],unreflectable:true},victim.pos);}}
+        if(victim&&c.caster?.fighter.hp!==0){
+          const pos=[victim.pos[0],victim.pos[1]+a.height-oldHeight,victim.pos[2]];
+          while(c.ticks<AIR_SWORD_HITS.length&&c.age+1e-7>=AIR_SWORD_HITS[c.ticks]*c.duration&&victim.fighter.hp>0){
+            const frame=AIR_SWORD_HITS[c.ticks++]*c.duration;
+            const direction=c.caster?this.onFlight(c,pos,frame,true):[0,0,1];
+            if(!direction)continue;
+            this.onSlash(a.owner,c.ticks);
+            damage({owner:a.owner,damage:c.damage/AIR_SWORD_HITS.length,element:'wind',color:'#9fe9ce',style:'aircut',victimId:victim.id,v:direction,unreflectable:true},pos);
+          }
+          if(c.caster&&c.age<c.duration&&victim.fighter.hp>0)this.onFlight(c,pos,c.age,false);
+        }
+        if(!victim||victim.fighter.hp<=0||c.age>=c.duration-1e-7||c.caster?.fighter.hp===0){this.onLand(c);a.combo=null;}
       }
       if(a.life<=1e-6)this.release(a);
     }
