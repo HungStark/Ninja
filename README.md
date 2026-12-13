@@ -1,5 +1,23 @@
 # Cửu Ấn
 
+## Hành trình ninja · Chặng 1–40
+
+Chạy `npm start` rồi mở [bản web trên máy](http://127.0.0.1:4173/). Nếu dùng Node đi kèm dự án trên Windows, chạy `.\.tools\node.exe server.cjs` tại thư mục gốc. Cần mở qua máy chủ để trình duyệt tải nhạc và mô hình 3D.
+
+Chọn **Hành trình mới**. Camera bám cao sau lưng nhân vật khi tự chạy giữa hai điểm dừng trong 6 giây. Giao chiến chuyển sang góc nhìn thứ nhất. Dùng **← / →** hoặc kéo cần ngang để né. Giữ hướng và nhấn **G** để lướt ngang. Nút **1x** chuyển sang tốc độ gấp đôi. Mở **Hành trang** để mặc giáp, xem sách và cộng điểm. Nhấn **Esc** để tạm dừng. Chọn **Giao chiến** để dùng bộ chiêu hiện tại hoặc **Chọn bộ chiêu** để đổi trước trận. Trong trận đầu, nhấn **Q**, **W**, **Space** khi ở gần đối thủ. Dùng **T** để uống thuốc.
+
+| Chặng | Địa phận | Mục tiêu |
+| --- | --- | --- |
+| 1–10 | Vô Danh · Đồi Chuông Gió | Nhận bình và học ba thuật, cứu Vô Danh Thú |
+| 11–20 | Thủy · Suối Lau Trắng | Kiểm tra niêm phong, khóa nguồn nước bẩn |
+| 21–30 | Thủy · Bến Đèn Cá | Giao lời khai cho Hải Châu, tìm lối sau thác |
+| 31–40 | Thủy · Thác Ẩn | Giải cứu tù nhân rồi thách đấu Hải Châu |
+
+- Thương hội có ở chặng 4, 9, 14, 19, 24, 29, 34 và 39. Trạm y tế ở chặng 7, 17, 23, 28 và 37.
+- Điểm lưu tự động nằm trong `cuu-an-road-v1` trên trình duyệt, tách khỏi bản lưu khám phá cũ. Mỗi chặng chỉ nhận thưởng một lần. Khi thua, người chơi trở về mốc hồi sinh đã kích hoạt gần nhất, mất 10% xu làm tròn xuống và tối đa 100 xu.
+- Chặng 40 kết thúc bản hiện tại. Hướng dẫn khám phá tự do ở các mục cũ bên dưới áp dụng cho phiên bản trước.
+- Chạy `npm run test:road` để kiểm tra dữ liệu, dựng lại hai bản ngôn ngữ và chạy Playwright. Đặt `BROWSER_PATH` nếu cần dùng trình duyệt Chromium khác Edge. Bài kiểm tra trình duyệt dùng phím thật cho chuỗi ấn đầu tiên và điều chỉnh máu trong chế độ kiểm thử để kiểm tra nhanh luồng trận đấu.
+
 **Bảng cân bằng kỹ năng linh thú:** mở `Mo-bang-can-bang.cmd` và chọn tab **Kỹ năng linh thú**, hoặc nhấp đúp `Mo-bang-linh-thu.cmd`. Chỉnh 27 kỹ năng và 9 nội tại tại <http://127.0.0.1:4180/guardians>; lưu sẽ áp dụng vào dữ liệu game thật và dựng lại bản web Việt/Anh. Xem [hướng dẫn bảng linh thú](docs/guardian-balance-editor.md).
 
 **Bộ chiêu linh thú:** chín linh thú của các làng có ba kỹ năng, nội tại và cách khắc chế riêng; Vô Danh Thú giữ nguyên. Sóng thần Thủy Long chừa hành lang an toàn để né ngang trong đấu trường phẳng. Xem [thiết kế và cách kiểm tra](docs/guardian-boss-redesign.md).

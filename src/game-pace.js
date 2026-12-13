@@ -2,6 +2,9 @@ export const PROJECTILE_SPEED_MULTIPLIER=1.5;
 export const MOVEMENT_SPEED_MULTIPLIER=1.5;
 export const CHARACTER_MOVE_SPEED=7;
 export const ENEMY_MOVE_SPEED=6;
+// Only ordinary lateral movement during journey encounters.
+export const ROAD_PLAYER_STRAFE_SPEED=5;
+export const ROAD_ENEMY_STRAFE_SPEED=4.2;
 export const ADVENTURE_WALK_SPEED=CHARACTER_MOVE_SPEED;
 export const ADVENTURE_RUN_SPEED=CHARACTER_MOVE_SPEED;
 export const ADVENTURE_BACKWARD_SPEED=CHARACTER_MOVE_SPEED;

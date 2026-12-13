@@ -2,6 +2,7 @@ import {queryWaterway,waterFootprintDry,nearestDryWaterPoint} from './water-netw
 import * as T from 'three';
 import {REGIONS,regionMetrics,terrainHeight,riverAt,waterwayAt,waterDepthAt} from './adventure-world.js';
 import {buildHouse,buildGabledRoof} from './adventure-landmarks.js';
+import {cutawayGroup} from './overhead-architecture.js';
 import {addArchitecture} from './village-architecture.js';
 import {insidePlot,FIRE_PRISON_SITE,FIRE_MOTHER_SITE,FIRE_MEDICINE_SITE} from './village-zoning.js';
 import {createFirePrison} from './fire-prison.js';
@@ -117,10 +118,11 @@ export function buildSmallClinics(c,clinics){for(const clinic of clinics)buildin
 export function civicReserved(layout,x,z,pad=0){return !!layout?.plots.some(p=>Math.abs(x-p.x)<(p.reserveW||p.w)/2+pad&&Math.abs(z-p.z)<(p.reserveD||p.d)/2+pad);}
 
 function building(c,plot,kind){
-  const {box,cyl,mesh,M}=c,g=c.group(plot.x,plot.z);g.position.y=plot.base;g.rotation.y=plot.yaw||0;g.name=kind==='hall'?'village-council-hall':'village-'+kind;g.userData={civic:true,kind,style:HALL_STYLES[c.id],plot:{...plot},noCollision:true};
-  const wood=c.surfaces?.wood||M('#61503b'),stone=c.surfaces?.stone||M('#8b887c'),wall=kind==='hall'&&['water','wood'].includes(c.id)?wood:kind==='hall'&&c.id==='fire'?stone:c.surfaces?.wall||M('#c6b795'),roof=c.surfaces?.roof||M(c.v.roof),accent=M(c.v.color),w=plot.w,d=plot.d,floors=plot.floors||(kind==='school'||kind==='clinic'?3:2),h=kind==='hall'?14:floors*5.8;
-  if(kind==='hall'&&c.id==='water'){g.position.y+=1.2;box(g,wood,0,-.12,0,w+2,.24,d+2);for(const x of [-10,-5,5,10])for(const z of [-9,9])cyl(g,wood,x,-.7,z,.3,1.4,8);for(let k=0;k<5;k++){const step=box(g,wood,0,-1.05+k*.23,d/2+3-k*.5,4,.23,1.1);c.solidMesh(step,{name:'hall-entry-step-'+k,stepable:true});}}
-  const foundation=box(g,stone,0,-1.05,0,w+.5,2.1,d+.5);c.solidMesh(foundation,{name:kind+'-foundation'});
+  const {box,cyl,mesh,M}=c,root=c.group(plot.x,plot.z);root.position.y=plot.base;root.rotation.y=plot.yaw||0;root.name=kind==='hall'?'village-council-hall':'village-'+kind;root.userData={civic:true,kind,style:HALL_STYLES[c.id],plot:{...plot},noCollision:true};
+  const wood=c.surfaces?.wood||M('#61503b'),stone=c.surfaces?.stone||M('#8b887c'),wall=kind==='hall'&&['water','wood'].includes(c.id)?wood:kind==='hall'&&c.id==='fire'?stone:c.surfaces?.wall||M('#c6b795'),roof=c.surfaces?.roof||M(c.v.roof),accent=M(c.v.color),w=plot.w,d=plot.d,floors=['hall','school','dormitory','classroom-block'].includes(kind)?2:1,h=kind==='hall'?14:floors*5.8;
+  if(kind==='hall'&&c.id==='water'){root.position.y+=1.2;box(root,wood,0,-.12,0,w+2,.24,d+2);for(const x of [-10,-5,5,10])for(const z of [-9,9])cyl(root,wood,x,-.7,z,.3,1.4,8);for(let k=0;k<5;k++){const step=box(root,wood,0,-1.05+k*.23,d/2+3-k*.5,4,.23,1.1);c.solidMesh(step,{name:'hall-entry-step-'+k,stepable:true});}}
+  const foundation=box(root,stone,0,-1.05,0,w+.5,2.1,d+.5);c.solidMesh(foundation,{name:kind+'-foundation'});
+  const g=cutawayGroup(new T.Group(),box(root,stone,0,.26,0,w+.25,.52,d+.25));g.scale.y=.62;g.userData.noCollision=true;root.add(g);
   const shell=box(g,wall,0,h/2,0,w,h,d);c.solidMesh(shell,{name:kind+'-closed-building',stepable:false});
   if(kind==='hall'){
     const style=HALL_STYLES[c.id];
@@ -147,17 +149,18 @@ function building(c,plot,kind){
     box(g,wood,0,floor*5.8+.25,d/2+.12,w+.3,.2,.35);
     for(let x=-w/2+3;x<w/2-1;x+=3.5){if(floor===0&&Math.abs(x)<2)continue;box(g,wood,x,3+floor*5.8,d/2+.15,2.3,2.9,.15);box(g,M('#bad2cd',.08),x,3+floor*5.8,d/2+.25,2,2.6,.07);box(g,wood,x,3+floor*5.8,d/2+.31,.08,2.6,.06);}
   }
-  g.userData.floors=kind==='hall'?2:floors;
-  return g;
+  root.userData.floors=floors;
+  return root;
 }
 
 function campus(c,p){
   const g=c.group(p.x,p.z);g.position.y=p.base;g.rotation.y=p.yaw;g.name=p.kind+'-campus';g.userData={campus:p.kind,plot:{...p},noCollision:true};
-  const wall=c.surfaces.stone,wood=c.surfaces.wood,roof=c.surfaces.roof,accent=c.M(c.v.color),gateWidth=p.kind==='school'?12:10,h=5.5;
+  const wall=c.surfaces.stone,wood=c.surfaces.wood,roof=c.surfaces.roof,accent=c.M(c.v.color),gateWidth=p.kind==='school'?12:10,h=1.65;
   const slab=c.box(g,c.M(c.v.ground),0,-.1,0,p.w,.25,p.d);slab.name=p.kind+'-courtyard';c.solidMesh(slab,{name:p.kind+'-courtyard',stepable:true});
   const solid=(x,z,w,d)=>{const o=c.box(g,wall,x,h/2,z,w,h,d);c.solidMesh(o,{name:p.kind+'-campus-wall',stepable:false});c.box(g,roof,x,h+.15,z,w+.2,.3,d+.2);};
-  solid(-p.w/2,0,.8,p.d);solid(p.w/2,0,.8,p.d);solid(0,-p.d/2,p.w,.8);const half=(p.w-gateWidth)/2;for(const side of [-1,1]){solid(side*(gateWidth/2+half/2),p.d/2,half,.8);c.box(g,wood,side*(gateWidth/2+.6),3.8,p.d/2,1.1,7.6,1.2);}
-  c.box(g,wood,0,7.2,p.d/2,gateWidth+4,.6,1.5);c.box(g,roof,0,8,p.d/2,gateWidth+6,.4,2.8);c.box(g,accent,0,6.5,p.d/2+.9,gateWidth-1,1.2,.12);
+  solid(-p.w/2,0,.8,p.d);solid(p.w/2,0,.8,p.d);solid(0,-p.d/2,p.w,.8);const half=(p.w-gateWidth)/2;for(const side of [-1,1]){solid(side*(gateWidth/2+half/2),p.d/2,half,.8);c.box(g,wood,side*(gateWidth/2+.6),1.85,p.d/2,1.1,3.7,1.2);}
+  const canopy=cutawayGroup(new T.Group());g.add(canopy);
+  c.box(canopy,wood,0,3.6,p.d/2,gateWidth+4,.35,1.2);c.box(canopy,roof,0,4,p.d/2,gateWidth+5,.26,2.2);c.box(canopy,accent,0,3.5,p.d/2+.66,gateWidth-2,.44,.12);
   for(const side of [-1,1])for(const z of [-p.d/2+3,p.d/2-3]){c.cyl(g,wood,side*(p.w/2-2),3,z,.16,6,6);c.box(g,c.M('#e3c788',.2),side*(p.w/2-2),5.8,z,.65,.8,.65);}
   return g;
 }
@@ -185,6 +188,6 @@ export function buildVillageCivic(c,layout){
 
 export function buildGateWatch(c,gates){
   for(const gate of gates){const root=c.group(gate.x,gate.z);root.rotation.y=gate.yaw;root.name='gate-watch-'+gate.id;root.userData.noCollision=true;
-    for(const side of [-1,1]){const tower=new T.Group();tower.position.set(side*8,0,-2);root.add(tower);const timber=c.surfaces.wood,stone=c.surfaces.stone;const base=c.box(tower,stone,0,3,0,3.4,6,3.4);c.solidMesh(base,{name:'gate-watchtower',stepable:false});c.box(tower,timber,0,6.15,0,5,.3,5);for(const a of [-1,1])for(const b of [-1,1])c.box(tower,timber,a*2,7.5,b*2,.15,2.7,.15);buildGabledRoof(c,tower,5,5,9,.45,c.surfaces.roof);}
+    for(const side of [-1,1]){const tower=new T.Group();tower.position.set(side*8,0,-2);tower.name='village-watchtower';root.add(tower);const timber=c.surfaces.wood,stone=c.surfaces.stone;const base=c.box(tower,stone,0,1.4,0,3.4,2.8,3.4);c.solidMesh(base,{name:'gate-watchtower',stepable:false});const watch=cutawayGroup(new T.Group());watch.userData.noCollision=true;tower.add(watch);c.box(watch,timber,0,2.95,0,4.6,.3,4.6);for(const a of [-1,1])for(const b of [-1,1])c.box(watch,timber,a*1.85,4.1,b*1.85,.15,2.2,.15);buildGabledRoof(c,watch,4.6,4.6,5.2,.36,c.surfaces.roof);}
   }
 }

@@ -92,7 +92,7 @@ export function buildBiome(c,routes){
   if(id==='nameless'){
     for(const [x,z] of [[-10,16],[13,-15],[-34,-11],[35,29],[-41,35],[24,-45]]){const y=heightAt(x,z),rim=mesh(new T.TorusGeometry(2.4,.22,5,24),M('#615c4a'),land,x,y+.05,z);rim.rotation.x=Math.PI/2;const scar=mesh(new T.CircleGeometry(2.3,20),M('#494a3e'),land,x,y+.03,z);scar.rotation.x=-Math.PI/2;for(let k=0;k<6;k++){const a=k*2.4,chip=mesh(new T.DodecahedronGeometry(.4),M('#797766'),land,x+Math.sin(a)*3,y+.25,z+Math.cos(a)*3);chip.scale.y=.5;}}
   }
-  if(id==='fire')fixtures.push({kind:'expedition-giver',x:23,z:21,label:'Y nữ Đan · Hồng liên cứu thương'},{kind:'expedition-goal',id:'fire:hong-lien',questType:'retrieve',targetModel:'lotus',x:88,z:-96,y:36,label:'Hái Hồng Liên trên đỉnh núi'});
+  if(id==='fire')fixtures.push({kind:'expedition-giver',x:23,z:21,label:'Y nữ Đan · Hồng liên cứu thương'},{kind:'expedition-goal',id:'fire:hong-lien',questType:'retrieve',targetModel:'lotus',x:FIRE_SUMMIT.x,z:FIRE_SUMMIT.z,y:FIRE_SUMMIT_HEIGHT,platform:FIRE_SUMMIT.id,label:'Hái Hồng Liên trên đỉnh núi'});
   if(id==='wind')for(const [x,z] of [[-100,-92],[-92,-100],[-108,-98],[102,96]]){if(c.clearCorridor(x,z,5))continue;const y=heightAt(x,z),g=new T.Group();g.position.set(x,y,z);land.add(g);mesh(new T.ConeGeometry(2.5,12,8),M('#d0c6a4'),g,0,6,0);const rotor=new T.Group();rotor.position.set(0,10,2);g.add(rotor);for(let k=0;k<4;k++){const blade=new T.Group();blade.rotation.z=k*Math.PI/2;rotor.add(blade);box(blade,M('#ddd5b4'),.4,3,0,1,5,.1);}animated.push({kind:'windmill',mesh:rotor});}
   return fixtures;
 }

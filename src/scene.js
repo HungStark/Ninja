@@ -1,4 +1,5 @@
 import * as T from "three";
+import {ENEMY_Z} from "./road-layout.js";
 import {buildInterior,INTERIORS} from "./adventure-interiors.js";
 import { toon, canvasTexture, glowTexture, windTime } from "./materials.js";
 import { inkMaterial, addInkOutline } from './ink-outline.js';
@@ -139,7 +140,7 @@ export function createWorld() {
   });
   mats.wood.map = barkTex;
   // Combat ground cover is omitted; summoned Wood plants remain spell objects.
-  const opponentSpawn = new T.Vector3(0, 0, -24);
+  const opponentSpawn = new T.Vector3(0, 0, ENEMY_Z);
   const plantReferenceHeight = 7.88; // Preserve the established size of summoned Wood plants.
   for (const side of [-1, 1]) {
     for (let i = 0; i < 10; i++) {

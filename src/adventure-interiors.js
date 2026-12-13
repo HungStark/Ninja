@@ -4,6 +4,7 @@ import {REGIONS} from './adventure-world.js';
 import {HALL_STYLES,hallId,planVillageCivic} from './village-civic.js';
 import {buildTournamentNoticeboard} from './tournament-board.js';
 import {islandOccupied} from './island-occupation.js';
+import {cutawayGroup} from './overhead-architecture.js';
 
 export const INTERIORS={
   'earth-cave':{id:'earth-cave',village:'earth',title:'Đại Hang Địa Tâm',spawn:[0,-14],bounds:{x:22,minZ:-58,maxZ:-8},center:[0,-33],exit:[0,-9.5],exterior:[0,-11.2],surface:null,zones:['great-cave','cave-crystals'],sky:'#111718',ambient:1.05},
@@ -25,8 +26,14 @@ export function buildInterior(c,room){
   const stone=M(wood?'#68553e':'#5c5b50'),trim=M(wood?'#493a2d':'#373f3d'),warm=M('#e2bd73',.4);
   const floor=box(root,M(wood?'#99815c':'#777361'),0,-.18,center,b.x*2,.36,depth);floor.name='interior-floor';physics.addBox({name:'interior-floor',x:0,z:center,w:b.x*2,d:depth,bottom:-.36,top:0});
   const wallHeight=room.kind==='treehouse'?6:11;
-  for(const side of [-1,1])solid(box(root,stone,side*(b.x+.3),wallHeight/2,center,.6,wallHeight,depth+1),'interior-side-wall');
-  for(const z of [b.minZ-.3,b.maxZ+.3])solid(box(root,stone,0,wallHeight/2,z,b.x*2+1,wallHeight,.6),'interior-end-wall');
+  const roomWall=(x,z,w,d,name)=>{
+    const base=.82,upper=cutawayGroup(new T.Group());upper.name=name+'-upper';root.add(upper);
+    const collision=box(root,stone,x,wallHeight/2,z,w,wallHeight,d);collision.visible=false;solid(collision,name);
+    box(root,stone,x,base/2,z,w,base,d);
+    box(upper,stone,x,(wallHeight+base)/2,z,w,wallHeight-base,d);
+  };
+  for(const side of [-1,1])roomWall(side*(b.x+.3),center,.6,depth+1,'interior-side-wall');
+  for(const z of [b.minZ-.3,b.maxZ+.3])roomWall(0,z,b.x*2+1,.6,'interior-end-wall');
   // Back-side roof closes the room without exposing any landscape above it.
   const roof=box(root,M(wood?'#4a4030':'#42483f'),0,wallHeight+.5,center,b.x*2+1,.5,depth+1);roof.name='interior-ceiling';
   const fixtures=[{kind:'interior-exit',id:room.id,x:room.exit[0],z:room.exit[1],y:0,label:room.kind==='council'?'Ra sân nhà họp':room.kind==='arena'?'Trở ra sân trường':wood?'Ra hiên nhà trên cây':'Trở ra Làng Thổ'}];let tournamentBoard=null;

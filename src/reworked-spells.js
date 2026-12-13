@@ -8,9 +8,9 @@ const delta=(a,b)=>a.map((v,i)=>v-b[i]);
 const flatUnit=v=>{const length=Math.hypot(v[0],v[2])||1;return [v[0]/length,0,v[2]/length];};
 const polar=(p,r,a,y=0)=>[p[0]+Math.sin(a)*r,p[1]+y,p[2]+Math.cos(a)*r];
 const schedules={'fire-volley':4,'fire-lance':2.4,'water-lance':.5,'lightning-volley':2,'lightning-thunder':6,'wind-barrier':5,'wood-barrier':8};
-const swordRange=18;
 
-export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fireOrb,releaseBoat,swordWave,strike,heading}){
+
+export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fireOrb,releaseBoat,swordWave,strike,heading,arenaRange=base=>base}){
   const active=[],edges=new Map(),reusable=new Map();
   const bolts=[];
   const ringGeometry=new T.TorusGeometry(1,.045,5,32);
@@ -191,7 +191,7 @@ export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fi
       }
       updateVisual(effect,actor);
       if(id==='fire-volley'&&effect.launched<3&&effect.age>=effect.nextOrb){
-        const victim=radiusTargets(effect,actor.pos,12)[0];
+        const victim=radiusTargets(effect,actor.pos,arenaRange(12))[0];
         if(victim){
           const orb=effect.root.children[effect.launched++];
           fireOrb(effect,orb.getWorldPosition(new T.Vector3()).toArray(),victim);
@@ -225,7 +225,7 @@ export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fi
       for(const fighter of edges.keys())if(!living.has(fighter)||fighter.hp<=0)edges.delete(fighter);
     }
   }
-  return {create,advance,ride,swordRange,
+  return {create,advance,ride,get swordRange(){return arenaRange(18);},
     mounted:fighter=>!!effectFor('water-volley',fighter),
     bird:fighter=>!!effectFor('lightning-volley',fighter),
     speed:(fighter,base)=>effectFor('water-volley',fighter)||effectFor('lightning-volley',fighter)?10:base,

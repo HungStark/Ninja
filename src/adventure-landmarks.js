@@ -6,6 +6,7 @@ import {buildVolcano} from './adventure-volcano.js';
 import {detailVillageHouse} from './adventure-house-details.js';
 import {HOUSE_WIDTH_SCALE,houseShell} from './adventure-building-scale.js';
 import {addArchitecture,buildEchoBridge,buildLiuLiFalls} from './village-architecture.js';
+import {cutawayGroup} from './overhead-architecture.js';
 
 // These are buildings and silhouettes, rather than a single village template
 // recoloured ten times. All coordinates here are local to a grounded group.
@@ -42,12 +43,13 @@ export function buildHouse(c,x,z,w,d,index,yaw=0){
   const {id,v,group,box,cyl,mesh,M,obstacle}=c,root=group(x,z),wall=c.surfaces?.wallVariants?.[index%3]||c.surfaces?.wall||M(id==='earth'?'#bf9060':id==='light'?'#ebe1bd':id==='water'?'#9ab8b7':id==='dark'?'#766b83':'#cabda0'),timber=c.surfaces?.wood||M('#49463f'),roof=c.surfaces?.roof||M(v.roof),glow=M('#ecc184',.4);let g=root;
   g.name='village-house';g.userData.footprint={x,z,w,d,yaw};g.rotation.y=yaw;
   const at=(lx,lz)=>[x+Math.cos(yaw)*lx+Math.sin(yaw)*lz,z-Math.sin(yaw)*lx+Math.cos(yaw)*lz];
-  const stilt=id==='water'?2.2:id==='wood'?1.5:0,levels=id==='light'||id==='lightning'?2:index%4===0?2:1,h=2.7*levels;
+  const stilt=id==='water'?2.2:id==='wood'?1.5:0,levels=1,h=2.7;
   if(c.heightAt){const corners=[[-1,-1],[-1,1],[1,-1],[1,1]].map(([sx,sz])=>c.heightAt(...at(sx*(w/2+.2),sz*(d/2+.2)))),low=Math.min(...corners),high=Math.max(...corners,c.heightAt(x,z));g.position.y=high+.04;
     if(!stilt){const depth=high-low+.32;box(g,c.surfaces?.stone||M(id==='earth'?'#957454':'#828477'),0,-depth/2,0,w+.3,depth,d+.3).name='house-foundation';}
     else for(const sx of [-1,1])for(const sz of [-1,1]){const px=sx*w*.42,pz=sz*d*.42,depth=g.position.y-c.heightAt(...at(px,pz))+.2;box(g,timber,px,-depth/2,pz,.24,depth,.24);}
   }
   g=houseShell(root,stilt);
+  cutawayGroup(g,box(root,c.surfaces?.stone||M('#827b68'),0,stilt+.22,0,w+.28,.44,d+.28));
   if(id==='nameless'){
     buildThatchedRuin(c,g,w,d,index);root.userData.ruined=true;root.userData.style=g.userData.style;root.userData.doorWidth=1.35;root.userData.closedBuilding=true;
     // Decorative splinters and masonry never form little collision pockets.

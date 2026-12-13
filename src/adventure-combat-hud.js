@@ -7,7 +7,7 @@ export function createAdventureCombatHud({onLoadout,onDash,onHeal,onAttack,onSea
   root.hidden=true;
   root.innerHTML=`
     <div class="field-target" hidden><strong></strong><span></span><progress max="1" value="1"></progress><small></small></div>
-    <div class="field-keyboard" hidden><span><kbd>Shift</kbd> Nhảy</span><span><kbd>5</kbd> Bám hoặc đổi mục tiêu</span><span><kbd>←→</kbd> <span data-horizontal></span></span></div>
+    <div class="field-keyboard" hidden><span><kbd>5</kbd> Bám hoặc đổi mục tiêu</span><span><kbd>←→</kbd> <span data-horizontal></span></span></div>
     <div class="field-vitals">
       <label><span>Sinh lực</span><output></output><progress max="1" value="1"></progress></label>
       <label><span>Mana</span><output></output><progress max="1" value="1"></progress></label>

@@ -24,17 +24,21 @@ export function splitTerrainForCulling(mesh,cellSize=96){
 }
 
 export function batchStaticScenery(land,{moving=new Set(),terrain,cellSize=96}={}){
-  const batches=new Map(),bounds=new T.Box3(),center=new T.Vector3();land.updateMatrixWorld(true);
+  const batches=new Map(),bounds=new T.Box3(),center=new T.Vector3(),inverse=new T.Matrix4(),local=new T.Matrix4();land.updateMatrixWorld(true);
   land.traverse(object=>{
     if(!object.isMesh||!object.visible||object.isInstancedMesh||object===terrain||Array.isArray(object.material)||!object.geometry.attributes.uv)return;
-    for(let parent=object;parent&&parent!==land;parent=parent.parent)if(parent===terrain||moving.has(parent)||parent.userData.dynamic)return;
+    let owner=land;
+    for(let parent=object;parent&&parent!==land;parent=parent.parent){
+      if(parent===terrain||moving.has(parent)||parent.userData.dynamic)return;
+      if(owner===land&&parent.userData.overheadCutaway)owner=parent;
+    }
     // Authored Blender foliage also carries vertex color. Keep attribute
     // layouts separate when it shares a material with existing village props.
     const layout=Object.entries(object.geometry.attributes).map(([name,a])=>`${name}:${a.itemSize}:${a.array.constructor.name}:${a.normalized}`).sort().join('|');
-    const key=object.material.uuid+':'+layout;if(!batches.has(key))batches.set(key,{material:object.material,objects:[]});batches.get(key).objects.push(object);
+    const key=owner.uuid+':'+object.material.uuid+':'+layout;if(!batches.has(key))batches.set(key,{owner,material:object.material,objects:[]});batches.get(key).objects.push(object);
   });
   let groups=0,sourceMeshes=0;
-  for(const {material,objects} of batches.values()){
+  for(const {owner,material,objects} of batches.values()){
     if(objects.length<2)continue;
     // Transparent order is authored; retain its original global grouping.
     const cells=new Map(),totalTriangles=objects.reduce((sum,o)=>sum+(o.geometry.index?.count||o.geometry.attributes.position.count)/3,0);
@@ -43,12 +47,13 @@ export function batchStaticScenery(land,{moving=new Set(),terrain,cellSize=96}={
       if(!material.transparent&&totalTriangles>=30000){if(!object.geometry.boundingBox)object.geometry.computeBoundingBox();bounds.copy(object.geometry.boundingBox).applyMatrix4(object.matrixWorld);bounds.getCenter(center);key=Math.floor(center.x/cellSize)+','+Math.floor(center.z/cellSize);}
       if(!cells.has(key))cells.set(key,[]);cells.get(key).push(object);
     }
+    inverse.copy(owner.matrixWorld).invert();
     for(const [key,parts] of cells){
-      const geometries=parts.map(object=>{const geometry=object.geometry.index?object.geometry.toNonIndexed():object.geometry.clone();geometry.applyMatrix4(object.matrixWorld);return geometry;});
+      const geometries=parts.map(object=>{const geometry=object.geometry.index?object.geometry.toNonIndexed():object.geometry.clone();geometry.applyMatrix4(local.multiplyMatrices(inverse,object.matrixWorld));return geometry;});
       const geometry=mergeGeometries(geometries,false);for(const temporary of geometries)temporary.dispose();if(!geometry)continue;
       for(const object of parts){object.parent.remove(object);object.geometry.dispose();}
       geometry.computeBoundingBox();geometry.computeBoundingSphere();
-      const mesh=new T.Mesh(geometry,material);mesh.name='scenery-cell-'+key;mesh.castShadow=true;mesh.receiveShadow=true;land.add(mesh);groups++;sourceMeshes+=parts.length;
+      const mesh=new T.Mesh(geometry,material);mesh.name='scenery-cell-'+key;mesh.castShadow=true;mesh.receiveShadow=true;owner.add(mesh);groups++;sourceMeshes+=parts.length;
     }
   }
   return {groups,sourceMeshes};

@@ -58,8 +58,8 @@ export function createPracticeOverhead(scene,{actorScale=1,environment}={}){
       const distance=CAMERA_HEIGHT/Math.sin(CAMERA_PITCH);
       camera.fov=CAMERA_FOV;camera.position.copy(focus).addScaledVector(back,distance);camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);projectPointer(camera,canvas);
     },
-    update({enabled,active,spell,available,position,target,aimPoint=cursor,heightAt,domainRadius=0,field=false,showFences=true,fencesEnabled=enabled,predictionLines=true}){
-      fence.visible=fencesEnabled&&showFences;playerMarker.visible=enabled;playerMarker.position.set(position[0],heightAt(position[0],position[2])+.14,position[2]);root.visible=active&&predictionLines&&(!!domainRadius||practiceSpellNeedsAim(spell));
+    update({enabled,active,spell,available,position,target,aimPoint=cursor,heightAt,domainRadius=0,field=false,showFences=true,fencesEnabled=enabled}){
+      fence.visible=fencesEnabled&&showFences;playerMarker.visible=enabled;playerMarker.position.set(position[0],heightAt(position[0],position[2])+.14,position[2]);root.visible=active&&(!!domainRadius||practiceSpellNeedsAim(spell));
       destination.visible=active&&!!moveTarget;if(destination.visible)destination.position.set(moveTarget[0],heightAt(moveTarget[0],moveTarget[2])+.13,moveTarget[2]);
       preview=null;if(!root.visible)return;
       const shape=domainRadius?{kind:'area',self:true,position,center:position,radius:domainRadius,width:domainRadius*2,direction:[0,0,-1]}:spellAimShape(spell,position,aimPoint,target,field);

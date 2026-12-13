@@ -63,6 +63,7 @@ import {createQuestItem} from './quest-items.js';
 import {createCharacterBudget} from './character-budget.js';
 import {captureVillagePhoto} from './village-map.js';
 import {projectIntoSpellZone} from './field-spell-zones.js';
+import {ADVENTURE_PITCH,createOverheadArchitecture} from './overhead-architecture.js';
 
 const mat=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.95,flatShading:true,...extra});
 const overheadObstructions=new Set(['interior-ceiling','arena-ceiling-beam','arena-ceiling-lamp']);
@@ -72,7 +73,7 @@ const cyl=(p,m,x,y,z,r,h,n=8)=>mesh(new T.CylinderGeometry(r,r,h,n),m,p,x,y,z);
 function seeded(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 
 export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed}={}){
-  const staticInstanceCullers=[];
+  const staticInstanceCullers=[],architecture=createOverheadArchitecture();
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(49,innerWidth/innerHeight,.1,340),land=new T.Group();scene.add(land);
   const atmosphere=createVillageSky(scene);
   const ambient=new T.HemisphereLight('#dfe8f0','#51554b',1.35);scene.add(ambient);
@@ -115,7 +116,7 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
       for(const culler of staticInstanceCullers)culler.update(overhead);
       for(const i of hiddenCrowns)foliage.mesh.setMatrixAt(i,foliage.items[i].matrix);
       if(hiddenCrowns.length)foliage.mesh.instanceMatrix.needsUpdate=true;
-      const url=vision.withoutShading(()=>captureVillagePhoto(renderer,scene,overhead));
+      const url=architecture.withFullBuildings(()=>vision.withoutShading(()=>captureVillagePhoto(renderer,scene,overhead)));
       return mapPhoto={url,x:-half,z:centerZ-half,size};
     }finally{
       scene.fog=fog;
@@ -130,8 +131,8 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
   }
   const cemetery=REGIONS.nameless.zones.find(z=>z.id==='war-cemetery');
   const reservedLandscape=(x,z,padding=0,solids=physics.solids)=>civicReserved(civicPlan,x,z,padding)||current==='nameless'&&Math.hypot(x-HOME.x,z-HOME.z)<6+padding||current==='nameless'&&Math.hypot(x-cemetery.x,z-cemetery.z)<cemetery.radius+1+padding||solids.some(s=>physics.touches(s,x,z,padding));
-  const hallSteps=[];
-  const stairFloor=(x,z,floor)=>{for(const step of hallSteps)if(physics.touches(step,x,z,0))floor=Math.max(floor,step.top);return floor;};
+  const walkableStructures=[];
+  const structureFloor=(x,z,floor)=>{for(const step of walkableStructures)if(physics.touches(step,x,z,0))floor=Math.max(floor,step.top);return floor;};
   let clinicPlans=[],surfaces=null,settlementPaths=[],settlementYards=[];
   let orbitYaw=view==='third-person'?Math.PI/5:0,orbitPitch=0,orbitDistance=17,boomLength=17,firstPersonFov=68;
   const cameraHeight=createCameraHeight(),cameraAnchor=new T.Vector2();
@@ -141,7 +142,7 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
   const bridgeHeight=.035;
   const heightAt=(x,z)=>{const deck=harborPlans.find(h=>harborDeckAt(h,x,z));if(deck)return deck.deckY;const bridge=bridgeAt(x,z);if(bridge)return bridgeHeight;if(current==='water'&&groundHeight(x,z)<.1&&routes.some(r=>[r.from,r.to].some(p=>Math.abs(x-p[0])<1.3&&Math.abs(z-p[1])<1.65)))return -.35;if(current==='ice'){const river=riverAt(current,z);if(Math.abs(x-river.x)<=river.width)return river.y+.025;}return groundHeight(x,z);};
   const platformFor=key=>routes.find(r=>r.platform?.id===key);
-  const standingHeightAt=(x,z)=>{const b=bridgeAt(x,z,.25);return b?bridgeHeight:stairFloor(x,z,heightAt(x,z));};
+  const standingHeightAt=(x,z)=>{const b=bridgeAt(x,z,.25);return b?bridgeHeight:structureFloor(x,z,heightAt(x,z));};
   const heroHeightAt=(x,z)=>inArena(x,z)?spellArena.ground:surface?platformFor(surface)?.toY??standingHeightAt(x,z):standingHeightAt(x,z);
   let spellArena=null,arenaEntry=null;
   const blackArena=new T.Color(0);
@@ -209,24 +210,8 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
   }
   function endCombatFlight(){combatFlight=false;}
   function navigationBlocked(key=null){if(spellArena)return (x,z)=>!inArena(x,z,.42);return key?(x,z)=>platformBlocked(key,x,z,.3)||physics.overlaps(x,z,platformFor(key)?.toY??0,2.85,.65,true):blocked;}
-  function startTraversal(id,side=0){if(ride||!physics.state().grounded)return false;const route=routes.find(r=>r.id===id);if(!route)return false;const p=side?route.to:route.from,y=side?route.toY:route.fromY;if(Math.hypot(hero.root.position.x-p[0],hero.root.position.z-p[1])>INTERACTION_RANGE||Math.abs(hero.root.position.y-y)>4)return false;physics.reset();ride={route,side,progress:side?1:0,moved:false};if(route.carved){const point=side?route.carved.path.at(-1):route.carved.path[0];hero.root.position.set(point.x,point.y,point.z);physics.reset(point.y);}if(route.ledges){ride.rock=true;ride.index=side?route.ledges.length-1:0;ride.mode='perch';ride.axis=1;const point=route.ledges[ride.index];hero.root.position.set(point.x,point.y,point.z);physics.reset(point.y);}if(route.boat){route.boat.position.set(p[0],-.56,p[1]);route.boat.rotation.y=Math.atan2(route.to[0]-route.from[0],route.to[1]-route.from[1])+(side?Math.PI:0);route.boat.visible=true;for(const boat of route.idleBoats||[])boat.visible=false;}return true;}
-  function rockJump(){if(!ride?.rock)return false;if(ride.mode==='hang'){ride.mode='mantle';ride.jumpFrom=hero.root.position.clone();ride.jumpTime=0;return true;}if(ride.mode!=='perch')return false;const direction=(ride.side?-1:1)*(ride.axis<0?-1:1),target=ride.index+direction;if(target<0||target>=ride.route.ledges.length)return false;ride.target=target;ride.jumpFrom=hero.root.position.clone();ride.jumpTime=0;ride.mode='jump';return true;}
-  function releaseCliff(){if(!ride?.rock)return false;ride=null;physics.reset(hero.root.position.y);previousHeroPosition.copy(hero.root.position);return true;}
-  function tryGrabLedge(){
-    if(ride){if(!ride.rock||ride.mode!=='jump'||ride.jumpTime<.28)return false;ride.mode='hang';}
-    else {if(physics.state().grounded)return false;const route=routes.find(r=>r.ledges);if(!route)return false;const p=hero.root.position,point=route.ledges.filter(l=>Math.abs(l.y-p.y-2.3)<1.15&&Math.hypot(l.x-p.x,l.z+1.4-p.z)<3).sort((a,b)=>Math.abs(a.y-p.y-2.3)-Math.abs(b.y-p.y-2.3))[0];if(!point)return false;ride={route,side:0,rock:true,index:Math.max(0,point.index-1),target:point.index,mode:'hang',progress:point.index/(route.ledges.length-1),moved:true,axis:1};}
-    const point=ride.route.ledges[ride.target];hero.root.position.set(point.x,point.y-2.25,point.z+point.front+.42);hero.root.rotation.y=Math.PI;return true;
-  }
-  function advanceRock(dt,axis,automatic){
-    const r=ride,points=r.route.ledges;r.axis=axis;
-    if(r.mode==='hang'){if(axis<0){releaseCliff();return null;}if(axis>0||automatic)rockJump();else return null;}
-    if(r.mode==='perch'){if(automatic)rockJump();else return null;}
-    r.jumpTime+=dt;const duration=r.mode==='mantle'?.6:.8,t=Math.min(1,r.jumpTime/duration),target=points[r.target],p=hero.root.position,arc=r.mode==='mantle'?.35:1.5;
-    p.set(r.jumpFrom.x+(target.x-r.jumpFrom.x)*t,r.jumpFrom.y+(target.y-r.jumpFrom.y)*t+4*arc*t*(1-t),r.jumpFrom.z+(target.z-r.jumpFrom.z)*t);hero.root.rotation.y=Math.atan2(target.x-r.jumpFrom.x,target.z-r.jumpFrom.z);r.progress=(r.index+(r.target-r.index)*t)/(points.length-1);
-    if(t===1){r.index=r.target;r.mode='perch';r.moved=true;physics.reset(target.y);if(r.index===(r.side?0:points.length-1)){const result={id:r.route.id,side:r.side?0:1,surface:null};ride=null;surface=null;previousHeroPosition.copy(p);return result;}}return null;
-  }
+  function startTraversal(id,side=0){if(ride||!physics.state().grounded)return false;const route=routes.find(r=>r.id===id);if(!route)return false;const p=side?route.to:route.from,y=side?route.toY:route.fromY;if(Math.hypot(hero.root.position.x-p[0],hero.root.position.z-p[1])>INTERACTION_RANGE||Math.abs(hero.root.position.y-y)>4)return false;physics.reset();ride={route,side,progress:side?1:0,moved:false};if(route.carved){const point=side?route.carved.path.at(-1):route.carved.path[0];hero.root.position.set(point.x,point.y,point.z);physics.reset(point.y);}if(route.boat){route.boat.position.set(p[0],-.56,p[1]);route.boat.rotation.y=Math.atan2(route.to[0]-route.from[0],route.to[1]-route.from[1])+(side?Math.PI:0);route.boat.visible=true;for(const boat of route.idleBoats||[])boat.visible=false;}return true;}
   function recoverHero(){if(ride?.route.boat){ride.route.boat.visible=false;for(const boat of ride.route.idleBoats||[])boat.visible=true;}ride=null;if(!physics.recover({force:true})){surface=null;hero.root.position.set(room?.spawn[0]||0,room?0:heightAt(0,7),room?.spawn[1]||7);physics.reset(hero.root.position.y);}previousHeroPosition.copy(hero.root.position);followCamera(1,true,false);return true;}
-  function jumpHero(){if(ride?.route.carved){ride=null;physics.reset(physics.floorAt(hero.root.position.x,hero.root.position.z,hero.root.position.y+.4));}return ride?.rock?rockJump():!ride&&physics.jump();}
   function advanceCarved(dt,axis,automatic){
     const r=ride.route,stairs=r.carved,direction=ride.side?-1:1,amount=dt*(r.speed||4)/stairs.length*(automatic?direction:axis*direction);
     ride.progress=Math.max(0,Math.min(1,ride.progress+amount));ride.walking=!!amount;if(amount)ride.moved=true;
@@ -258,7 +243,7 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     physics.reset(hero.root.position.y);previousHeroPosition.copy(hero.root.position);
     return {id:route.id,side:end,surface};
   }
-  function advanceTraversal(dt,axis=0,automatic=false){if(!ride)return null;if(ride.route.ladderPath)return advanceTreeLadder(dt);if(ride.route.climbPath)return advanceWallClimb(dt,axis,automatic);if(ride.route.carved)return advanceCarved(dt,axis,automatic);if(ride.rock)return advanceRock(dt,axis,automatic);const r=ride.route,direction=ride.side?-1:1,length=Math.max(1,Math.hypot(r.spiral?r.spiral.radius*r.spiral.turns*Math.PI*2:r.to[0]-r.from[0],r.spiral?0:r.to[1]-r.from[1],r.toY-r.fromY)),amount=dt*(r.kind==='raft'?7:r.speed||3.5)/length*(['raft','cave'].includes(r.kind)||automatic?direction:axis*direction);ride.progress=Math.max(0,Math.min(1,ride.progress+amount));if(amount)ride.moved=true;ride.walking=!!amount;const t=ride.progress,p=hero.root.position;p.x=r.from[0]+(r.to[0]-r.from[0])*t;p.z=r.from[1]+(r.to[1]-r.from[1])*t;p.y=r.kind==='raft'?-.28:r.fromY+(r.toY-r.fromY)*t;if(r.boat)r.boat.position.set(p.x,p.y-.28,p.z);
+  function advanceTraversal(dt,axis=0,automatic=false){if(!ride)return null;if(ride.route.ladderPath)return advanceTreeLadder(dt);if(ride.route.climbPath)return advanceWallClimb(dt,axis,automatic);if(ride.route.carved)return advanceCarved(dt,axis,automatic);const r=ride.route,direction=ride.side?-1:1,length=Math.max(1,Math.hypot(r.spiral?r.spiral.radius*r.spiral.turns*Math.PI*2:r.to[0]-r.from[0],r.spiral?0:r.to[1]-r.from[1],r.toY-r.fromY)),amount=dt*(r.kind==='raft'?7:r.speed||3.5)/length*(['raft','cave'].includes(r.kind)||automatic?direction:axis*direction);ride.progress=Math.max(0,Math.min(1,ride.progress+amount));if(amount)ride.moved=true;ride.walking=!!amount;const t=ride.progress,p=hero.root.position;p.x=r.from[0]+(r.to[0]-r.from[0])*t;p.z=r.from[1]+(r.to[1]-r.from[1])*t;p.y=r.kind==='raft'?-.28:r.fromY+(r.toY-r.fromY)*t;if(r.boat)r.boat.position.set(p.x,p.y-.28,p.z);
     if(r.spiral){const a=r.spiral.angle+t*r.spiral.turns*Math.PI*2;p.x=r.spiral.x+Math.sin(a)*r.spiral.radius;p.z=r.spiral.z+Math.cos(a)*r.spiral.radius;if(amount){hero.root.rotation.y=Math.atan2(Math.cos(a)*Math.sign(amount),-Math.sin(a)*Math.sign(amount));const target=hero.root.rotation.y-Math.PI,delta=Math.atan2(Math.sin(target-orbitYaw),Math.cos(target-orbitYaw));orbitYaw+=delta*(1-Math.exp(-dt*8));}}
     if(r.boat)r.boat.position.set(p.x,p.y-.28,p.z);
     if(ride.moved&&(t===0||t===1)){surface=t===1?r.platform?.id||null:null;if(r.boat){r.boat.visible=false;for(const boat of r.idleBoats||[])boat.visible=true;}ride=null;physics.reset(heroHeightAt(p.x,p.z));previousHeroPosition.copy(p);return {id:r.id,side:t,surface};}return null;
@@ -266,11 +251,11 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
   const destination=mesh(new T.RingGeometry(.3,.5,40),new T.MeshBasicMaterial({color:'#f7dca3',side:T.DoubleSide,transparent:true,opacity:.9}),scene);destination.rotation.x=-Math.PI/2;destination.visible=false;
   const M=(color,emission=0)=>{const key=color+':'+emission;if(!materials.has(key))materials.set(key,mat(color,emission?{emissive:color,emissiveIntensity:emission}:{}));return materials.get(key);};
   const group=(x=0,z=0)=>{const g=new T.Group();g.position.set(x,heightAt(x,z),z);land.add(g);return g;};
-  function solidMesh(object,{name='landscape-solid',stepable=true}={}){
+  function solidMesh(object,{name='landscape-solid',stepable=true,walkable=false}={}){
     object.userData.collider=true;
     object.updateWorldMatrix(true,false);object.geometry.computeBoundingBox();const bounds=object.geometry.boundingBox,m=object.matrixWorld,yaw=Math.atan2(m.elements[8],m.elements[10]),cos=Math.cos(yaw),sin=Math.sin(yaw),center=new T.Vector3().setFromMatrixPosition(m);let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity,bottom=Infinity,top=-Infinity;
     for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){const p=new T.Vector3(x,y,z).applyMatrix4(m),dx=p.x-center.x,dz=p.z-center.z,lx=dx*cos-dz*sin,lz=dx*sin+dz*cos;minX=Math.min(minX,lx);maxX=Math.max(maxX,lx);minZ=Math.min(minZ,lz);maxZ=Math.max(maxZ,lz);bottom=Math.min(bottom,p.y);top=Math.max(top,p.y);}
-    const solid=physics.addBox({name,x:center.x,z:center.z,w:maxX-minX,d:maxZ-minZ,yaw,bottom,top,stepable});if(name.startsWith('hall-entry-step-'))hallSteps.push(solid);return solid;
+    const solid=physics.addBox({name,x:center.x,z:center.z,w:maxX-minX,d:maxZ-minZ,yaw,bottom,top,stepable});if(walkable||name.startsWith('hall-entry-step-'))walkableStructures.push(solid);return solid;
   }
   function solidGeometry(object,{name='landscape-solid',flat=false,blocksSight=false}={}){object.updateWorldMatrix(true,false);const collider=colliderFromGeometry(object.geometry,object.matrixWorld,name);if(collider){if(flat){delete collider.topAt;delete collider.bottomAt;}object.userData.collider=true;return physics.addBox({...collider,blocksSight});}}
   let residentRoutes=null,patrols=null;
@@ -325,7 +310,7 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
   const laneDistance=(x,z,p)=>{const dx=p.b[0]-p.a[0],dz=p.b[1]-p.a[1],t=Math.max(0,Math.min(1,((x-p.a[0])*dx+(z-p.a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-p.a[0]-dx*t,z-p.a[1]-dz*t);};
   const harborClear=(x,z,padding)=>harborPlans.some(h=>harborDistance(h,x,z)<4+padding);
   const harborWaterBlocked=(x,z)=>harborPlans.some(h=>harborDistance(h,x,z)<.4&&!harborDeckAt(h,x,z));
-  const clearCorridor=(x,z,padding=0)=>harborClear(x,z,padding)||bridgeAt(x,z,padding)||current==='water'&&routes.some(r=>[r.from,r.to].some(p=>Math.hypot(p[0]-x,p[1]-z)<padding+3))||civicReserved(civicPlan,x,z,padding)||shopPlot&&Math.abs(x-shopPlot.x)<8+padding&&Math.abs(z-shopPlot.z-2)<10+padding||settlementYards.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+padding)||settlementPaths.some(p=>laneDistance(x,z,p)<p.width/2+padding)||Math.hypot(x,z)<9+padding||corridors.some(t=>segmentDistance(x,z,t)<2.25+padding)||interactives.some(t=>Math.hypot(x-t.x,z-t.z)<3.2+padding);
+  const clearCorridor=(x,z,padding=0)=>harborClear(x,z,padding)||bridgeAt(x,z,padding)||current==='water'&&routes.some(r=>[r.from,r.to].some(p=>Math.hypot(p[0]-x,p[1]-z)<padding+3))||civicReserved(civicPlan,x,z,padding)||shopPlot&&Math.abs(x-shopPlot.x)<8+padding&&Math.abs(z-shopPlot.z-2)<10+padding||settlementYards.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+padding)||settlementPaths.some(p=>laneDistance(x,z,p)<p.width/2+padding)||Math.hypot(x,z)<9+padding||corridors.some(t=>segmentDistance(x,z,t)<2.9+padding)||interactives.some(t=>Math.hypot(x-t.x,z-t.z)<3.2+padding);
   function obstacle(x,z,w,d){const halfW=w/2+.7,halfD=d/2+.7;if(clearCorridor(x,z,Math.hypot(halfW,halfD)))return false;obstacles.push({x,z,w:halfW,d:halfD});return true;}
   function boundaryBlocked(x,z){if(room)return Math.abs(x)>room.bounds.x-.55||z<room.bounds.minZ+.55||z>room.bounds.maxZ-.55;return harborWaterBlocked(x,z)||Math.abs(x)>metrics().limit-1||Math.abs(z)>metrics().limit-1||(current==='earth'&&Math.abs(x)<4.5&&z<-13.2&&z>-23);}
   let obstacleIndex=null;
@@ -422,6 +407,7 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     const lanes=[...gates,...REGIONS[current].zones.filter(z=>!z.platform).slice(0,5)].map(r=>{
       const span=Math.hypot(r.x,r.z)||1;return {x:r.x/span,z:r.z/span,span};
     });
+    const squares=[{x:0,z:7,radius:7},...REGIONS[current].zones.filter(z=>!z.platform).slice(0,3).map(({x,z})=>({x,z,radius:5.5}))];
     const [moss,,rockTint]=lanePalette(current),verge=new T.Color(moss),paving=new T.Color(v.path).lerp(new T.Color('#cfb88e'),.48),edge=new T.Color(rockTint);
     const resolution=metrics().scale===2?256:192,geo=new T.PlaneGeometry(metrics().limit*2+40,metrics().limit*2+40,resolution,resolution);geo.rotateX(-Math.PI/2);const p=geo.attributes.position,colors=[],base=new T.Color(v.ground),warm=new T.Color(v.path),shade=new T.Color(v.ground).multiplyScalar(.76),stone=new T.Color(current==='fire'?'#655751':current==='ice'?'#d2dddd':'#999382');
     const scars=current==='nameless'?[[-10,16],[13,-15],[-34,-11],[35,29],[-41,35],[24,-45]]:[];
@@ -433,9 +419,11 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
         const along=x*lane.x+z*lane.z;
         if(along>=0&&along<=lane.span)d=Math.min(d,Math.abs(x*lane.z-z*lane.x));
       }
-      const width=2.5+.38*Math.sin(x*.31+z*.15),road=1-T.MathUtils.smoothstep(d,width-.9,width+.3);
+      const width=3.15+.38*Math.sin(x*.31+z*.15),road=1-T.MathUtils.smoothstep(d,width-.9,width+.3);
       const bank=T.MathUtils.smoothstep(d,width,width+2),mottle=.5+.5*Math.sin(x*.47+z*.29)*Math.cos(z*.34-x*.18);
-      paint.fromArray(colors,k*3).lerp(verge,bank*(.26+.24*mottle)).lerp(edge,(1-bank)*.28).lerp(paving,road*(.69+.17*mottle));
+      let square=0;
+      if(current!=='water'||!isDeepWater(x,z))for(const {x:cx,z:cz,radius} of squares)square=Math.max(square,1-T.MathUtils.smoothstep(Math.hypot(x-cx,z-cz),radius-1,radius));
+      paint.fromArray(colors,k*3).lerp(verge,bank*(.26+.24*mottle)).lerp(edge,(1-bank)*.28).lerp(paving,Math.max(square*.74,road*(.69+.17*mottle)));
       colors[k*3]=paint.r;colors[k*3+1]=paint.g;colors[k*3+2]=paint.b;
     }
     if(current==='earth'){const indices=[];for(let k=0;k<geo.index.count;k+=3){const a=geo.index.getX(k),b=geo.index.getX(k+1),c=geo.index.getX(k+2),x=(p.getX(a)+p.getX(b)+p.getX(c))/3,z=(p.getZ(a)+p.getZ(b)+p.getZ(c))/3;if(!(Math.abs(x)<4.5&&z<-13&&z>-23))indices.push(a,b,c);}geo.setIndex(indices);}
@@ -549,10 +537,8 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     obstacleIndex=createObstacleIndex(obstacles);obstacleIndex.rebuild();
     const moving=new Set([...routes.flatMap(r=>[r.boat,...(r.idleBoats||[])]).filter(Boolean),...animated.map(a=>a.mesh),...citizens.flatMap(c=>[c.root,c.workstation]).filter(Boolean),...party.map(p=>p.char.root),...[...questActors.values()].map(a=>a.root),...roadGuards.map(g=>g.disguise),...infiltration.characters().map(a=>a.root)]);
     if(room)land.traverse(object=>{if(overheadObstructions.has(object.name))moving.add(object);});
-    for(const house of land.getObjectsByProperty('name','village-house')){
-      house.traverse(part=>{for(const m of [].concat(part.material||[]))m.userData.cameraCutaway=true;});
-    }
     batchStaticScenery(land,{moving,terrain});
+    architecture.collect(land,overheadObstructions);
   }
   function addSidequestActor(entry){
     let root,char=null;
@@ -601,7 +587,7 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     setSpellArena(null);
     staticInstanceCullers.length=0;
     obstacleIndex=null;
-    boarding=null;hallSteps.length=0;treatment.clear();clinicPlans=id==='nameless'?planNamelessClinics():planVillageCivic(id).clinics;
+    boarding=null;walkableStructures.length=0;treatment.clear();clinicPlans=id==='nameless'?planNamelessClinics():planVillageCivic(id).clinics;
     loadedKey=null;mapPhoto=null;
     const standing=preserveHero?{position:hero.root.position.clone(),surface,physics:physics.state(),yaw:hero.root.rotation.y}:null;
     pausedFrame=false;sacredTree=tournamentBoard=null;storyActors.reset();disposeLand();guardSmoke.reset();roadGuards=[];guardCharacters.clear();shopPlot=null;civicPlan=null;settlementPaths=[];settlementYards=[];room=interiorForSave(save);surfaces=room?null:createVillageSurfaces(id);current=id;const v=village(id),region=REGIONS[id],rand=seeded(VILLAGES.indexOf(v)*913+1049);
@@ -625,7 +611,7 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     const guardDefinitions=villageGuards(id).map(g=>islandOccupied(save,id)?legionGuard(g,id):g).filter(g=>!(id==='fire'&&g.guardRole==='jailer'&&(save.story?.villageEvents?.fire||0)>=2));if(civicPlan)gates.forEach((gate,index)=>{const g=guardDefinitions.filter(g=>g.id.includes('-sentry-')&&!g.id.includes('-guardian-'))[index];if(!g)return;const a=gate.yaw??Math.atan2(gate.x,gate.z);Object.assign(g,{label:'Lính gác cổng · '+village(gate.id).name,name:'Lính gác cổng',guardRole:'gate',disguise:null,x:gate.x-Math.sin(a)*6+Math.cos(a)*5,z:gate.z-Math.cos(a)*6-Math.sin(a)*5});});if(civicPlan){let guardianIndex=0,jailerIndex=0;for(const g of guardDefinitions){if(g.guardRole==='guardian')Object.assign(g,civicPlan.guardianPosts[guardianIndex++],{courtBounds:civicPlan.campuses.hall});if(g.guardRole==='jailer')Object.assign(g,id==='fire'?civicPlan.military.jailers[jailerIndex++]:civicPlan.military.gate,{courtBounds:civicPlan.military});}}for(const g of guardDefinitions)if(g.occupation){g.name=g.guardRole==='jailer'?'Cai ngục':id==='dark'?'Tinh binh Trăng Khuyết':'Binh đoàn Trăng Khuyết';g.label=g.name;}if(id==='water')for(const g of guardDefinitions)if(!waterFootprintDry(g.x,g.z,{w:1.5,d:1.5,padding:.8})){const p=nearestDryWaterPoint(g.x,g.z,{w:1.5,d:1.5,padding:.8,valid:(x,z)=>!civicReserved(civicPlan,x,z,2)});if(p)Object.assign(g,p);}for(const g of guardDefinitions)if(!save.story?.defeatedGuards.includes(g.id))interactives.push({...g});
     shopPlot=shopPlot||planVillageShop(id,[...clinicPlans,...interactives,...region.npcs,...(id==='wood'?routes.flatMap(r=>[{x:r.from[0],z:r.from[1]},{x:r.to[0],z:r.to[1]}]):[]),...guardDefinitions.filter(g=>save.story?.defeatedGuards.includes(g.id))]);// Keep the porch above the highest ground under its walkable surface.
     let porchTop=shopPlot.base+.45;
-    for(let x=-7;x<=7;x+=1)for(let z=4;z<=8;z++)porchTop=Math.max(porchTop,groundHeight(shopPlot.x+x,shopPlot.z+z)+.06);
+    for(let x=-7;x<=7;x+=1)for(let z=-4;z<=8;z++)porchTop=Math.max(porchTop,groundHeight(shopPlot.x+x,shopPlot.z+z)+.06);
     shopPlot={...shopPlot,base:porchTop-.45};
     interactives.push({kind:'shop',id:'village-shop',...shopPlot.entry,area:{x1:shopPlot.x-6.5,x2:shopPlot.x+6.5,z1:shopPlot.z+4.5,z2:shopPlot.z+12,y:shopPlot.base+.45},label:'Thương hội · '+v.name});
     if(id==='water')routes=planWaterFerries({heightAt,valid:(x,z,w,d)=>Math.abs(x)+w/2<137&&Math.abs(z)+d/2<137&&!civicPlan.plots.some(p=>Math.abs(x-p.x)<(w+(p.reserveW||p.w))/2+3&&Math.abs(z-p.z)<(d+(p.reserveD||p.d))/2+3)&&!interactives.some(i=>Math.abs(i.x-x)<w/2+3&&Math.abs(i.z-z)<d/2+3)});
@@ -853,36 +839,35 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     if(boarding){
       const h=boarding.harbor,p=hero.root.position,sign=boarding.incoming?-1:1,frame=Math.max(1,1.35/camera.aspect),aim=p.clone().add(new T.Vector3(h.dx*sign*1.5,1.5,h.dz*sign*1.5));
       const desired=p.clone().add(new T.Vector3(h.dz*9-h.dx*sign*8,6.5,-h.dx*9-h.dz*sign*8).multiplyScalar(frame));
-      camera.position.lerp(desired,snap?1:1-Math.exp(-dt*6));camera.lookAt(aim);hero.root.visible=true;return;
+      camera.position.lerp(desired,snap?1:1-Math.exp(-dt*6));camera.lookAt(aim);hero.root.visible=true;architecture.update(camera,p,false);return;
     }
     const p=hero.root.position,planned=ride?.route.carved?ride.cameraY??p.y:p.y,eyeY=cameraHeight.update(planned,dt,snap),head=new T.Vector3(p.x,eyeY+2.35,p.z);
-    if(menu){hero.root.visible=true;const target=head.clone().add(new T.Vector3(-4,0,0));camera.position.lerp(target.clone().add(new T.Vector3(12,12,17)),snap?1:1-Math.exp(-dt*5));camera.lookAt(target);return;}
+    if(menu){hero.root.visible=true;const target=head.clone().add(new T.Vector3(-4,0,0));camera.position.lerp(target.clone().add(new T.Vector3(12,12,17)),snap?1:1-Math.exp(-dt*5));camera.lookAt(target);architecture.update(camera,p,false);return;}
     if(view==='first-person'){
       camera.position.set(p.x,Math.max(head.y,p.y+1.3),p.z);
       camera.rotation.set(-orbitPitch,orbitYaw,0,'YXZ');
       hero.root.visible=false;
+      architecture.update(camera,p,false);
       return;
     }
     // Follow short collision slides without passing every lateral correction to the lens.
     cameraAnchor.x=snap?p.x:T.MathUtils.damp(cameraAnchor.x,p.x,16,dt);
     cameraAnchor.y=snap?p.z:T.MathUtils.damp(cameraAnchor.y,p.z,16,dt);
     const pivot=new T.Vector3(cameraAnchor.x,eyeY+.95,cameraAnchor.y);
-    const boom=new T.Vector3(Math.sin(orbitYaw),1,Math.cos(orbitYaw));
+    const boom=new T.Vector3(Math.sin(orbitYaw)*Math.cos(ADVENTURE_PITCH),Math.sin(ADVENTURE_PITCH),Math.cos(orbitYaw)*Math.cos(ADVENTURE_PITCH)).multiplyScalar(Math.SQRT2);
     let distance=orbitDistance;
-    // Enclosed spaces need a shorter boom. Outdoor scenery yields visually to the hero instead.
-    if(!spellArena&&(room||surface==='earth-cave')){
+    if(!spellArena&&surface==='earth-cave'){
       const probe=new T.Vector3();
       for(let d=.65;d<=orbitDistance;d+=.4){
         probe.copy(pivot).addScaledVector(boom,d);
-        const solid=surface==='earth-cave'?platformBlocked(surface,probe.x,probe.z):
-          boundaryBlocked(probe.x,probe.z)&&probe.y<heightAt(probe.x,probe.z)+8||
-          probe.y<groundHeight(probe.x,probe.z)+.22||physics.overlaps(probe.x,probe.z,probe.y-.18,.36,.18);
+        const solid=platformBlocked(surface,probe.x,probe.z);
         if(solid){distance=Math.max(1,d-.4);break;}
       }
     }
     boomLength=snap||distance<boomLength?distance:T.MathUtils.damp(boomLength,distance,7,dt);
     camera.position.copy(pivot).addScaledVector(boom,boomLength);
-    camera.rotation.set(-Math.PI/4,orbitYaw,0,'YXZ');hero.root.visible=true;
+    camera.rotation.set(-ADVENTURE_PITCH,orbitYaw,0,'YXZ');hero.root.visible=true;camera.updateMatrixWorld();
+    architecture.update(camera,p,true,!!room);
   }
   function setCameraView(mode){
     if(mode===view)return;
@@ -898,6 +883,7 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
   }
   function update(dt,moving,menu=false,paused=false,sprinting=false,combat=null,heroPose=combat){if(!paused&&!menu)lootDisplay.update(dt);treatment.update(dt);
     if(storyCamera.active){
+      architecture.update(camera,hero.root.position,false);
       vision.update(hero.root.position,false);time+=dt;
       iceCapture?.update(dt);
       storyPerformance.update(dt,time);
@@ -913,11 +899,10 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     if(!room&&current==='wood'&&!ride&&!surface){const r=routes[0],p=hero.root.position;if(r&&p.y>=r.toY-.12&&!platformBlocked('heart-tree',p.x,p.z)){surface='heart-tree';physics.reset(r.toY);}}
     vision.update(hero.root.position,!menu&&!boarding,false,view==='third-person'&&!room&&surface!=='earth-cave');
     const velocity={x:dt>0?(hero.root.position.x-previousHeroPosition.x)/dt:0,z:dt>0?(hero.root.position.z-previousHeroPosition.z)/dt:0};previousHeroPosition.copy(hero.root.position);
-    const airborne=boarding?boarding.state().walking:ride?.mode==='jump'||!physics.state().grounded;hero.setAirborne(airborne,physics.state().verticalSpeed);hero.update(time,moving||boarding?.state().walking||(ride?.route.kind==='stairs'||ride?.route.automatic&&ride.mode==='stepping')&&ride.walking,velocity,dt,sprinting&&!paused&&!ride&&physics.state().grounded,heroPose);characterBudget.begin();patrols?.update(dt,paused||menu,hero.root.position);const residentMotion=residentRoutes?.update(dt,paused||menu,hero.root.position);citizens.forEach(c=>{const slot=characterBudget.prepare(c,hero.root.position,dt);if(slot.tick&&!guardCharacters.has(c)){const patrol=patrols?.guards.find(g=>g.char===c);c.update(time,patrol?.moving||residentMotion?.get(c)||false,patrol?.velocity||null,slot.dt,hero.root.position);}});for(const g of roadGuards){const slot=characterBudget.slot(g.char);if(slot){slot.group.visible=slot.group.visible&&vision.visible(g.entry.x,g.entry.z,g.entry.y);g.char.root.userData.renderBudgetVisible=slot.group.visible;}g.animate(time,paused?0:slot?.dt||dt,!!slot?.tick);}guardSmoke.update(paused?0:dt);infiltratorCaught=infiltration.update(dt,time,paused||menu||!!ride||!!surface||!!combat);randomEnemy=infiltration.first;
+    const airborne=boarding?boarding.state().walking:!physics.state().grounded;hero.setAirborne(airborne,physics.state().verticalSpeed);hero.update(time,moving||boarding?.state().walking||(ride?.route.kind==='stairs'||ride?.route.automatic&&ride.mode==='stepping')&&ride.walking,velocity,dt,sprinting&&!paused&&!ride&&physics.state().grounded,heroPose);characterBudget.begin();patrols?.update(dt,paused||menu,hero.root.position);const residentMotion=residentRoutes?.update(dt,paused||menu,hero.root.position);citizens.forEach(c=>{const slot=characterBudget.prepare(c,hero.root.position,dt);if(slot.tick&&!guardCharacters.has(c)){const patrol=patrols?.guards.find(g=>g.char===c);c.update(time,patrol?.moving||residentMotion?.get(c)||false,patrol?.velocity||null,slot.dt,hero.root.position);}});for(const g of roadGuards){const slot=characterBudget.slot(g.char);if(slot){slot.group.visible=slot.group.visible&&vision.visible(g.entry.x,g.entry.z,g.entry.y);g.char.root.userData.renderBudgetVisible=slot.group.visible;}g.animate(time,paused?0:slot?.dt||dt,!!slot?.tick);}guardSmoke.update(paused?0:dt);infiltratorCaught=infiltration.update(dt,time,paused||menu||!!ride||!!surface||!!combat);randomEnemy=infiltration.first;
     if(!combat)vision.revealActors(infiltration.characters().filter(({root})=>root.visible).map(({root})=>root.position));
     if(introFighters.length&&!combat){for(const {char} of introFighters){const p=char.root.position;char.root.visible=vision.visible(p.x,p.z,p.y);}if(!paused&&!menu)skirmishTime+=dt;updateIntroSkirmish(introFighters,skirmishTime,heightAt);}
-    if(ride?.rock){if(['hang','mantle'].includes(ride.mode))hero.climbPose(time);else if(ride.mode==='jump')hero.airPose(1-ride.jumpTime*2);}
-    else if(ride&&['ladder','climb'].includes(ride.route.kind)&&!hero.root.userData.carryingCompanion&&(!ride.route.automatic||ride.mode==='climbing'))hero.climbPose(ride.route.climbPath?ride.climbTime||0:time);else if(!physics.state().grounded&&!heroPose?.swordMotion)hero.airPose(physics.state().verticalSpeed);
+    if(ride&&['ladder','climb'].includes(ride.route.kind)&&!hero.root.userData.carryingCompanion&&(!ride.route.automatic||ride.mode==='climbing'))hero.climbPose(ride.route.climbPath?ride.climbTime||0:time);else if(!physics.state().grounded&&!heroPose?.swordMotion)hero.airPose(physics.state().verticalSpeed);
     if(miningTime>0){miningTime=Math.max(0,miningTime-(paused?0:dt));hero.arms[1].pivot.rotation.x=-1.2-Math.sin((.4-miningTime)/.4*Math.PI)*1.2;pickaxe.visible=miningTime>0;}
     storyActors.update(dt,time,paused,!!ride||!!boarding,characterBudget,{harbor:boarding?.state(),airborne,verticalSpeed:physics.state().verticalSpeed,sprinting:sprinting&&!ride&&physics.state().grounded,surface,airHeight:airborne?Math.max(0,hero.root.position.y-physics.floorAt(hero.root.position.x,hero.root.position.z,hero.root.position.y+.03)):0});
     storm.update(dt,!room&&current==='lightning'&&!menu,hero.root.position);
@@ -974,5 +959,5 @@ export function createAdventureScene({view='third-person',onRoadMove,onRoadSpeed
     return walk?null:target?[...target]:ray.at(72,probePoint).toArray();
   }
   function pick(x,y,canvas){const p=pointerPoint(x,y,canvas,{walk:true});return p?[p[0],p[2]]:null;}
-  return {scene,camera,hero,vision,villageMapPhoto,setSpellArena,renderSpellArena,get spellArena(){return spellArena;},showLoot:lootDisplay.show,get cameraView(){return view;},setCameraView,faceMovement,trackCombatTarget,combatActors,opponentMonster:id=>infiltration.monster(id),opponentGuardian,supportingGuardians,setFieldCombat,combatFloor:(x,z,feet)=>physics.floorAt(x,z,feet+.5),traceSolid:physics.traceSolid,fieldRoute,sideRoute,storyCamera,playDialogueBeat,playDialogueLine,patrolState:()=>patrols?.state()||[],residentRouteState:()=>residentRoutes?.state()||[],stageDialogue,endDialogue,startTreatment:seconds=>treatment.start(seconds),stopTreatment:()=>treatment.clear(),beginBoarding,beginHarborArrival,advanceBoarding,harborPassageState:()=>boarding?.state()||null,harborsState:()=>[...harbors.values()].map(h=>({id:h.id,waterY:h.waterY,deckY:h.deckY,edge:h.edge,length:h.length,boat:h.boat.getWorldPosition(new T.Vector3()).toArray(),skipper:h.skipper.root.getWorldPosition(new T.Vector3()).toArray(),skipperReady:h.skipper.modelReady,waterBounds:new T.Box3().setFromObject(h.water).getSize(new T.Vector3()).toArray()})),charactersReady:()=>Promise.all([hero,...citizens,...party.map(p=>p.char),...storyActors.actors(),...[...harbors.values()].map(h=>h.skipper)].map(c=>c.ready)).then(values=>values.every(value=>value!==false)),characterBudgetState:characterBudget.state,skirmishState:()=>introFighters.map(({char,element,action,target})=>({element,action,target,position:char.root.position.toArray(),arms:char.arms.map(a=>a.pivot.rotation.x)})),syncMines,miningStrike,get clinics(){return clinicPlans;},get civic(){return civicPlan;},get military(){return room?null:civicPlan?.military||null;},get interior(){return room;},syncVillageEvents:save=>{populateRoads(save);syncGuardianOrder(save);syncStoryActors(save,current);const seal=land.getObjectByName('crescent-center-seal');if(seal)seal.visible=islandCenterLocked(save,current);syncJailers(save);sacredTree?.sync(save);tournamentBoard?.sync(save);},sacredTreeState:()=>sacredTree?.state()||null,storyState:storyActors.state,senseSeal:storyActors.senseSeal,obstacles,interactives,syncSidequests,setQuality,presentationState:()=>({dressingClusters:dressingCount,contactShadows:contacts.mesh.count,quality:visualQuality,lighting:{ambient:ambient.intensity,sun:sun.intensity,fill:fill.intensity,shadowExtent:sun.shadow.camera.right,shadowMap:sun.shadow.mapSize.x}}),guardsState:()=>roadGuards.map(g=>g.state()),guardSmokeState:guardSmoke.state,advanceGuards,caughtGuard:()=>roadGuards.find(g=>g.caught())?.entry||null,dismissGuard(id){roadGuards.find(g=>g.entry.id===id)?.dismiss();},sabotageState:()=>null,infiltrationState:infiltration.state,caughtInfiltrator:()=>infiltratorCaught,residentsState:()=>residents.map(({person,char})=>({id:person.id,name:person.name,landmark:person.landmark,activity:person.activity,expression:char.root.userData.expression,platform:person.platform||null,position:char.root.position.toArray(),armPose:char.arms.map(a=>a.rotation.x),headPose:char.head.rotation.toArray().slice(0,3),bodyLean:char.body.rotation.x})),blocked,physicsState:physics.state,get solids(){return physics.solids;},moveHero:(dx,dz)=>physics.move(dx,dz),jump:jumpHero,tryGrabLedge,releaseCliff,recoverHero,heightAt,heroHeightAt,canHeroMove,navigationBlocked,startTraversal,advanceTraversal,unlockAudio(){storm.unlock();guardSmoke.unlock();},get surface(){return surface;},get riding(){return !!ride;},get routes(){return routes;},get metrics(){return metrics();},weatherState:storm.state,traversalState:()=>ride?{id:ride.route.id,kind:ride.route.kind,automatic:!!ride.route.automatic,progress:ride.progress,side:ride.side,mode:ride.mode,ledge:ride.index}:null,safeSave:()=>{if(storySavePoint)return storySavePoint;if(boarding)return {position:[boarding.shore.x,boarding.shore.z],surface:null,elevation:boarding.shore.y};if(ride?.rock){const p=ride.route.ledges[ride.index];return {position:[p.x,p.z],surface:null,elevation:p.y};}if(ride)return {position:[...(ride.side?ride.route.to:ride.route.from)],surface:ride.side?ride.route.platform?.id||null:null,elevation:ride.side?ride.route.toY:ride.route.fromY};const p=physics.safePosition();return {position:[p.x,p.z],surface,elevation:p.y};},load,resume,update,blinkHero,moveCombatFlight,endCombatFlight,project,pick,pointerPoint,pointerActor,roadTargets,battlePursuit,disengage,spawnEnemy,clearEnemy,orbit(dx,dy){orbitYaw=Math.atan2(Math.sin(orbitYaw-dx*.005),Math.cos(orbitYaw-dx*.005));if(view==='first-person'){orbitPitch=Math.max(-.95,Math.min(1.1,orbitPitch+dy*.003));hero.root.rotation.y=orbitYaw+Math.PI;}},faceView(){hero.root.rotation.y=orbitYaw+Math.PI;},followHeading(yaw,dt){const target=yaw-Math.PI,delta=Math.atan2(Math.sin(target-orbitYaw),Math.cos(target-orbitYaw));orbitYaw+=delta*(1-Math.exp(-dt*8));},zoom,movementAxes(){return {forward:[-Math.sin(orbitYaw),-Math.cos(orbitYaw)],right:[Math.cos(orbitYaw),-Math.sin(orbitYaw)]};},cameraState:()=>({view,anchorHeight:cameraHeight.value,heroVisible:hero.root.visible,yaw:orbitYaw,heroYaw:hero.root.rotation.y,pitch:view==='third-person'?Math.PI/4:orbitPitch,distance:Math.hypot(camera.position.x-hero.root.position.x,camera.position.z-hero.root.position.z),position:camera.position.toArray(),height:camera.position.y-hero.root.position.y}),get guard(){return guard;},get boss(){return boss;},get gates(){return gates;},get bridges(){return bridges;},get randomEnemy(){return randomEnemy;},destination,resize(){pausedFrame=false;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();hero.setInkViewport(innerWidth,innerHeight);for(const char of citizens)char.setInkViewport?.(innerWidth,innerHeight);for(const h of harbors.values())h.skipper.setInkViewport(innerWidth,innerHeight);}};
+  return {scene,camera,hero,vision,villageMapPhoto,setSpellArena,renderSpellArena,get spellArena(){return spellArena;},showLoot:lootDisplay.show,get cameraView(){return view;},setCameraView,faceMovement,trackCombatTarget,combatActors,opponentMonster:id=>infiltration.monster(id),opponentGuardian,supportingGuardians,setFieldCombat,combatFloor:(x,z,feet)=>physics.floorAt(x,z,feet+.5),traceSolid:physics.traceSolid,fieldRoute,sideRoute,storyCamera,playDialogueBeat,playDialogueLine,patrolState:()=>patrols?.state()||[],residentRouteState:()=>residentRoutes?.state()||[],stageDialogue,endDialogue,startTreatment:seconds=>treatment.start(seconds),stopTreatment:()=>treatment.clear(),beginBoarding,beginHarborArrival,advanceBoarding,harborPassageState:()=>boarding?.state()||null,harborsState:()=>[...harbors.values()].map(h=>({id:h.id,waterY:h.waterY,deckY:h.deckY,edge:h.edge,length:h.length,boat:h.boat.getWorldPosition(new T.Vector3()).toArray(),skipper:h.skipper.root.getWorldPosition(new T.Vector3()).toArray(),skipperReady:h.skipper.modelReady,waterBounds:new T.Box3().setFromObject(h.water).getSize(new T.Vector3()).toArray()})),charactersReady:()=>Promise.all([hero,...citizens,...party.map(p=>p.char),...storyActors.actors(),...[...harbors.values()].map(h=>h.skipper)].map(c=>c.ready)).then(values=>values.every(value=>value!==false)),characterBudgetState:characterBudget.state,skirmishState:()=>introFighters.map(({char,element,action,target})=>({element,action,target,position:char.root.position.toArray(),arms:char.arms.map(a=>a.pivot.rotation.x)})),syncMines,miningStrike,get clinics(){return clinicPlans;},get civic(){return civicPlan;},get military(){return room?null:civicPlan?.military||null;},get interior(){return room;},syncVillageEvents:save=>{populateRoads(save);syncGuardianOrder(save);syncStoryActors(save,current);const seal=land.getObjectByName('crescent-center-seal');if(seal)seal.visible=islandCenterLocked(save,current);syncJailers(save);sacredTree?.sync(save);tournamentBoard?.sync(save);},sacredTreeState:()=>sacredTree?.state()||null,storyState:storyActors.state,senseSeal:storyActors.senseSeal,obstacles,interactives,syncSidequests,setQuality,presentationState:()=>({architecture:architecture.state(),dressingClusters:dressingCount,contactShadows:contacts.mesh.count,quality:visualQuality,lighting:{ambient:ambient.intensity,sun:sun.intensity,fill:fill.intensity,shadowExtent:sun.shadow.camera.right,shadowMap:sun.shadow.mapSize.x}}),guardsState:()=>roadGuards.map(g=>g.state()),guardSmokeState:guardSmoke.state,advanceGuards,caughtGuard:()=>roadGuards.find(g=>g.caught())?.entry||null,dismissGuard(id){roadGuards.find(g=>g.entry.id===id)?.dismiss();},sabotageState:()=>null,infiltrationState:infiltration.state,caughtInfiltrator:()=>infiltratorCaught,residentsState:()=>residents.map(({person,char})=>({id:person.id,name:person.name,landmark:person.landmark,activity:person.activity,expression:char.root.userData.expression,platform:person.platform||null,position:char.root.position.toArray(),armPose:char.arms.map(a=>a.rotation.x),headPose:char.head.rotation.toArray().slice(0,3),bodyLean:char.body.rotation.x})),blocked,physicsState:physics.state,get solids(){return physics.solids;},moveHero:(dx,dz)=>physics.move(dx,dz),jump:()=>!ride&&physics.jump(),recoverHero,heightAt,heroHeightAt,canHeroMove,navigationBlocked,startTraversal,advanceTraversal,unlockAudio(){storm.unlock();guardSmoke.unlock();},get surface(){return surface;},get riding(){return !!ride;},get routes(){return routes;},get metrics(){return metrics();},weatherState:storm.state,traversalState:()=>ride?{id:ride.route.id,kind:ride.route.kind,automatic:!!ride.route.automatic,progress:ride.progress,side:ride.side,mode:ride.mode,ledge:ride.index}:null,safeSave:()=>{if(storySavePoint)return storySavePoint;if(boarding)return {position:[boarding.shore.x,boarding.shore.z],surface:null,elevation:boarding.shore.y};if(ride)return {position:[...(ride.side?ride.route.to:ride.route.from)],surface:ride.side?ride.route.platform?.id||null:null,elevation:ride.side?ride.route.toY:ride.route.fromY};const p=physics.safePosition();return {position:[p.x,p.z],surface,elevation:p.y};},load,resume,update,blinkHero,moveCombatFlight,endCombatFlight,project,pick,pointerPoint,pointerActor,roadTargets,battlePursuit,disengage,spawnEnemy,clearEnemy,orbit(dx,dy){orbitYaw=Math.atan2(Math.sin(orbitYaw-dx*.005),Math.cos(orbitYaw-dx*.005));if(view==='first-person'){orbitPitch=Math.max(-.95,Math.min(1.1,orbitPitch+dy*.003));hero.root.rotation.y=orbitYaw+Math.PI;}},faceView(){hero.root.rotation.y=orbitYaw+Math.PI;},followHeading(yaw,dt){const target=yaw-Math.PI,delta=Math.atan2(Math.sin(target-orbitYaw),Math.cos(target-orbitYaw));orbitYaw+=delta*(1-Math.exp(-dt*8));},zoom,movementAxes(){return {forward:[-Math.sin(orbitYaw),-Math.cos(orbitYaw)],right:[Math.cos(orbitYaw),-Math.sin(orbitYaw)]};},cameraState:()=>({view,anchorHeight:cameraHeight.value,heroVisible:hero.root.visible,yaw:orbitYaw,heroYaw:hero.root.rotation.y,pitch:view==='third-person'?ADVENTURE_PITCH:orbitPitch,distance:Math.hypot(camera.position.x-hero.root.position.x,camera.position.z-hero.root.position.z),position:camera.position.toArray(),height:camera.position.y-hero.root.position.y}),get guard(){return guard;},get boss(){return boss;},get gates(){return gates;},get bridges(){return bridges;},get randomEnemy(){return randomEnemy;},destination,resize(){pausedFrame=false;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();hero.setInkViewport(innerWidth,innerHeight);for(const char of citizens)char.setInkViewport?.(innerWidth,innerHeight);for(const h of harbors.values())h.skipper.setInkViewport(innerWidth,innerHeight);}};
 }
