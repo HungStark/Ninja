@@ -16,7 +16,7 @@ function button(parent,label,fn,primary=false){
   const b=node('button',label,primary?'main':'');
   b.type='button';b.onclick=fn;parent.append(b);return b;
 }
-const sequence=n=>n===8?'ASD':'DSAW';
+const sequence=n=>n===8?'ASD':n<=40?'DSAW':['SWDA','ADSW','DWASD','WSADA','DAWSW','SADWA','AWDSA','DSAWDS'][Math.floor((n-41)/30)];
 export function createRoad({write,battle,home,sign,roadVillage}){
   const root=node('section');root.id='road';root.hidden=true;
   const bar=node('div',null,'road-bar'),panel=node('section',null,'road-card'),progress=node('div',null,'road-progress');
@@ -24,7 +24,7 @@ export function createRoad({write,battle,home,sign,roadVillage}){
   const notice=node('small',tr('storage'),'road-warning');notice.hidden=true;
   panel.setAttribute('aria-live','polite');
   root.append(bar,progress,panel,notice);document.body.append(root);
-  let s,scene,stage,walk=0,pickupTime=0,tab='',message='',trace='',fast=false,ready=false;
+  let s,scene,stage,endingTime=0,walk=0,pickupTime=0,tab='',message='',trace='',fast=false,ready=false;
   function persist(){notice.hidden=write(s);}
   function start(save){
     s=save;scene??=createRoadScene(roadVillage);
@@ -32,7 +32,7 @@ export function createRoad({write,battle,home,sign,roadVillage}){
   }
   function arrive(stopped=false){
     stage=STAGES[s.road.n-1];walk=stopped?1:0;tab=message=trace='';ready=false;
-    pickupTime=0;
+    pickupTime=endingTime=0;
     const trail=s.road.trail;
     if(!stopped&&trail?.n===stage.n-1)walk=(PLAYER_Z-trail.z)/SEGMENT_LENGTH;
     scene.setup(s,stopped);scene.update(0,walk,false);show();
@@ -45,12 +45,15 @@ export function createRoad({write,battle,home,sign,roadVillage}){
   function header(){
     const stats=combatStats(s.progression),f=flaskState(s),{n}=stage;
     const zone=node('div',null,'road-location');
-    zone.append(node('small',tr(n<=10?'nameless':'water')+'   /   '+tr('step')+' '+n+' · 40'),node('strong',tr(zones[stage.zone])));
+    if(s.road.done){zone.append(node('small',tr('epilogue')),node('strong',tr('home')));bar.replaceChildren(node('span'),zone,node('span'));return;}
+    zone.append(node('small',tr(stage.village)+'   /   '+tr('step')+' '+n+' · '+STAGES.length),node('strong',tr(zones[stage.zone])));
     const meters=node('div',null,'road-life');
     for(const [label,val,max] of [['HP',s.healthFraction,stats.maxHp],['MP',s.road.mana,stats.maxChakra]]){
       const row=node('div',label+'   '+Math.ceil(val*max)+' / '+max);
       row.style.setProperty('--value',val*100+'%');meters.append(row);
     }
+    const ally=s.story.companion;
+    if(ally?.recruited&&!ally.sacrificed&&ally.phase!=='separated')meters.append(node('small','Hạ Ly  '+Math.ceil(ally.hp)+' / '+ally.maxHp));
     const tools=node('div',null,'road-tools');
     tools.append(node('b',s.gold+' '+tr('coins')));
     if(f.owned)button(tools,tr('flask')+' '+f.charges+'/'+f.maxCharges,()=>{
@@ -70,6 +73,7 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     if(message)panel.append(node('b',message,'road-feedback'));
     const actions=node('div',null,'road-actions');panel.append(actions);return actions;
   }
+  const nation=()=>stage.n<=10?'water':stage.village;
   function inventory(shop){
     const e=equipmentState(s),f=flaskState(s),stats=combatStats(s.progression);
     const names=ids=>ids.map(id=>globalThis.SealGameCore.spells.find(p=>p.id===id)?.name||id).join(' · ');
@@ -96,7 +100,7 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     }else{
       list.append(node('p',tr('known')+' · '+(names(s.learnedSpells)||'—')));
       for(const id of s.progression.books)list.append(node('p',names([id])+' · '+tr('level')+' '+requiredLevel(id)));
-      list.append(node('p',tr('waterLevel')+' '+systemLevel(s.progression,'water')+'   /   '+tr('points')+' '+stats.points));
+      list.append(node('p',tr('system')+' '+tr(nation())+' '+systemLevel(s.progression,nation())+'   /   '+tr('points')+' '+stats.points));
       for(const k of ['health','strength','mana'])button(list,tr(k)+' +'+s.progression.attributes[k],()=>change(spendPoint(s.progression,k),tr(k))).disabled=!stats.points;
       for(const [kind,items,owned] of [['armor',ARMORS,s.equipment.ownedArmor],['armguard',ARM_GUARDS,s.equipment.ownedArmguards]]){
         for(const item of items.filter(i=>owned.includes(i.id)))button(list,item.name,()=>change(equipItem(s,kind,item.id),item.name)).disabled=item.id===s.equipment[kind];
@@ -138,8 +142,16 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     }
     if(tab){inventory(tab==='shop');return;}
     if(s.road.done){
-      const a=card(tr('end'),tr('ending'),s.hero.name+'   /   40 · 40');
-      button(a,tr('menu'),depart,true);return;
+      const bad=s.story.ending==='bad';
+      if(endingTime<12){
+        panel.classList.add('walking');
+        panel.replaceChildren(node('small',tr('epilogue')),node('h2',tr(endingTime<6?'ep1':'ep2')));
+        button(panel,'»',()=>{endingTime=12;refresh();}).title=tr('continue');
+      }else{
+        const a=card(tr(bad?'endBad':'endGood'),tr(bad?'endingBad':'endingGood'),s.hero.name+'   /   '+STAGES.length+' · '+STAGES.length);
+        button(a,tr('menu'),depart,true);
+      }
+      return;
     }
     if(s.road.drop){
       panel.classList.add('walking');
@@ -153,7 +165,7 @@ export function createRoad({write,battle,home,sign,roadVillage}){
       return;
     }
     const detail=tr(clear?'complete':stage.rank||stage.actor||kind)+'   /   '+tr('step')+' '+n;
-    const after=[10,20,30,40].includes(n)?tr('after'+n):'';
+    const after=n%10===0?tr('after'+n):'';
     const path=currentPath(s);
     const a=card(title,clear?after||tr('done'):text+(path===1&&kind==='fight'?' '+tr('risk'):''),detail);
     if(shop)button(a,tr('shop'),()=>tabTo('shop'));
@@ -167,7 +179,7 @@ export function createRoad({write,battle,home,sign,roadVillage}){
           if(s.gold>=35&&s.healthFraction<1){s.gold-=35;s.healthFraction=1;persist();refresh();}
         }).disabled=s.healthFraction>=1||s.gold<35;
       }
-      button(a,tr(n===40?'endingButton':'next')+'  →',proceed,true);return;
+      button(a,tr(n===STAGES.length?'endingButton':'next')+'  →',proceed,true);return;
     }
     if(kind==='fight'){
       button(a,tr('scroll'),()=>begin(false));
@@ -188,12 +200,15 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     if(victory){
       message=resolveStage(s,null,Math.random,position);
       persist();pickupTime=0;
-      scene.loot.show(s.road.drop);scene.update(0,walk,false);show();
+      if([190,250,280].includes(stage.n))scene.setup(s,true);
+      else scene.loot.show(s.road.drop);
+      scene.update(0,walk,false);show();
     }
     else{respawn(s);persist();arrive(true);message=tr('revived');refresh();}
   }
   window.addEventListener('keydown',e=>{
     if(root.hidden||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(s.road.done)return;
     if(e.key==='Escape'){e.preventDefault();tabTo(tab?'':'pause');}
     if(!tab&&stage.kind==='seal'&&walk===1&&!s.road.cleared.includes(stage.n)&&/^Key[WASD]$/.test(e.code)){
       e.preventDefault();press(e.code.slice(3));
@@ -201,6 +216,13 @@ export function createRoad({write,battle,home,sign,roadVillage}){
   });
   function tick(dt,reduced){
     const active=!tab&&!document.hidden;
+    if(s.road.done){
+      const before=endingTime;
+      if(active)endingTime=Math.min(12,endingTime+dt*(fast?2:1));
+      if(Math.floor(before/6)!==Math.floor(endingTime/6))refresh();
+      scene.update(active?dt:0,1,reduced,0,endingTime);
+      fill.style.width='100%';return active;
+    }
     const drop=s.road.drop;
     if(drop){
       if(active)pickupTime+=dt*(fast?2:1);
@@ -215,9 +237,9 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     }
     const moving=walk<1&&active;
     if(moving)walk=Math.min(1,walk+dt*(fast?2:1)/6);
-    fill.style.width=((stage.n-1+walk)/40*100)+'%';
+    fill.style.width=((stage.n-1+walk)/STAGES.length*100)+'%';
     if(walk===1&&!ready){ready=true;refresh();}
     scene.update(tab?0:dt,walk,reduced);return moving;
   }
-  return {start,show,hide,tick,finish,persist,get view(){return scene;},get progress(){return walk;}};
+  return {start,show,hide,tick,finish,persist,get done(){return !!s?.road.done;},get view(){return scene;},get progress(){return walk;}};
 }

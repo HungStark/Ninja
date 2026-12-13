@@ -1517,7 +1517,7 @@ async function main() {
     clearMeteorView();
     cameraImpacts.reset();
     setWorldFov(baseFov);
-    if(adventure?.inBattle&&!tournamentBattle()){adventure.recordHealth(player.hp,player.maxHp);campaignAlly.record();adventure.recordCompanionHealth(campaignAlly.state().hp);}
+    if(adventure?.inBattle&&!tournamentBattle()){adventure.recordHealth(player.hp,player.maxHp);campaignAlly.record();if(campaignAlly.state().active)adventure.recordCompanionHealth(campaignAlly.state().hp);}
     adventure?.recordBattleOutcome(victory);
     gameAudio.result(victory);
     won = true; dashBoost.cancelDash();dashAura.clear();moveTargetX = camera.p[0]; moveDirection = 0; enemyPose = -1; releaseAimLock();
@@ -2130,7 +2130,7 @@ async function main() {
     }
     if(!paused)damageNumbers.advance(dt);
     if(started&&!adventure?.activeView)damageNumbers.observe(damageActors());
-    gameAudio.setScene(adventure?.phase==='duel'?'duel':adventure?.village||'nameless',paused?'pause':won?'result':adventure?.phase||'home',{combat:fieldBattle()||['combat','duel'].includes(adventure?.phase)});
+    gameAudio.setScene(adventure?.phase==='duel'?'duel':adventure?.phase==='road'&&adventure.road.done?'nameless':adventure?.village||'nameless',paused?'pause':won?'result':adventure?.phase||'home',{combat:fieldBattle()||['combat','duel'].includes(adventure?.phase)});
     if(!playerActions()||paused||won||battleIntro.active||guardianPhases.transitioning||adventure?.activeView&&!roamingCast())gameAudio.updateSpells(null);
     if(adventure?.phase==='home'){adventure.title.update(dt,reducedMotion);return;}
     if(adventure?.phase==='road'){
@@ -2166,6 +2166,7 @@ async function main() {
     const running = started && !paused && !won;
     if (!paused) animationTime += dt;
     if (running) {
+      if(roadBattle())adventure.road.view.weather(dt,reducedMotion);
       if(mobileAimHold!==Infinity){mobileAimHold=Math.max(0,mobileAimHold-dt);if(!mobileAimHold)mobileManualAim=null;}
       battleTime += dt;
       const wasDark=darkDomain.active;if(fieldBattle()){fieldZones.advance(dt);syncFieldArena();}darkDomain.advance(dt,animationTime);
@@ -2802,6 +2803,7 @@ async function main() {
   function resume(event) { paused = false; gameAudio.pauseVoice(false); moveTargetX = camera.p[0]; moveDirection = 0; document.body.classList.remove('paused'); $('pauseScreen').classList.add('hidden'); updateUI(); requestAimLock(event); }
   function prepare(next = false) {ninjaWarnings.clear();resetSwordCombat();
     if(roadBattle())adventure.road.view.setBattle(false);
+    campaignAllyHud.hidden=true;
     revisedArts.reset();
     if(roamMap!==null){storeFieldResources();roamMap=null;}
     scene.visible=true;

@@ -1,6 +1,7 @@
 import {newJourney} from './adventure-data.js';
 import {flaskState,grantFlask,refillFlask} from './healing-flask.js';
-import {gainExperience,learnFromBook,addBooks} from './progression.js';
+import {syncCompanionGrowth} from './companion-health.js';
+import {gainExperience,learnFromBook,addBooks,SKILL_LEVELS} from './progression.js';
 import {shopStock,ownsBook,ammoCount,bagById} from './equipment.js';
 import {PLAYER_Z,ENEMY_Z} from './road-layout.js';
 import {STAGES,tr} from './road-stages.js';
@@ -14,7 +15,10 @@ export function newRoad(name){
 export function readRoad(storage){
   try{
     const s=JSON.parse(storage.getItem(ROAD_KEY));
-    if(Number.isInteger(s?.road?.n)&&STAGES[s.road.n-1]&&Array.isArray(s.road.cleared)&&s.hero?.name&&s.equipment&&s.progression)return s;
+    if(Number.isInteger(s?.road?.n)&&STAGES[s.road.n-1]&&Array.isArray(s.road.cleared)&&s.hero?.name&&s.equipment&&s.progression){
+      if(s.road.done&&s.road.n<STAGES.length)delete s.road.done;
+      return s;
+    }
   }catch{}
   return null;
 }
@@ -22,10 +26,14 @@ export function currentPath(s){
   const r=s.road;
   return r.paths[r.n-1]??r.paths[r.n-2]??null;
 }
+function healAlly(s){
+  const ally=s.story.companion;
+  if(ally?.recruited&&!ally.sacrificed)ally.hp=ally.maxHp;
+}
 export function rest(s){
   const r=s.road;
   if(!STAGES[r.n-1].clinic||r.rested.includes(r.n))return;
-  r.rested.push(r.n);
+  r.rested.push(r.n);healAlly(s);
   s.healthFraction=Math.min(1,s.healthFraction+.4);
   r.mana=1;refillFlask(s);
 }
@@ -113,21 +121,27 @@ export function resolveStage(s,choice,random=Math.random,position={}){
     addBooks(s,['fire-volley','lightning-lance','water-barrier']);
     s.story.starter='fire-volley';s.equipment.ammo.iron=10;
   }
+  if(n===51)s.story.companion.recruited=true;
+  if(n===171)s.story.companion.phase='separated';
+  if(n===181)s.story.companion.phase='with-party';
+  if(n===279)s.story.phoenixRevealed=true;
+  if(n===280)s.story.ending=s.story.companion.sacrificed?'bad':'true';
   if(rank){
     const [base,xp]=rewards[rank],gold=currentPath(s)===1?Math.ceil(base*1.5):base;
     s.xp+=xp;s.wins++;
-    gainExperience(s.progression,n<=10?stage.element:'water',xp);
+    gainExperience(s.progression,n<=10?stage.element:stage.village,xp);
     r.mana=Math.min(1,r.mana+.3);
     const items=[{kind:'coins',count:gold}];
-    const book=n===10?'water-lance':n===40?'water-tsunami':null;
+    const book=n===10?'water-lance':rank==='boss'?Object.keys(SKILL_LEVELS[stage.village]).at(-1):null;
     if(book&&!ownsBook(s,book))items.push({kind:'book',id:book});
     rollLoot(s,rank,random,items);
-    if(n===40){rollLoot(s,rank,random,items);s.bosses.water=true;}
+    if(rank==='boss'){rollLoot(s,rank,random,items);s.bosses[stage.village]=true;}
     r.drop={n,x:0,z:ENEMY_Z,startX:0,startZ:PLAYER_Z,...position,items};
     notes.push('+'+xp+' XP');
   }
   if(n===4||stage.kind==='chest'){const gold=n===4?30:55;s.gold+=gold;notes.push('+'+gold+' '+tr('coins'));}
-  if(n===10||n===40){
+  if(n===10||rank==='boss'){
+    healAlly(s);
     if(n===10)gainExperience(s.progression,'water',60);
     s.healthFraction=r.mana=1;refillFlask(s);notes.push(tr('restored'));
   }
@@ -143,11 +157,12 @@ export function nextStage(s){
   if(r.n===STAGES.length){r.done=true;return;}
   r.n++;s.village=STAGES[r.n-1].village;
   if(!s.visited.includes(s.village))s.visited.push(s.village);
+  if(r.n>40){s.progression.xp[s.village]??=0;syncCompanionGrowth(s);}
 }
 export function respawn(s){
   const r=s.road;
   s.gold-=Math.min(100,Math.floor(s.gold*.1));
-  delete r.trail;
+  delete r.trail;healAlly(s);
   r.n=r.checkpoint;s.village=STAGES[r.n-1].village;
   s.healthFraction=r.mana=1;refillFlask(s);
 }

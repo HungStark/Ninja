@@ -190,8 +190,8 @@ const {spawn}=require('node:child_process');
       }
       assert.deepEqual(errors,[]);
     }
-    assert.equal((await state()).road.done,true);await advance(.1);await shot('end');
-    await click(main);
+    assert.equal((await state()).road.n,41);await advance(.1);await shot('fire');
+    await click('.road-tools button:last-child');await click('.road-actions button:last-child');
     await click('#newJourney');await click('#confirmNewJourney');
     for(let n=1;n<=3;n++){
       await advance(6.1);await click(main);
@@ -201,7 +201,7 @@ const {spawn}=require('node:child_process');
     await click('#nextButton');
     const revived=await state();
     assert.equal(revived.road.n,1);assert.equal(revived.healthFraction,1);assert.deepEqual(errors,[]);
-    console.log('All 40 stages, restart and respawn completed');
+    console.log('First 40 stages, restart and respawn completed');
   }catch(e){await shot('error');throw e;}
   finally{server.kill();await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

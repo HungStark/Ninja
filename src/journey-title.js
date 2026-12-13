@@ -53,8 +53,8 @@ export function updateTitle(save){
   const get=id=>document.getElementById(id),n=save.road?.n||1,stage=STAGES[n-1];
   get('heroName').value=save.hero.name;
   get('continueJourney').hidden=!save.road;
-  get('titleVillage').textContent=tr(n<=10?'villageHome':'water');
-  get('titleZone').textContent=tr(zones[stage.zone]);
+  get('titleVillage').textContent=tr(save.road?.done||n<=10?'villageHome':stage.village);
+  get('titleZone').textContent=tr(save.road?.done?'home':zones[stage.zone]);
   get('titleStep').textContent=save.road?.done?tr('complete'):tr('step')+' '+String(n).padStart(2,'0')+' / '+STAGES.length;
   get('titleTrack').style.setProperty('--progress',100*n/STAGES.length+'%');
 }

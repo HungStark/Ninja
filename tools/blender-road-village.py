@@ -71,11 +71,12 @@ def tube(c, points, sizes, n=6):
 def beam(c,p,q,r,n=6):
     tube(c,(p,q),(r,r),n)
 
-def tree(willow=False):
+def tree(willow=False,leaves=None,name=None,location=None):
     rnd = Random(214 if willow else 723)
     rand = rnd.uniform
     bark = '54322d' if not willow else '473330'
     palette = ('194c4b','276551','398366','609e5e','a1c674') if willow else ('912c49','c44663','ef6983','ff99a1','ffcdc2')
+    if leaves: palette = leaves
     trunk = [(0,0,-.29),(.02,0,.27),(-.31,.03,1.15),(-.42,.07,1.85),(.1,.12,2.72),(.38,0,3.58),(.05,-.19,4.44),(.32,.03,5.54)]
     tube(bark,trunk,[.58,.46,.34,.32,.27,.2,.13,.035],9)
     for i in range(7):
@@ -115,13 +116,14 @@ def tree(willow=False):
                     tube('4d7542',[p,bottom],[.023,.005],3)
                     for t in range(10):
                         leaf(p.lerp(bottom,t/10)+v*(.075*(-1)**t),rand(.14,.22),rnd.randrange(1,5),a+t,-1.55)
-    finish('RiverWillow' if willow else 'HillCherry',(5 if willow else -5,5,0))
+    finish(name or ('RiverWillow' if willow else 'HillCherry'),location or (5 if willow else -5,5,0))
 
 timber, dark, plaster, gold, paper = '854535','482831','f2d5a1','e6ac54','ffd989'
 
-def roof(cx,cy,z,w,d,rise,sea):
+def roof(cx,cy,z,w,d,rise,sea,paints=None):
     # Four swept planes with a lifted hip at each corner.
     base, rib, edge = ('234058','446a7c','192b42') if sea else ('683a35','a45a43','402a32')
+    if paints: base, rib, edge = paints
     rw = w*.43
     def point(side,t,s):
         x,y = [(s,-1),(1,s),(-s,1),(-1,-s)][side]
@@ -227,6 +229,93 @@ tree()
 tree(True)
 house()
 house(True)
+
+# Additional regions use the same paint and scale as the original kit.
+def tower(name, tiers, paints, wall, x):
+    for j in range(tiers):
+        w = 2.45-j*.33
+        z = j*2.8
+        box(wall,0,0,z+1.32,2*w,2*w,2.7)
+        box('363147',0,0,z+.15,2*w+.45,2*w+.45,.3)
+        for side in (-1,1):
+            for p in (-w,0,w):
+                box('432c3b',p,side*w,z+1.4,.16,.21,2.6)
+                box('432c3b',side*w,p,z+1.4,.21,.16,2.6)
+            for k in (-1,1):
+                box('ffd976',k*w*.51,side*(w+.03),z+1.5,w*.7,.09,1.05)
+                for i in (-1,0,1):
+                    box('592e3b',k*w*.51+i*w*.18,side*(w+.09),z+1.5,.06,.08,1.07)
+                box('593640',k*(w+.12),side*w,z+1.83,.46,.48,.15)
+                lantern(k*w,side*(w+.35),z+1.75)
+        roof(0,0,z+2.7,w+.77,w+.77,1.6,False,paints)
+    tube('f2c976',[(0,0,z+4.2),(0,0,z+4.9),(0,0,z+5.8)],[.16,.22,.01],8)
+    finish(name,(x,-15,0))
+
+def pine():
+    rnd=Random(674)
+    tube('573142',[(0,0,0),(0,0,3.2),(.1,0,7.6)],[.42,.24,.04],9)
+    for j in range(8):
+        for i in range(10):
+            a=i*tau/10+j*1.86
+            length=(2.2-j*.2)*rnd.uniform(.83,1.12)
+            start=Vector((0,0,2.5+j*.69))
+            end=start+Vector((cos(a)*length,sin(a)*length,-.85))
+            side=Vector((-sin(a),cos(a),0))*length*.34
+            beam('263c46',start,end,.053)
+            for t in (0,.42):
+                p=start.lerp(end,t)
+                q=start.lerp(end,t+.57)
+                for c,h in [('25535c',0),('d5eeff',.18)]:
+                    peak=p+Vector((0,0,.8+h))
+                    q=q+Vector((0,0,h))
+                    pts=[p-side*.4,q-side*.65,q+(q-p)*.44,q+side*.65,p+side*.4,peak]
+                    part(pts,[(k,(k+1)%5,5) for k in range(5)]+[(4,3,2,1,0)],c)
+    finish('FrostPine',(14,5,0))
+
+def mill():
+    tube('e6c496',[(0,0,0),(0,0,1),(0,0,6.8)],[2.2,2.2,1.42],12)
+    for z,r in [(1,2.23),(4,1.91),(6.8,1.72)]:
+        beam('6b4236',(0,0,z),(0,0,z+.23),r,12)
+    tube('287472',[(0,0,6.9),(0,0,7.5),(0,0,9.2)],[2.16,1.63,.07],12)
+    box('613335',0,-2,1,.98,.4,2)
+    beam('734437',(0,-1.2,6),(0,-2.6,6),.42,9)
+    finish('HillMill',(15,-5,0))
+    for i in range(4):
+        a=i*pi/2+.45
+        u=Vector((cos(a),0,sin(a)))
+        v=Vector((-sin(a),0,cos(a)))
+        beam('69352c',u*.2,u*4.45,.095)
+        for j in range(8):
+            t=1+j*.41
+            p=u*t
+            part([p,p+u*.39,p+u*.39+v*.84,p+v*.84],[(0,3,2,1),(0,1,2,3)],'fff1ce' if j<7 else 'd36032')
+            beam('985834',p,p+v*.9,.03)
+    beam('ecb34a',(0,-.23,0),(0,.1,0),.31,12)
+    finish('MillSails',(15,-7.6,6))
+
+def sanctuary():
+    for j in range(3):
+        box('e9d69f',0,0,j*.25,6.7-j*.32,6.7-j*.32,.28)
+    for x in (-2.6,-1.25,1.25,2.6):
+        for y in (-2.6,2.6):
+            beam('fff6df',(x,y,.5),(x,y,5.9),.33,10)
+            for z in (.68,5.5):
+                beam('daa445',(x,y,z),(x,y,z+.32),.48,10)
+    box('fff1cc',0,0,5.98,6.5,6.5,.56)
+    tube('ebb64d',[(0,0,6.2),(0,0,6.65),(0,0,7.73),(0,0,8.5),(0,0,9.2)],[3.12,3.23,2.79,1.97,.1],16)
+    beam('ffffd1',(0,0,9),(0,0,10.4),.11,8)
+    finish('SunHall',(24,-5,0))
+
+tower('EmberKeep',2,('871d1a','c44826','3a2432'),'ef975e',-17)
+tower('StormKeep',3,('482f69','9073b9','322746'),'a59bc2',-8)
+tower('CanopyHall',2,('175246','40936a','163c39'),'cc945d',1)
+tower('WinterLodge',1,('adcfe3','edf9ff','425671'),'94504a',10)
+tower('MoonKeep',3,('241a39','624179','191122'),'503050',19)
+tree(False,('811718','a01a15','cc3614','ea521b','ffa43b'),'Maple',(-15,5,0))
+tree(False,('195440','29704a','629b45','9abf49','cad659'),'GreatOak',(-24,5,0))
+pine()
+mill()
+sanctuary()
 
 # Isolate the kit from the artist's working scene, including when exporting from MCP.
 with bpy.context.temp_override(scene=scene,view_layer=scene.view_layers[0]):

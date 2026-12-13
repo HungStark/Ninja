@@ -1,5 +1,5 @@
 export const companionSacrificed=save=>save.story?.companion?.sacrificed===true;
-export const phoenixBattle=encounter=>encounter?.kind==='village-event'&&encounter.storyBoss&&encounter.storyBattle==='crescent-gatekeeper'&&encounter.village==='dark';
+export const phoenixBattle=encounter=>(encounter?.kind==='village-event'||encounter?.road)&&encounter.storyBoss&&encounter.storyBattle==='crescent-gatekeeper'&&encounter.village==='dark';
 export function sacrificeForHero(save,encounter){
   const c=save.story?.companion;
   if(!phoenixBattle(encounter)||!c?.recruited||c.phase==='separated'||c.sacrificed)return false;

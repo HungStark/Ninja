@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {STAGES,routeBattle,SHOPS,CLINICS} from '../src/road-stages.js';
+import {STAGES,routeBattle,SHOPS,CLINICS,regions,zones} from '../src/road-stages.js';
 import {ROAD_KEY,newRoad,readRoad,resolveStage,respawn,nextStage,currentPath,collectDrop} from '../src/road-progress.js';
 import {configureOpponent,createOpponentRules} from '../src/opponent-balance.js';
 import {buyEquipment} from '../src/equipment.js';
@@ -54,20 +54,33 @@ for(const [roll,kind] of [[.87,'book'],[.93,'armor'],[.96,'armguard'],[.99,'jade
   assert.equal(new Set(ids).size,2);
   assert.ok(!s.learnedSpells.includes('water-tsunami')&&!s.progression.books.includes('water-tsunami'));
   nextStage(s);assert.ok(!s.road.done);
-  collectDrop(s);nextStage(s);assert.ok(s.road.done);
+  collectDrop(s);s.road.done=true;
+  const legacy=readRoad({getItem:()=>JSON.stringify(s)});
+  assert.ok(!legacy.road.done);nextStage(legacy);
+  assert.equal(legacy.road.n,41);assert.equal(legacy.village,'fire');
   assert.ok(s.learnedSpells.includes('water-tsunami')||s.progression.books.includes('water-tsunami'));
 }
 
-assert.equal(STAGES.length,40);
-assert.deepEqual(SHOPS,[4,9,14,19,24,29,34,39]);
-assert.deepEqual(CLINICS,[7,17,23,28,37]);
+assert.equal(STAGES.length,280);
+assert.equal(zones.length,28);
+assert.deepEqual(SHOPS,Array.from({length:56},(_,i)=>4+5*i));
+assert.deepEqual(CLINICS,[7,17,23,28,37,...Array.from({length:24},(_,i)=>47+i*10)]);
+for(const [index,id] of regions.entries()){
+  const stages=STAGES.filter(s=>s.village===id);
+  assert.equal(stages.length,30);
+  assert.equal(stages.filter(s=>s.rank).length,13+Math.floor(index/2));
+  assert.equal(stages.filter(s=>s.kind==='fork').length,3);
+  assert.equal(stages.filter(s=>s.rank==='mini').length,2);
+  assert.equal(stages.at(-1).rank,'boss');
+  for(const st of stages)assert.ok(st.title&&st.text&&st.text!=='undefined');
+}
 assert.equal(readRoad({getItem:()=>'{'}),null);
 for(const path of [0,1]){
   const s=newRoad('Test');
   for(const stage of STAGES){
     const {n}=stage;
     assert.equal(s.road.n,n);
-    assert.equal(s.village,n<=10?'nameless':'water');
+    assert.equal(s.village,stage.village);
     const before=s.gold;
     if(stage.rank){
       const profile=configureOpponent(routeBattle(stage,currentPath(s)));
@@ -116,7 +129,8 @@ for(const path of [0,1]){
   }
   assert.ok(s.road.done&&s.bosses.water);
   assert.ok(s.learnedSpells.includes('water-tsunami'));
-  assert.equal(s.road.cleared.length,40);
-  assert.equal(s.road.n,40);
+  assert.equal(s.road.cleared.length,280);
+  assert.ok(regions.every(id=>s.bosses[id]));
+  assert.equal(s.road.n,280);
 }
 console.log('PASS road progression, battles, supplies, saves, both paths, checkpoints and one-time rewards');

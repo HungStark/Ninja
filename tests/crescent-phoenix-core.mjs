@@ -18,7 +18,12 @@ import {createCampaignAlly} from '../src/campaign-ally.js';
 const f=campaignFixtures();assert.equal(PLOT_VERSION,4);assert.ok(PLOT.opening.slice(0,-1).every(([key,line])=>key!=='unknown'&&!line));
 for(const [id,chapter]of Object.entries(PLOT.villages))if(id!=='dark')for(const event of chapter.stages)assert.ok((event.script||[]).every(([key,line])=>key!=='hero'||!/kiếp trước|trùng sinh/i.test(line)),'past-life secret must remain internal before the private leader conversation');
 assert.equal(PLOT.guardianSaved.find(([,line])=>line.includes('Một tương lai'))[0],'memory');
-assert.equal(villageGuards('wind').filter(g=>g.guardRole==='hidden').length,3);assert.equal(villageGuards('earth').filter(g=>g.guardRole==='hidden').length,3);assert.equal(infiltrationLimit('wind'),4);
+for(const id of ['wind','earth']){
+ const hidden=villageGuards(id).filter(g=>g.guardRole==='hidden');
+ assert.equal(hidden.filter(g=>!g.fieldPatrol).length,3,id+' hidden sentries');
+ assert.equal(hidden.filter(g=>g.fieldPatrol).length,3,id+' hidden field patrols');
+}
+assert.equal(infiltrationLimit('wind'),4);
 for(const id of ['nameless','water','fire','lightning','wind','earth','wood','ice','light','dark'])assert.equal(villageGuards(id).filter(g=>g.guardRole==='jailer').length,id==='nameless'?0:id==='fire'?2:1);
 for(const id of ['wind','earth','wood','ice']){
  const s=f[id+':0'],e=infiltratorEncounter(s,{id:'test',element:id,mode:'ambush'}),guard=configureOpponent({...encounterProfile(s,'village-guard',id),kind:'village-guard',village:id});
@@ -33,7 +38,7 @@ const ending=structuredClone(f['nameless:3']);ending.story.companion={...s.story
 const old=structuredClone(f.complete);old.story.plotVersion=3;const migrated=readJourney({getItem:()=>JSON.stringify(old)});assert.equal(migrated.story.villageEvents.dark,6);assert.equal(migrated.story.villageEvents.light,6);assert.equal(migrated.story.villageEvents.nameless,undefined);assert.deepEqual(migrated.equipment,old.equipment);
 assert.match(PLOT.villages.fire.stages[1].body,/Cai ngục thật đã chết/);assert.ok(PLOT.villages.fire.stages[3].script.some(([key,line])=>key==='memory'&&line.includes('kiếp trước')));assert.equal(PLOT.villages.fire.stages[4].battle,'fire-general');assert.match(PLOT.villages.fire.stages[5].body,/Xích Nham/);assert.match(PLOT.villages.dark.stages[5].body,/Phượng Hoàng/);assert.match(PLOT.villages.dark.stages[8].script.map(l=>l[1]).join(' '),/Ta không biết tương lai/);
 const entries=[],land=new T.Group(),hero={root:new T.Group()},agents=createInfiltration({land,interactives:entries,blocked:()=>false,floor:()=>0,findPath:(a,b)=>[b],hero});
-agents.spawn(20,0,'wind','survey');agents.update(1,1,false);assert.ok(Math.hypot(entries[0].x-20,entries[0].z)>0);hero.root.position.set(entries[0].x,0,entries[0].z);assert.equal(agents.update(.1,2,false)?.mode,'survey');agents.clear();hero.root.position.set(0,0,0);agents.spawn(5,0,'earth','ambush');assert.equal(agents.state()[0].visible,false);agents.update(.1,2,false);assert.equal(agents.state()[0].phase,'chasing');assert.ok(agents.state()[0].visible);hero.root.position.copy(agents.first.root.position);assert.ok(agents.update(.1,3,false));agents.clear();assert.equal(entries.length,0);
+agents.spawn(20,0,'wind','survey');agents.update(1,1,false);assert.ok(Math.hypot(entries[0].x-20,entries[0].z)>0);hero.root.position.set(entries[0].x,0,entries[0].z);assert.equal(agents.update(.1,2,false)?.mode,'survey');agents.clear();hero.root.position.set(0,0,0);agents.spawn(8,0,'earth','ambush');assert.equal(agents.state()[0].visible,false);agents.update(.1,2,false);assert.equal(agents.state()[0].phase,'chasing');assert.ok(agents.state()[0].visible);hero.root.position.copy(agents.first.root.position);assert.ok(agents.update(.1,3,false));agents.clear();assert.equal(entries.length,0);
 globalThis.innerWidth=1280;globalThis.innerHeight=900;const world=createAdventureScene();
 for(const id of ['nameless','wind','earth','wood','ice','fire']){
  const seed=structuredClone(f[id==='nameless'?'nameless:0':id+':0']);world.load(id,seed);assert.equal(world.interactives.filter(i=>i.kind==='village-guard'&&i.guardRole==='jailer').length,id==='nameless'?0:id==='fire'?2:1);

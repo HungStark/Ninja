@@ -1,10 +1,10 @@
 # Cửu Ấn
 
-## Hành trình ninja · Chặng 1–40
+## Hành trình ninja · 10 làng, 280 chặng
 
 Chạy `npm start` rồi mở [bản web trên máy](http://127.0.0.1:4173/). Nếu dùng Node đi kèm dự án trên Windows, chạy `.\.tools\node.exe server.cjs` tại thư mục gốc. Cần mở qua máy chủ để trình duyệt tải nhạc và mô hình 3D.
 
-Chọn **Hành trình mới**. Camera bám cao sau lưng nhân vật khi tự chạy giữa hai điểm dừng trong 6 giây. Giao chiến chuyển sang góc nhìn thứ nhất. Dùng **← / →** hoặc kéo cần ngang để né. Giữ hướng và nhấn **G** để lướt ngang. Nút **1x** chuyển sang tốc độ gấp đôi. Mở **Hành trang** để mặc giáp, xem sách và cộng điểm. Nhấn **Esc** để tạm dừng. Chọn **Giao chiến** để dùng bộ chiêu hiện tại hoặc **Chọn bộ chiêu** để đổi trước trận. Trong trận đầu, nhấn **Q**, **W**, **Space** khi ở gần đối thủ. Dùng **T** để uống thuốc.
+Chọn **Hành trình mới**. Camera bám cao sau lưng nhân vật khi tự chạy giữa hai điểm dừng trong 6 giây. Giao chiến chuyển sang góc nhìn thứ nhất. Rê chuột để ngắm. Nhấn chuột trái hoặc phải để di chuyển ngang. Nhấn **G** rồi bấm chuột trái hoặc phải để lướt. Nút **1x** chuyển sang tốc độ gấp đôi. Mở **Hành trang** để mặc giáp, xem sách và cộng điểm. Nhấn **Esc** để tạm dừng. Chọn **Giao chiến** để dùng bộ chiêu hiện tại hoặc **Chọn bộ chiêu** để đổi trước trận. Trong trận đầu, nhấn **Q**, **W**, **Space** để tung Hỏa Vũ Liên Châu. Dùng **T** để uống thuốc.
 
 | Chặng | Địa phận | Mục tiêu |
 | --- | --- | --- |
@@ -12,10 +12,20 @@ Chọn **Hành trình mới**. Camera bám cao sau lưng nhân vật khi tự ch
 | 11–20 | Thủy · Suối Lau Trắng | Kiểm tra niêm phong, khóa nguồn nước bẩn |
 | 21–30 | Thủy · Bến Đèn Cá | Giao lời khai cho Hải Châu, tìm lối sau thác |
 | 31–40 | Thủy · Thác Ẩn | Giải cứu tù nhân rồi thách đấu Hải Châu |
+| 41–70 | Hỏa · Rừng Phong Đỏ, Xóm Lò Rèn, Hỏa Sơn Điện | Cứu Hạ Ly và đối chiếu quân lệnh trước Xích Nham |
+| 71–100 | Lôi · Cao Nguyên Giông, Thành Tiếp Lôi, Thiên Lôi Đài | Khôi phục trạm tiếp lôi, thách đấu Chấn Thiên |
+| 101–130 | Phong · Đồng Cỏ Ngàn Gió, Trạm Thư Phong, Đỉnh Ưng Sào | Truy tìm mật thư và giải cứu Phong Ưng |
+| 131–160 | Thổ · Hẻm Núi Đỏ, Thành Nham Thạch, Địa Mạch Cổ | Cứu thợ mỏ, chặn đoàn chở quặng, thử sức với Sơn Quy |
+| 161–190 | Mộc · Rừng Nguyên Sinh, Thành Phố Trên Cây, Thánh Thụ | Dự giải đấu và cứu rễ cây |
+| 191–220 | Băng · Rừng Tuyết Trắng, Xóm Trú Đông, Bờ Biển Băng | Sơ tán dân và đuổi theo tàu chở Băng Hổ |
+| 221–250 | Quang · Cổng Bình Minh, Thánh Thành Thất Thủ, Điện Mặt Trời | Cứu tù nhân và giải phóng làng |
+| 251–280 | Ám · Rừng Nguyệt Thực, Pháo Đài Trăng Khuyết, Tế Đàn Mở Cổng | Giải cứu linh thú, vượt ba dạng của Thủ lĩnh Trăng Khuyết |
 
-- Thương hội có ở chặng 4, 9, 14, 19, 24, 29, 34 và 39. Trạm y tế ở chặng 7, 17, 23, 28 và 37.
+- Thương hội xuất hiện từ chặng 4, sau đó cứ 5 chặng một lần. Trạm y tế ở chặng 7, 17, 23, 28, 37, sau đó từ chặng 47 đến 277 cứ 10 chặng một lần.
+- Chọn đường trái để hồi 25% máu hoặc đường phải để gặp đối thủ mạnh hơn và nhận thêm 50% xu cơ bản. Hai nhánh nhập lại trước điểm dừng tiếp theo.
+- Sau khi thắng, nhân vật tự chạy đến nhặt đồ ở vị trí đối thủ bị hạ. Tải lại trong lúc chạy vẫn giữ nguyên đồ rơi.
 - Điểm lưu tự động nằm trong `cuu-an-road-v1` trên trình duyệt, tách khỏi bản lưu khám phá cũ. Mỗi chặng chỉ nhận thưởng một lần. Khi thua, người chơi trở về mốc hồi sinh đã kích hoạt gần nhất, mất 10% xu làm tròn xuống và tối đa 100 xu.
-- Chặng 40 kết thúc bản hiện tại. Hướng dẫn khám phá tự do ở các mục cũ bên dưới áp dụng cho phiên bản trước.
+- Với bản lưu đã hoàn tất chặng 40, chọn **Tiếp tục hành trình** và **Lên đường** để tới Làng Hỏa. Ở chặng 280, số phận của Hạ Ly quyết định cảnh kết thúc tại Vô Danh.
 - Chạy `npm run test:road` để kiểm tra dữ liệu, dựng lại hai bản ngôn ngữ và chạy Playwright. Đặt `BROWSER_PATH` nếu cần dùng trình duyệt Chromium khác Edge. Bài kiểm tra trình duyệt dùng phím thật cho chuỗi ấn đầu tiên và điều chỉnh máu trong chế độ kiểm thử để kiểm tra nhanh luồng trận đấu.
 
 **Bảng cân bằng kỹ năng linh thú:** mở `Mo-bang-can-bang.cmd` và chọn tab **Kỹ năng linh thú**, hoặc nhấp đúp `Mo-bang-linh-thu.cmd`. Chỉnh 27 kỹ năng và 9 nội tại tại <http://127.0.0.1:4180/guardians>; lưu sẽ áp dụng vào dữ liệu game thật và dựng lại bản web Việt/Anh. Xem [hướng dẫn bảng linh thú](docs/guardian-balance-editor.md).
