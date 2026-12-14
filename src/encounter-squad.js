@@ -18,7 +18,7 @@ export function createEncounterSquad(scene,{GameRules,Fighter,keys,launch,throwW
       const movement=createEnemyMovement(random);movement.reset(rig.root.position.x);
       members.push({id:'squad-'+(i+1),profile,rig,fighter,rules:createOpponentRules(GameRules,profile),movement,melee:createNinjaMelee(),aura:createDashAura(scene),timer:profile.initialDelay,spell:null,step:0,pose:-1,casts:0,castAge:99,trace:[],traceCast:false,weaponTimer:5+i*1.5,lift:0});
     });},
-    actors(){return members.map(m=>({id:m.id,owner:'enemy',pos:pos(m),height:m.rig.height*m.rig.root.scale.y,hitboxScale:m.rig.root.scale.x,fighter:m.fighter,dir:direction(pos(m),getPlayer())}));},
+    actors(){return members.map(m=>({id:m.id,owner:'enemy',pos:m.fighter.birdPosition||pos(m),height:m.rig.height*m.rig.root.scale.y,hitboxScale:m.rig.root.scale.x,fighter:m.fighter,dir:direction(pos(m),getPlayer())}));},
     fighter(id){return members.find(m=>m.id===id)?.fighter;},
     root(id){return members.find(m=>m.id===id)?.rig.root;},
     position(id){const m=members.find(m=>m.id===id);return m&&pos(m);},

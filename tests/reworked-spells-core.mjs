@@ -27,15 +27,15 @@ const far=createActor('squad-1','enemy',[13,1.72,0]);
 const actors=[hero,near,far];
 const scene=new T.Scene();
 const model=()=>new T.Group();
-const dir=[1,0,0],hits=[],orbs=[],boats=[],waves=[],strikes=[];
+const dir=[1,0,0],hits=[],orbs=[],dragons=[],waves=[],strikes=[];
 const arts=createReworkedSpells(scene,{
   actors:()=>actors,ground:()=>0,canReach:()=>true,heading:()=>dir,
-  models:{boat:model,bird:()=>Object.assign(model(),{userData:{wings:[model(),model()]}}),
+  models:{waterOrb:model,bird:()=>Object.assign(model(),{userData:{wings:[model(),model()]}}),
     dragon:()=>createOrbitDragonVisual(dragonModel),windWard:()=>createWindWardVisual(wardModel)},
   hit(effect,victim,damage){hits.push({id:victim.id,damage});victim.fighter.receive(damage,true);},
   fireOrb:(_effect,point,victim)=>orbs.push({point,id:victim.id}),
-  releaseBoat:(effect,actor,direction)=>boats.push({damage:effect.spell.damage,stun:effect.spell.controlDuration,pos:actor.pos,direction}),
-  swordWave:(spell,_actor,direction)=>waves.push({damage:spell.damage,direction}),
+  releaseDragon:(effect,actor,direction)=>dragons.push({damage:effect.spell.damage,direction}),
+  swordWave:(spell,_actor,direction,size)=>waves.push({damage:spell.damage,direction,size}),
   strike:point=>strikes.push(point)
 });
 const cast=(id,point=hero.pos,extra={})=>arts.create({...spell(id),...extra},hero,()=>point,dir);
@@ -71,21 +71,19 @@ for(let i=0;i<ribbons.count;i++){
 }
 step(.4);assert.ok(dragon.animated.every(mesh=>mesh.morphTargetInfluences.some(weight=>weight>0)));
 assert.ok(dragon.streaks.material.uniforms.fade.value>0);
-step(2);
-assert.deepEqual(hits.splice(0),Array.from({length:2},()=>({id:near.id,damage:spell('fire-lance').damage/2})));
+step(.79);assert.equal(dragons.length,0);step(.02);
+assert.deepEqual(hits,[]);assert.deepEqual(dragons,[{damage:spell('fire-lance').damage,direction:dir}]);
 
-near.pos=[4,1.72,0];far.pos=[5,1.72,0];
-cast('water-lance',[4,0,0]);step(.49);assert.equal(hits.length,0);step(.02);
+near.pos=[27,1.72,0];far.pos=[28,1.72,0];
+cast('water-lance',[27,0,0]);step(.3375);
+const water=scene.getObjectByName('reworked-water-lance');
+const orbPos=water.children[2].getWorldPosition(new T.Vector3());
+assert.ok(Math.abs(orbPos.x-13.5)<.001&&orbPos.y>4);
+step(.3375);assert.equal(water.children[2].visible,false);
+step(.49);assert.equal(hits.length,0);step(.02);
 assert.equal(spell('water-lance').controlDuration,2);
 assert.deepEqual(hits.splice(0),[{id:near.id,damage:spell('water-lance').damage}]);
-cast('water-volley');step(2);
-assert.equal(arts.mounted(hero.fighter),true);
-assert.equal(arts.speed(hero.fighter,7),10);
-assert.equal(boats.length,0);
-hero.pos=[1,1.72,2];assert.equal(arts.ride(hero.fighter,[0,.9,-.2]),true);
-assert.equal(arts.ride(hero.fighter,dir),false);
-assert.deepEqual(boats,[{damage:80,stun:spell('water-volley').controlDuration,pos:hero.pos,direction:[0,0,-1]}]);
-assert.equal(arts.speed(hero.fighter,7),7);
+assert.equal(cast('water-volley'),null,'ship is launched by the normal projectile system');
 
 hero.pos=[0,1.72,0];near.pos=[1,1.72,0];far.pos=[13,1.72,0];far.fighter.magneticTime=2.5;
 cast('lightning-thunder',[0,0,0]);step(.99);assert.equal(strikes.length,0);step(.02);
@@ -96,19 +94,25 @@ step(.23);assert.equal(flash.parent,null);
 step(4.76);
 assert.deepEqual(strikes.map(p=>p[0]),[13,13,0,0,0,0]);
 assert.deepEqual(hits.splice(0),[far,far,near,near,near,near].map(a=>({id:a.id,damage:25})));
-cast('lightning-volley');assert.equal(arts.speed(hero.fighter,7),10);
+near.pos=[27,1.72,0];far.pos=[0,1.72,9];
+cast('lightning-volley');assert.equal(arts.speed(hero.fighter,7),0);
 assert.equal(hero.fighter.receive(50).immune,true);
-near.pos=[3,1.72,0];hero.pos=[5,1.72,0];step(.02);
-assert.deepEqual(hits.splice(0),[{id:near.id,damage:55}]);
-step(1.97);assert.equal(arts.bird(hero.fighter),true);step(.02);
+const damage=spell('lightning-volley').damage;
+step(1);assert.ok(hero.fighter.birdPosition[0]>27);
+assert.deepEqual(hits.splice(0),[{id:near.id,damage:damage*2/3}]);
+step(.99);assert.equal(arts.bird(hero.fighter),true);step(.02);
+assert.deepEqual(hits.splice(0),[{id:near.id,damage:damage/3}]);
+assert.equal(hero.fighter.birdPosition,undefined);
 assert.equal(arts.speed(hero.fighter,7),7);
-assert.equal(hero.fighter.receive(20).damage,20);assert.equal(hits.length,0);
+assert.equal(hero.fighter.receive(20).damage,20);
+cast('lightning-volley');arts.advance(2);assert.equal(hits.length,2);hits.length=0;
 
 cast('wind-orb');
 for(let i=3;i>0;i--){assert.equal(arts.charges(hero.fighter),i);assert.equal(arts.useSword(hero.fighter,hero,dir),true);}
 assert.equal(arts.useSword(hero.fighter,hero,dir),false);
 assert.deepEqual(waves.map(w=>w.damage),[12,12,12]);
-cast('wind-barrier');assert.equal(hero.fighter.receive(20).damage,18);
+assert.deepEqual(waves.map(w=>w.size),[.55,.55,1.1]);
+cast('wind-barrier');assert.equal(hero.fighter.receive(20).damage,15);
 const ward=scene.getObjectByName('reworked-wind-barrier'),layers=ward.children[0].userData.layers;
 assert.equal(layers.length,3);
 assert.ok(layers.every(({layer})=>layer.geometry.hasAttribute('uv')&&layer.material.uniforms.opacity.value===0));
@@ -120,7 +124,7 @@ assert.equal(new Set(layers.map(({layer})=>layer.rotation.y)).size,3);
 hero.pos=[5,1.72,0];near.pos=[3,1.72,0];step(4.65);
 assert.ok(layers.every(({layer,opacity})=>layer.material.uniforms.opacity.value<opacity));
 step(.11);assert.equal(ward.parent,null);assert.equal(hero.fighter.receive(20).damage,20);
-assert.deepEqual(hits.splice(0),Array.from({length:5},()=>({id:near.id,damage:8})));
+assert.deepEqual(hits,[]);assert.equal(waves.length,4);assert.equal(waves[3].damage,8);
 cast('wood-barrier',hero.pos,{duration:10,shield:25});
 assert.equal(hero.fighter.shieldTime,8);assert.equal(hero.fighter.receive(5).absorbed,5);
 step(8);assert.equal(hero.fighter.shield,0);assert.equal(arts.state().length,0);

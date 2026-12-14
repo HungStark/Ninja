@@ -317,6 +317,13 @@ export class WaterArts {
     this.waveWater.uniforms.uTime.value = time; this.waveFoam.uniforms.uTime.value = time;
     this.sync(this.shots, shots.filter(s => s.element === 'water'),
       s => { const g = s.style === 'boat' ? this.boat() : s.style === 'tsunami' ? this.wave(s) : this.orb();
+        if(s.style==='boat'&&s.sweepBoat){
+          g.userData.sides=[-1,1].map(side=>{
+            const wave=this.wave({width:3.5,height:1.8});
+            wave.rotation.y=side*.24;
+            g.add(wave);return wave;
+          });
+        }
         if(['boat','tsunami'].includes(s.style)) g.userData.pool=this.summonPool(); return g; },
       (g, s) => {
         g.position.fromArray(s.p);
@@ -325,6 +332,13 @@ export class WaterArts {
         if (s.style === 'boat') {
           // Flight may climb or descend, but the hull and mast always remain upright.
           g.rotation.set(0,Math.atan2(s.v[0],s.v[2]),0);
+          g.userData.sides?.forEach((wave,i)=>{
+            const spread=s.surge||0;
+            wave.visible=spread>0;
+            wave.scale.set(spread,Math.sqrt(spread),.47);
+            wave.position.set((i?1:-1)*(1.55+1.75*spread),-1.06,-.35);
+            wave.userData.crest.position.y=Math.sin(time*8+i)*.08;
+          });
           const wake=g.userData.wake;wake.visible=s.phase==='flying';wake.userData.ribbonMaterial.uniforms.uTime.value=s.flightAge;
           const positions=wake.userData.spray.geometry.attributes.position,alpha=wake.userData.spray.geometry.attributes.alpha;
           for(let i=0;i<positions.count;i++) {

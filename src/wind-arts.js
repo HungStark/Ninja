@@ -49,8 +49,8 @@ export class WindArts {
   }
   combo(owner,spell,targetId,caster=null,forward=[0,0,1]){
     const a=this.comboTarget(owner,targetId);if(!a)return false;
-    a.extended=true;a.life=Math.max(a.life,spell.duration);a.fighter.windControlTime=a.life;
-    a.combo={owner,caster,forward,from:caster?.pos,serial:++this.comboSerial,age:0,ticks:0,duration:spell.duration,damage:spell.damage};
+    a.extended=true;a.life=spell.duration;a.fighter.windControlTime=a.life;
+    a.combo={owner,caster,forward,from:caster&&[...caster.pos],serial:++this.comboSerial,age:0,ticks:0,duration:spell.duration,damage:spell.damage};
     return true;
   }
   height(owner){return Math.max(0,...this.airborne.filter(a=>a.victim===owner).map(a=>a.height),...this.recoveries.filter(r=>r.owner===owner).map(r=>r.height*(1-ease(r.age/.35))));}
@@ -150,7 +150,7 @@ export class WindArts {
       let g=this.shots.get(s);if(!g){g=s.style==='tornado'?this.makeTornado():this.group();if(s.style!=='tornado'&&!addSpellModel(g,this.spellModels,'JadeWindEdge')){this.mesh(g,'slash',this.body);this.mesh(g,'slash',this.white,[0,.055,-.07],[.92,.78,1]);}this.shots.set(s,g);}
       g.position.fromArray(s.p);
       if(s.style==='tornado'){g.position.y-=1.72;g.rotation.y=time*7;}
-      else{g.quaternion.setFromUnitVectors(forward,new T.Vector3(...s.v).normalize());g.rotateZ(.3+Math.sin(time*5)*.08);}
+      else{if(s.style==='windslash')g.scale.setScalar(Math.min(3,s.size/.55));g.quaternion.setFromUnitVectors(forward,new T.Vector3(...s.v).normalize());g.rotateZ(.3+Math.sin(time*5)*.08);}
     }
     const wallSet=new Set(walls.filter(w=>w.element==='wind'&&w.hp>0));
     for(const [w,g] of this.walls)if(!wallSet.has(w)){g.removeFromParent();this.walls.delete(w);}

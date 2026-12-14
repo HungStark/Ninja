@@ -16,7 +16,13 @@ for(const art of SealGameCore.spells){
  const shape=spellAimShape(art,origin,target);player.update({...shape,heightAt:()=>0,available:true});const plan=planNinjaTelegraph(art,origin,target);assert.equal(plan.length,1);
  const danger=warnings.show(plan[0]);assert.deepEqual(footprint(danger),footprint(player.root),art.id+' exact player geometry, width, length, radius and placement');warnings.release(danger);compared++;
 }
-const fire=planNinjaTelegraph(spell('fire-volley'),origin,target)[0];assert.equal(fire.width,.22);assert.ok(Math.abs(Math.hypot(fire.to[0]-origin[0],fire.to[2]-origin[2])-31)<1e-10);
+const fire=planNinjaTelegraph(spell('fire-volley'),origin,target)[0];
+assert.equal(fire.kind,'circle');assert.deepEqual(fire.position,[origin[0],0,origin[2]]);
+for(const [id,width] of [['fire-lance',spell('fire-lance').size*2],['water-volley',10.4],['lightning-volley',3]]){
+ const warning=planNinjaTelegraph(spell(id),origin,target)[0];
+ assert.equal(warning.kind,'lane');assert.equal(warning.width,width);
+ assert.ok(Math.hypot(warning.to[0]-origin[0],warning.to[2]-origin[2])>=27);
+}
 assert.equal(planNinjaTelegraph(spell('water-tsunami'),origin,target)[0].width,spell('water-tsunami').waveWidth);
 assert.equal(planNinjaTelegraph(spell('fire-reflect'),origin,target)[0].kind,'wall');assert.equal(planNinjaTelegraph(spell('fire-reflect'),origin,target)[0].width,spell('fire-reflect').wallWidth);
 const scheduler=createNinjaTelegraphs(scene);let flying=false,calls=0;

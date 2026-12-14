@@ -6,6 +6,9 @@ export function createSpellSoundscape({cue,textures,attached=()=>{},repeating=()
   if(!scene){textures(new Map());attached(new Map());repeating(new Map());return;}
   const repeats=new Map(),clips=new Map(),layers=new Map(),add=(type,level=1)=>layers.set(type,Math.max(layers.get(type)||0,level));
   const level=actor=>actor.owner==='player'?1:.65;
+  for(const effect of scene.reworked||[]){
+   if(effect.spell.id==='lightning-volley')clips.set(effect,{type:'bird-cry',level:level(effect),duration:effect.lifetime-effect.age});
+  }
   for(const s of scene.shots||[]){
    if(s.life<=0||s.consumedByDefense)continue;
    const power=level(s);

@@ -34,9 +34,9 @@ for(const [type,duration] of Object.entries(SPELL_SOUND_DURATIONS)){
 assert.equal(signatures.size,Object.keys(SPELL_SOUND_DURATIONS).length,'every sound has its own waveform');assert.equal(renderSpellSound('missing'),null);
 for(const removed of ['dragon-roar','wind-howl','spirit-song','bird-cry','thunder-strike','shadow-dog','shadow-bull','shadow-elephant','fire-crackle','water-drops'])assert.equal(renderSpellSound(removed),null,removed+' has no synthesized sound');
 assert.equal(spellCastCue({style:'aircombo',element:'wind'}),null,'the combo sounds only on its actual cuts');
-const slashes=[],wind=new WindArts(new Scene(),{onSlash:owner=>slashes.push(owner)}),fighter={invulnerableTime:0};
-wind.lift('player',{owner:'enemy',fighter},2);assert.equal(wind.combo('player',{count:8,duration:2,damage:70}),true);assert.equal(slashes.length,0);
-for(let i=1;i<=8;i++){wind.advance(.25,[{owner:'enemy',pos:[0,3,0]}],()=>{});assert.equal(slashes.length,i,'one event for each slash');}wind.advance(.01,[],()=>{});assert.equal(slashes.length,8);wind.reset();
+const slashes=[],wind=new WindArts(new Scene(),{onSlash:owner=>slashes.push(owner)}),fighter={invulnerableTime:0,hp:300};
+wind.lift('player',{owner:'enemy',fighter},2);assert.equal(wind.combo('player',{count:4,duration:2,damage:60}),true);assert.equal(slashes.length,0);
+for(let i=1;i<=4;i++){wind.advance(.5,[{owner:'enemy',fighter,pos:[0,3,0]}],()=>{});assert.equal(slashes.length,i,'one event for each slash');}wind.advance(.01,[],()=>{});assert.equal(slashes.length,4);wind.reset();
 assert.equal(spellCastCue({style:'dragon',element:'fire'}),'dragon-roar');assert.equal(spellImpactCue({style:'meteor',element:'fire'}),'explosion');
 const lightning=new LightningArts(new Scene());
 for(const v of [[0,-.02,-1],[0,0,1],[1,.2,-1],[-1,-.1,-1],[-1,.1,1]]){
@@ -44,6 +44,9 @@ for(const v of [[0,-.02,-1],[0,0,1],[1,.2,-1],[-1,-.1,-1],[-1,.1,1]]){
  assert.ok(new Vector3(...visual.forward).dot(new Vector3(...v).normalize())>1-1e-8,'bird faces its flight direction');assert.ok(visual.up[1]>0,'bird stays upright facing either direction');assert.ok(Math.abs(new Vector3(1,0,0).applyQuaternion(root.quaternion).y)<1e-8,'no sideways roll');
 }lightning.reset();
 const calls=[];let layers,clips,repeats;const sounds=createSpellSoundscape({cue:(...args)=>calls.push(args),textures:x=>layers=x,attached:x=>clips=x,repeating:x=>repeats=x});
+const flight={owner:'player',spell:{id:'lightning-volley'},lifetime:2,age:.5};
+sounds.update({reworked:[flight]});assert.equal(clips.get(flight).duration,1.5);assert.equal(clips.get(flight).type,'bird-cry');
+sounds.update({});assert.equal(clips.size,0);
 const dog={owner:'player',form:'dog',mode:'rising'},bird={owner:'enemy',style:'bird',element:'lightning',phase:'forming',life:4};
 const scene={clones:[dog],shots:[bird],spirits:[],walls:[],bindings:[]};sounds.update(scene);assert.deepEqual(calls,[],'summoning is silent');sounds.update(scene);assert.equal(calls.length,0,'idle summons are silent');
 dog.form='bull';sounds.update(scene);assert.equal(calls.length,0,'upgrading is silent');dog.mode='windup';sounds.update(scene);assert.deepEqual(calls.at(-1),['shadow-bull',1]);dog.mode='charging';sounds.update(scene);assert.equal(calls.length,1,'one call for the command');
@@ -61,4 +64,4 @@ sounds.update({snow:[weather]});assert.equal(layers.get('snowstorm-wind'),.65);w
 const earth=['gravity','spikes','craterspikes','quake','wall'].map(kind=>({owner:'player',kind,life:10,age:0,spell:{duration:5}}));sounds.update({earth});assert.equal(clips.size,5);assert.equal(clips.get(earth[0]).type,'earth-cinematic');for(const e of earth.slice(1))assert.equal(clips.get(e).type,'earth-heavy-rock');assert.equal(clips.get(earth[3]).duration,5);earth[3].age=5;sounds.update({earth});assert.equal(clips.has(earth[3]),false,'quake rubble is silent after the moving waves');sounds.update(null);assert.equal(clips.size,0);assert.equal(layers.size,0);
 const pulse={owner:'player',ticks:0,age:0,spell:{chargeTime:.08}},holy={owner:'player',style:'jacob',life:3,age:1,strikeTime:2,totalTime:4},dome={owner:'enemy',kind:'dome',age:1,life:9,rays:[]};
 sounds.update({lightPulses:[pulse],shots:[holy],optics:[dome]});assert.equal(clips.size,0);assert.equal(repeats.size,0,'empty dome is silent');pulse.ticks=1;pulse.age=.1;holy.age=2.1;dome.rays.push({path:[{}]});sounds.update({lightPulses:[pulse],shots:[holy],optics:[dome]});assert.equal(clips.get(pulse).type,'light-laser');assert.ok(Math.abs(clips.get(pulse).duration-.3)<1e-8);assert.equal(clips.get(holy).type,'holy-stair-laser');assert.equal(repeats.size,1);dome.rays.push({path:[{}]});sounds.update({optics:[dome]});assert.equal(repeats.size,1,'more dome rays do not multiply the cadence');assert.equal(repeats.get(dome).age,1);sounds.update(null);assert.equal(repeats.size,0,'pause stops repeating dome sound');
-console.log('PASS: fourteen embedded recordings, bounded lasers and active dome selection, bamboo flight, snow lifecycle, five Earth arts, upright birds, bounded voices, eight wind cuts, animal commands and pause/reset.');
+console.log('PASS: fourteen embedded recordings, bounded lasers and active dome selection, bamboo flight, snow lifecycle, five Earth arts, upright birds, bounded voices, four wind cuts, animal commands and pause/reset.');

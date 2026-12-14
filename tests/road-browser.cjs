@@ -120,25 +120,28 @@ const {spawn}=require('node:child_process');
             assert.equal(initial.cameraView,'first-person');
             assert.equal(initial.combatControls.aimAssist,false);
             assert.equal(initial.practiceOverhead.visible,false);
-            await page.keyboard.press('g');await advance(.7);
+            await advance(.7);
             const after=await combat();
             assert.deepEqual(after.player,first.player);
             assert.equal(after.enemy[2],first.enemy[2]);
             assert.notEqual(after.enemy[0],first.enemy[0]);
-            assert.ok(Math.abs(after.enemy[0]-first.enemy[0])<=4.2*.7+1e-6);
-            assert.ok((await current()).dashBoost.ready>0);
+            assert.ok(Math.abs(after.enemy[0]-first.enemy[0])<=1.5*.7+1e-6);
             assert.equal((await current()).yaw,initial.yaw);
-            await page.mouse.click(560,345,{button:'right'});await advance(.3);
-            const dash=await combat();assert.ok(Math.abs(dash.player[0]-first.player[0]-5)<.01);
+            await page.mouse.click(560,345,{button:'right'});await advance(.09);
+            assert.deepEqual((await combat()).player,first.player);
+            assert.ok((await current()).dashBoost.aura.visible);
+            await advance(.16);
+            const dash=await combat();assert.ok(Math.abs(dash.player[0]-first.player[0]-5.5)<1e-6);
             assert.equal((await current()).dashBoost.uses,1);
-            await page.mouse.down({button:'left'});await advance(.4);await page.mouse.up({button:'left'});
-            const left=await combat();assert.ok(Math.abs(dash.player[0]-left.player[0]-5*.4)<1e-6);
-            await page.mouse.down({button:'right'});await advance(.2);await page.mouse.up({button:'right'});
-            const right=await combat();assert.ok(Math.abs(right.player[0]-left.player[0]-5*.2)<1e-6);
-            for(const sample of [right,dash,left]){
+            await page.mouse.click(560,345,{button:'left'});await advance(.36);
+            assert.deepEqual((await combat()).player,dash.player);
+            await page.mouse.down({button:'left'});await advance(.85);await page.mouse.up({button:'left'});
+            const left=await combat();assert.ok(Math.abs(dash.player[0]-left.player[0]-5.5)<1e-6);
+            assert.equal((await current()).dashBoost.uses,2);
+            for(const sample of [dash,left]){
               assert.equal(sample.player[2],first.player[2]);assert.equal(sample.enemy[2],first.enemy[2]);
             }
-            console.log('PASS strafe and lateral dash',first,after,right,dash,left);
+            console.log('PASS quarter-width mouse dash and slow enemy movement',first,after,dash,left);
           }
           if(n===6){
             await page.evaluate(()=>window.__AN_HOA__.setHealth('player',140));
