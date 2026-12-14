@@ -54,10 +54,38 @@ export function createReferenceGuardianAnimation(id,body){
     if(airborne){leg.g.rotation.x=leg.front?-.8:.65;if(leg.knee)leg.knee.rotation.x=.85;}
     if(heavy&&['turtle-ram','turtle-spin'].includes(a?.type)&&age>=windup){leg.g.rotation.x=leg.front?-.65:.55;if(leg.knee)leg.knee.rotation.x=.8;}
    }
-   for(const [name,g]of wings){const side=name.endsWith('left')?1:-1;g.rotation.z=side*((reducedMotion?0:Math.sin(time*(moving?8:3.5))*(moving?.3:.09))+charge*.5-pulse*.7);g.rotation.x=charge*-.15+pulse*.3;}
-   for(const [i,[,g]]of tails.entries()){g.rotation.y=(reducedMotion?0:Math.sin(time*(moving?5:1.8)+i*.65)*.085)+charge*Math.sin(i)*.14+(release?.kind==='sweep'?(release.side?-1:1)*pulse*.75:0);g.rotation.x=-charge*.10+pulse*.12;}
-   for(const [name,g]of entries)if(name.startsWith('spirit-ribbon'))g.rotation.z=reducedMotion?0:Math.sin(time*1.2+(name.endsWith('-1')?1:0))*.035;
-   if(rig.groups.halo)rig.groups.halo.rotation.z=reducedMotion?0:Math.sin(time*.35)*.025;
+   for(const [name,g]of wings){
+    const side=name.endsWith('left')?1:-1;
+    const beat=time*(id==='wind'?1:.74)*(moving?8:3.5);
+    g.rotation.z=side*((reducedMotion?0:Math.sin(beat)*(moving?.3:.09))+charge*.5-pulse*.7);
+    g.rotation.x=charge*-.15+pulse*.3;
+    g.rotation.y=reducedMotion?0:side*Math.cos(beat)*(moving?.14:.044);
+   }
+   for(const [i,[,g]]of tails.entries()){
+    const phase=time*(moving?5:1.8)+i*.65;
+    g.rotation.y=(reducedMotion?0:Math.sin(phase)*.085)+charge*Math.sin(i)*.14+(release?.kind==='sweep'?(release.side?-1:1)*pulse*.75:0);
+    g.rotation.x=-charge*.10+pulse*.12;
+    if(id==='fire'&&!reducedMotion){
+     // Fan open on release, with a ripple from the middle to the outer pair.
+     const side=(i-4)/4,wave=time*(moving?3:1.5)-Math.abs(i-4)*.79;
+     g.rotation.x+=Math.sin(wave)*.057;
+     g.rotation.z=Math.cos(wave+i*.35)*.035+side*(charge*.12-pulse*.095);
+    }else g.rotation.z=0;
+   }
+   for(const [name,g]of entries){
+    if(name.startsWith('spirit-ribbon')){
+     const side=name.startsWith('spirit-ribbon--')?-1:1;
+     const phase=time*(moving?2.8:1.34)+side*.63+Number(name.at(-1))*.79;
+     g.rotation.z=reducedMotion?0:Math.sin(phase)*.073;
+     g.rotation.x=reducedMotion?0:Math.cos(phase)*.054;
+    }
+    if(name.startsWith('electric-aura-')){
+     const phase=time*4+(name.endsWith('--1')?Math.PI:0);
+     g.rotation.z=reducedMotion?0:Math.sin(phase)*.047;
+     g.scale.setScalar(reducedMotion?1:1+charge*.112+Math.cos(phase)*.041);
+    }
+   }
+   if(rig.groups.halo)rig.groups.halo.rotation.z=reducedMotion?0:id==='light'?time*.12:Math.sin(time*.35)*.048;
    body.getWorldScale(worldScale);const swim=dragon?.update(time,speed,state.bossPosition,yaw,worldScale,reducedMotion);
    body.position.y=restY+(reducedMotion?0:Math.sin(time*2)*.018+Math.abs(Math.sin(gait*2))*.055*stride)-charge*.30+pulse*.20-landing*.3;
    body.position.z=restZ-charge*.2+pulse*.5;body.rotation.x=charge*.16-pulse*.20+landing*.08;

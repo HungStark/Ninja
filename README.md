@@ -341,7 +341,7 @@ Tuyết Táng kết thúc trận khi chôn vùi và cuốn đối thủ đi. V�
 ## Điều khiển
 
 - **Q W E R A S D F Z X C V:** 12 ấn. Xem chuỗi phím trên quyển trục mang theo; banner hình ấn được ẩn.
-- **Space:** thi triển chiêu đã kết đủ ấn; nếu chưa có chuỗi hoàn chỉnh, ném phi tiêu không tốn chakra. **Backspace:** xóa chuỗi.
+- **Space** thi triển chiêu đã kết đủ ấn. Khi chưa kết đủ ấn, nhấn Space để ném phi tiêu mà vẫn giữ chuỗi ấn đang kết. Khi Vô Ảnh Phong Đao còn lượt, Space chém kiếm thay cho ném phi tiêu. **Backspace** xóa chuỗi.
 - **Lia chuột:** xoay hướng ngắm. Con trỏ được khóa và thay bằng tâm ngắm chính giữa màn hình khi vào trận. Hướng bắn luôn đi qua tâm ngắm.
 - Bấm chuột trái để lướt trái, chuột phải để lướt phải. Giữ nút chỉ lướt một lần. Hướng lướt độc lập với hướng ngắm.
 - Không còn di chuyển tiến/lùi hoặc di chuyển bằng phím mũi tên. Q/W/A/S/D dành cho kết ấn.

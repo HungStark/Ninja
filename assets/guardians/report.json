@@ -1,37 +1,37 @@
 [
   {
     "id": "nameless",
-    "triangles": 17292,
-    "draws": 35,
+    "triangles": 17090,
+    "draws": 28,
     "joints": 18,
-    "glbBytes": 703344
+    "glbBytes": 626072
   },
   {
     "id": "fire",
-    "triangles": 25986,
-    "draws": 48,
+    "triangles": 26730,
+    "draws": 50,
     "joints": 23,
-    "glbBytes": 976928
+    "glbBytes": 899500
   },
   {
     "id": "water",
-    "triangles": 22360,
+    "triangles": 22972,
     "draws": 9,
     "joints": 17,
-    "glbBytes": 1039400
+    "glbBytes": 982752
   },
   {
     "id": "lightning",
-    "triangles": 13670,
-    "draws": 33,
+    "triangles": 12854,
+    "draws": 30,
     "joints": 17,
-    "glbBytes": 575716
+    "glbBytes": 481256
   },
   {
     "id": "wind",
-    "triangles": 7214,
-    "draws": 23,
-    "joints": 17,
-    "glbBytes": 325696
+    "triangles": 23392,
+    "draws": 27,
+    "joints": 19,
+    "glbBytes": 797180
   }
 ]

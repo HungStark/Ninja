@@ -26,9 +26,30 @@ for(const [id,asset]of Object.entries(assets)){
  const neutral=model.mouthPosition({}).clone(),pulled=model.mouthPosition({headPull:.35}).clone();assert.ok(Math.abs(neutral.distanceTo(pulled)-.35)<.0001,'head and mouth retain world-space recoil');model.setArtPose();
  for(let k=0;k<=90;k++){model.setCombatState({aiOwnedMovement:true,moveSpeed:3,bossPosition:[k/20,0,0],offset:{yaw:0}});model.update(k/60,true,false,3);}
  const motion=model.animationState();assert.ok(motion.stride>0);
- if(id==='fire'){assert.equal(motion.tailCount,9);assert.equal(sources.filter(m=>/^fire-tail-\d+$/.test(m.name)).length,9);}
+ if(id==='fire'){
+  assert.equal(motion.tailCount,9);assert.equal(sources.filter(m=>/^fire-tail-\d+$/.test(m.name)).length,9);
+  const tails=Array.from({length:9},(_,i)=>rig.groups['tail-'+i]);
+  assert.ok(new Set(tails.map(g=>g.rotation.z)).size>3,'separate tail waves');
+  model.setCombatState();model.update(1.51,false,true);
+  assert.ok(tails.every(g=>g.rotation.z===0&&g.rotation.x===0),'reduced motion resets the idle ripple');
+  model.setCombatState({action:{role:'melee',age:.6,parameters:{windup:.9}}});model.update(1.52,false,false);
+  assert.ok(tails[0].rotation.z<0&&tails[8].rotation.z>0,'outer tails fold in during windup');
+ }
  if(id==='water'){assert.equal(motion.wingCount,0);assert.equal(motion.swimming,true);assert.equal(motion.legCount,0);assert.ok(rig.flowMeshes.length>0);assert.ok(asset.meshes.some(m=>m.kind==='water'));}
- if(id==='wind'||id==='light')assert.equal(motion.wingCount,2);
+ if(id==='wind'||id==='light'){
+  assert.equal(motion.wingCount,2);
+  assert.ok(rig.groups['wing-left'].rotation.y*rig.groups['wing-right'].rotation.y<0);
+ }
+ const ornaments=Object.entries(rig.groups).filter(([key])=>/^(halo|spirit-ribbon-|electric-aura-)/.test(key));
+ const counts={nameless:3,light:1,dark:6,lightning:2};
+ assert.equal(ornaments.length,counts[id]||0);
+ if(ornaments.length){
+  assert.ok(ornaments.some(([,g])=>Math.abs(g.rotation.z)>.001),id+' moves on the idle cycle');
+  model.setCombatState();model.update(1.53,false,true);
+  for(const [,g] of ornaments){
+   assert.equal(g.rotation.z,0);assert.equal(g.rotation.x,0);assert.equal(g.scale.x,1);
+  }
+ }
  if(['earth','wood','ice','dark'].includes(id))assert.equal(motion.legCount,4);
  if(id==='earth'){
   assert.ok(asset.meshes.some(m=>m.kind==='water')&&asset.meshes.some(m=>m.kind==='crystal'));

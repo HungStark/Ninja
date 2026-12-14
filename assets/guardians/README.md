@@ -1,31 +1,37 @@
-# Ten reference guardians
+# Cửu Ấn guardian models
 
-Rebuilt in Blender from the five supplied character sheets:
+Open `nine-guardians.blend` in Blender and move the timeline to a camera marker. These frames select viewpoints. The game runs the movement and attacks through `src/reference-guardian-animation.js`.
 
-- `nameless.glb` — Vô Danh Thú: ivory/silver fur, antlers, ancient scales, gold seals and spirit ribbons.
-- `fire.glb` — Cửu Viêm Hồ: nine independently articulated flame tails, white mane, red coat, gold ornaments and glowing sigils.
-- `water.glb` — Thủy Long: serpentine scaled body, antlers, whiskers, pearls, claws and detached translucent water ribbons. **No wings or wing bones.**
-- `lightning.glb` — Lôi Thần Lang: layered storm mane, purple eyes/claws, armor, seals and electric arcs.
-- `wind.glb` — Phong Ưng: two articulated feathered wings, layered ivory/jade feathers, tail plumes, gold beak and talons.
+| Frame | GLB | Guardian | Details |
+| --- | --- | --- | --- |
+| 1 | nameless | Vô Danh Thú | Silver mane, branching gold antlers, hanging seals and double halo |
+| 31 | water | Thủy Long | Whiskers, pearl, scales and tail fins on a wingless spine with 13 deformation bones |
+| 61 | lightning | Lôi Thần Lang | Raised mane and paired lightning arcs |
+| 91 | wind | Phong Ưng | Swept green flight feathers and a high crest |
+| 121 | earth | Sơn Quy | Summit shrine, pines, amber crystals and waterfalls |
+| 151 | wood | Thanh Lộc | Flowering antlers, pendants and a mantle of leaves |
+| 181 | ice | Băng Hổ | Fangs, striped tail and crystalline shoulders |
+| 211 | light | Kim Ưng | Arched gold wings, chest rays and solar disc |
+| 241 | dark | U Minh Lang | Dark mask, teal eyes and six moving shadow ribbons |
 
-The second Blender workshop is `last-five-guardians.blend`. Timeline markers select each creature's review camera.
+Cửu Viêm Hồ lives in `fire.blend`. The earlier group studies remain in `first-five-guardians.blend` and `last-five-guardians.blend`. Each GLB has its own armature and skin weights and is exported at the origin.
 
-- `earth.glb` — Sơn Quy with a layered rock shell, amber crystals, trees and waterfalls.
-- `wood.glb` — Thanh Lộc with branching antlers, leaf ornaments, leg vines and a living mantle of moss, flowers and mushrooms.
-- `ice.glb` — Băng Hổ with a feline muzzle, frost stripes, ice claws, crystal armor and snowflake seals.
-- `light.glb` — Kim Ưng with layered ivory and gold flight feathers, articulated wings and a solar halo.
-- `dark.glb` — U Minh Lang with a swept violet mane, translucent spectral trails and turquoise eyes that flare purple during its combat tell.
+## Rebuild
 
-`first-five-guardians.blend` is the editable Blender workshop containing all five armatures, meshes, vertex colors, materials and studio lights. Each GLB is exported alone at the origin, with an armature and skin weights. The water dragon has thirteen additional deformation bones along its body.
+From the project root with Blender 5.2 on the path, run the following commands for the nine models.
 
-These are stylized game models adapted to the existing game's rendering and geometry budgets. The supplied painted sheets remain the design references.
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/build-reference-guardians.py -- --remaining
+node tools/build.mjs
+node tools/preview-reference-guardians.cjs
+node tools/preview-guardian-gallery.mjs
+node tools/preview-guardian-gallery.mjs --later
+```
 
-## Source and runtime
+Use `--fire` in place of `--remaining` for a fox-only build. The exporter merges the selected models into `reference-guardians.json` and `later-guardians.json`. Both offline bundles embed this indexed, quantized geometry.
 
-Run `tools/build-reference-guardians.py` inside Blender to regenerate the assets. `reference-guardians.json` embeds indexed, quantized mesh data in the offline game bundle. The game reconstructs the same anatomical hierarchy and animates it through `src/reference-guardian-animation.js`. Dragon scales and water ribbons follow the body's turn history; only Phong Ưng has wing joints. Existing guardian skills, combat timings, damage and campaign rules retain their data.
-
-Geometry ranges from 7,214 to 25,986 triangles per guardian. Exact draw counts, joint counts and GLB sizes are in `report.json` and `later-report.json`. To regenerate the second workshop, run the builder with `SECOND_SET=True` in its execution globals. The game uses both `reference-guardians.json` and `later-guardians.json`.
+Geometry ranges from 12,854 to 27,324 triangles. See `report.json` and `later-report.json` for draw counts, joint counts and GLB sizes.
 
 ## Validation
 
-`npm run test:reference-guardians` checks indexed geometry, normalized normals, all five exported armatures, asset budgets, head/mouth recoil, walking and attack animation, disposal, nine fox tails, and the absence of wings on Thủy Long. The preview tool captures front/back/three-quarter and action views in the game's Three.js renderer.
+`npm run test:reference-guardians` checks indexed geometry, normalized normals, all ten exported armatures, asset budgets, head/mouth recoil, walking and attack animation, disposal, nine fox tails, and the absence of wings on Thủy Long. The preview tool captures front/back/three-quarter and action views in the game's Three.js renderer.

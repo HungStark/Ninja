@@ -1,37 +1,37 @@
 [
   {
     "id": "earth",
-    "triangles": 18422,
-    "draws": 27,
+    "triangles": 18718,
+    "draws": 31,
     "joints": 14,
-    "glbBytes": 863128
+    "glbBytes": 917056
   },
   {
     "id": "wood",
-    "triangles": 15776,
+    "triangles": 21246,
     "draws": 26,
     "joints": 21,
-    "glbBytes": 609840
+    "glbBytes": 778764
   },
   {
     "id": "ice",
-    "triangles": 16768,
-    "draws": 31,
+    "triangles": 14016,
+    "draws": 27,
     "joints": 15,
-    "glbBytes": 757552
+    "glbBytes": 578584
   },
   {
     "id": "light",
-    "triangles": 13666,
+    "triangles": 27324,
     "draws": 29,
-    "joints": 19,
-    "glbBytes": 567384
+    "joints": 20,
+    "glbBytes": 940272
   },
   {
     "id": "dark",
-    "triangles": 13342,
-    "draws": 37,
+    "triangles": 15476,
+    "draws": 40,
     "joints": 21,
-    "glbBytes": 537884
+    "glbBytes": 565516
   }
 ]

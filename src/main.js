@@ -345,7 +345,7 @@ async function main() {
   }
   function mobileWorldVector(vector){const right=new T.Vector3(1,0,0).applyQuaternion(camera3d.quaternion),forward=new T.Vector3(0,0,-1).applyQuaternion(camera3d.quaternion);right.y=forward.y=0;right.normalize();forward.normalize();return [right.x*vector[0]-forward.x*vector[1],0,right.z*vector[0]-forward.z*vector[1]];}
   function mobileAim(vector){if(!vector){mobileManualAim=null;mobileAimHold=0;return;}const world=mobileWorldVector(vector),strength=Math.min(1,Math.hypot(...vector));mobileManualAim=vnorm(world);mobileAimHold=Infinity;const p=playerPos();practiceOverhead.aimAt(vadd(p,vmul(mobileManualAim,6+25*strength)));updateUI();}
-  function mobileCast(){if(mobileManualAim)mobileAimHold=.4;cast();}
+  function mobileCast(){if(mobileManualAim)mobileAimHold=.4;useSpace();}
   function fieldEnemyAt(x,y){
     if(!fieldBattle()||paused||won||cinematicActive())return null;
     const targets=selectableEnemies().filter(a=>!natureArts.hidden('enemy',a.pos)&&(a.id!=='primary'||guardianPhases.lockable()));
@@ -399,7 +399,8 @@ async function main() {
     const distance=actor=>{const from=playerPos();return Math.hypot(actor.pos[0]-from[0],actor.pos[2]-from[2]);};
     const reach=actor=>SWORD_REACH+actorHitRadius(actor);
     const meleeReachable=actor=>distance(actor)<=reach(actor)&&Math.abs(actor.pos[1]-playerPos()[1])<Math.max(1.65,(actor.height||3)*.55);
-    const target=id=>id===directionalSword.id?directionalSword:candidates().find(a=>a.id===id);
+    // A buffered strike may outlive the last wind blade.
+    const target=id=>id===directionalSword.id?(revisedArts.charges(player)?directionalSword:null):candidates().find(a=>a.id===id);
     const reachable=actor=>actor===directionalSword||meleeReachable(actor)||(revisedArts.charges(player)>0&&distance(actor)<=revisedArts.swordRange);
     const facingActor=actor=>vnorm([actor.pos[0]-playerPos()[0],0,actor.pos[2]-playerPos()[2]]);
     swordCombo.update(dt,{target,reachable,approach(actor){
@@ -543,9 +544,18 @@ async function main() {
       if(flight.landing>=.36)flightOffsets.delete(id);
     }
   }
+  function canUseBasicAttack(){
+    return revisedArts.charges(player)>0||(!rules.shurikenCooldown&&(!(adventure?.inBattle||roamingCast())||adventure.ammoAvailable));
+  }
+  function spaceHint(){
+    if(mobileTactical())return roadText('touchMove');
+    if(rules.ready())return 'SPACE thi triển · di chuột để ngắm';
+    return revisedArts.charges(player)?'SPACE chém kiếm · kết ấn theo quyển trục':'SPACE ném phi tiêu · kết ấn theo quyển trục';
+  }
   function useSpace(){
     if(player.lightningBird||airSword||cinematicActive()||!playerActions()||paused||won||darkDomain.transition||player.controlTime>0)return;
     if(rules.ready()){cancelSword();cast();return;}
+    if(!revisedArts.charges(player)){throwPlayerShuriken();return;}
     swordCombo.request(directionalSword.id);
     if(fieldActions())adventure.stopFieldPath();
     else practiceOverhead.stop();
@@ -553,7 +563,7 @@ async function main() {
   function fieldHudAttack(){
     if(!androidInterface()){useSpace();return;}
     if(adventure.challengeNearby())return;
-    if(rules.ready()){cast();return;}
+    if(rules.ready()||revisedArts.charges(player)){useSpace();return;}
     const target=retreatingEnemies().filter(a=>a.fighter.hp>0).sort((a,b)=>vlen(vsub(a.pos,playerPos()))-vlen(vsub(b.pos,playerPos())))[0];
     if(target)attackFieldEnemy(target,true);
     else throwPlayerShuriken();
@@ -829,9 +839,8 @@ async function main() {
     $('comboSlots').parentElement.classList.toggle('long-chain',spell.sequence.length>8);
     const ready = rules.ready();
     $('comboLabel').textContent = ready ? 'ẤN HOÀN CHỈNH · ' + ready.name.toUpperCase() : spell.name.toUpperCase() + ' / ' + seq.length + ' / ' + spell.sequence.length + ' ẤN';
-    const touchAttack=androidInterface()&&!ready&&(adventure?.inBattle&&!adventure.ammoAvailable||rules.shurikenCooldown>0);
-    $('castButton').disabled = player.lightningBird||cinematicActive()||!started||paused||won||!!darkDomain.transition||player.controlTime>0||(ready?!canCastPlayerSpell(ready):touchAttack);
-    const attackStatus=ready?(rules.remaining(ready.id)>0?'HỒI '+rules.remaining(ready.id).toFixed(1)+'s':'THI TRIỂN'):androidInterface()?'NÉM PHI TIÊU':'CHÉM KIẾM';
+    $('castButton').disabled = player.lightningBird||cinematicActive()||!started||paused||won||!!darkDomain.transition||player.controlTime>0||(ready?!canCastPlayerSpell(ready):!canUseBasicAttack());
+    const attackStatus=ready?(rules.remaining(ready.id)>0?'HỒI '+rules.remaining(ready.id).toFixed(1)+'s':'THI TRIỂN'):revisedArts.charges(player)?'CHÉM KIẾM':'NÉM PHI TIÊU';
     $('castButton').querySelector('span').textContent=attackStatus;
     if($('androidAttack')){$('androidAttack').disabled=$('castButton').disabled;$('androidCastStatus').textContent=attackStatus;}
     // Hand readiness effects follow exactly the same gate as the Space button.
@@ -1452,7 +1461,7 @@ async function main() {
     fieldHud.update({battle,strafe:adventure.world.cameraView==='third-person'||adventure.fieldTargetLocked(fieldTrackingTarget()),target,flask,ammo:ammo.count||ammo.bag.capacity?ammo:null,
       hp:battle?player.hp:adventure.healthFraction*stats.maxHp,maxHp:battle?player.maxHp:stats.maxHp,mana,maxMana:battle?rules.maxChakra:stats.maxChakra,
       spells:canUse?rules.spells:loadout.map(id=>spells.find(spell=>spell.id===id)).filter(Boolean),selected,sequence:canUse?rules.sequence.map(key=>key.toUpperCase()):[],
-      enabled:canUse&&!paused&&!won,touch:androidInterface(),ready:!!ready,swordCharges:revisedArts.charges(player),canAttack:canUse&&!paused&&!won&&!cinematicActive()&&!darkDomain.transition&&player.controlTime<=0&&(mounted||(ready?canCastPlayerSpell(ready):!androidInterface()||adventure.ammoAvailable&&!rules.shurikenCooldown)),
+      enabled:canUse&&!paused&&!won,touch:androidInterface(),ready:!!ready,swordCharges:revisedArts.charges(player),canAttack:canUse&&!paused&&!won&&!cinematicActive()&&!darkDomain.transition&&player.controlTime<=0&&(ready?canCastPlayerSpell(ready):canUseBasicAttack()),
       canDash:!paused&&!won&&!cinematicActive()&&!dash.cooldown&&!dash.dashing&&mana>=DASH_MANA_COST&&!adventure.world.riding&&(!battle||player.controlTime<=0),
       dashCooldown:dash.cooldown,canHeal:flask.charges>0&&!paused&&!won&&(battle?player.hp<player.maxHp:adventure.healthFraction<1),
       message:messageTime>0?$('message').textContent:'',remaining:id=>canUse?rules.remaining(id):fieldCooldowns[id]||0,available:spell=>!canUse||canCastPlayerSpell(spell)});
@@ -1476,10 +1485,7 @@ async function main() {
     if(player.lightningBird||airSword||cinematicActive()||!playerActions()||paused||won)return;
     if(darkDomain.transition){announce('Đang chuyển vào hoặc ra khỏi lãnh địa.',true);return;}
     if (player.controlTime > 0) { announce('Đang bị khóa bởi '+player.controlSource+'!', true); return; }
-    if(!rules.ready()){
-      if(fieldActions()||rules.sequence.length){announce('Kết đủ chuỗi ấn của một chiêu đã mang theo.',true);return;}
-      throwPlayerShuriken();return;
-    }
+    if(!rules.ready())return;
     if(roamingCast()&&targetOnlySpell(rules.ready())){announce('Chiêu này cần có đối thủ.',true);return;}
     if(roamingCast())battlePlayerStats=adventure.combatStats;
     const result = rules.cast(playerCastContext());
@@ -2276,7 +2282,7 @@ async function main() {
         updateFieldHud();return;
       }
       messageTime -= dt;
-      if(messageTime<=0){$('message').textContent=mobileTactical()?roadText('touchMove'):rules.ready()?'SPACE thi triển · di chuột để ngắm':'SPACE chém kiếm · kết ấn theo quyển trục';$('message').style.color='#c7c5b6';}
+      if(messageTime<=0){$('message').textContent=spaceHint();$('message').style.color='#c7c5b6';}
       if(player.controlTime<=0&&activePose<0&&rules.sequence.length){activePose=keys.indexOf(rules.sequence.at(-1));hands.seal(activePose);poseAge=0;}
       updateUI(dt);
       if(messageTime<=0&&guardianPhases.state().counter){$('message').textContent=guardianPhases.state().counter;$('message').style.color='#e4cf8d';}
@@ -2876,7 +2882,7 @@ async function main() {
     $('score').textContent = '00'; $('roundText').textContent = 'Trận đấu ' + String(round).padStart(2, '0'); $('currentSeal').textContent = 'Sẵn sàng kết ấn';
     document.body.classList.add('playing'); document.body.classList.remove('paused');
     ['startScreen', 'pauseScreen', 'winScreen'].forEach(id => $(id).classList.add('hidden'));
-    gameAudio.unlock(); renderGuide(); announce(field?adventure.encounter.name+' · Giao chiến':mobileTactical()?roadText('touchMove'):'SPACE chém kiếm · kết ấn theo quyển trục'); updateUI(); if(!field)tick(0);syncCombatView();requestAimLock(event);
+    gameAudio.unlock(); renderGuide(); announce(field?adventure.encounter.name+' · Giao chiến':spaceHint()); updateUI(); if(!field)tick(0);syncCombatView();requestAimLock(event);
   }
   function pause() { if (!started || won) return;if(fieldBattle()){fieldDash.cancelDash();adventure.clearFieldInput();}$('changeLoadout').hidden=!!adventure?.retreatLocked;$('changeLoadout').disabled=!!adventure?.retreatLocked;$('changeLoadout').style.display=adventure?.retreatLocked?'none':''; $('resetButton').hidden=fieldBattle();paused = true;practiceOverhead.stop();dashBoost.cancelDash();dashAura.clear(); gameAudio.pauseVoice(true); moveTargetX = camera.p[0]; moveDirection = 0; releaseAimLock(); document.body.classList.add('paused'); $('pauseScreen').classList.remove('hidden'); updateUI(); }
   function resume(event) { paused = false; gameAudio.pauseVoice(false); moveTargetX = camera.p[0]; moveDirection = 0; document.body.classList.remove('paused'); $('pauseScreen').classList.add('hidden'); updateUI(); requestAimLock(event); }
@@ -2923,7 +2929,7 @@ async function main() {
   }
   $('cycleAmmo').onclick=()=>{if(started&&!paused&&!won&&adventure?.inBattle){adventure.cycleShuriken();updateUI();}};
   for(const parent of ['pauseScreen','winScreen','startScreen']){const b=document.createElement('button');b.id=parent+'AdminExit';b.className='outline';b.textContent='Thoát admin · Khôi phục tiến trình';b.hidden=true;b.onclick=()=>adventure?.setAdminEnabled(false);$(parent).querySelector(parent==='startScreen'?'.scroll-heading>div':'.pause-card').append(b);adminExitButtons.push(b);}
-  $('startButton').onclick = start; $('resumeButton').onclick = resume; $('resetButton').onclick = () => { if(fieldBattle())return;prepare();if(adventure?.encounter)adventure.showLoadout(); }; $('changeLoadout').onclick = () => {if(adventure?.retreatLocked){announce('Không thể rút lui khi chưa có dấu ấn hòa bình.',true);return;}if(adventure?.inBattle){adventure.finishBattle(false);}else prepare();}; $('nextButton').onclick = nextBattle; $('castButton').onclick = ()=>androidInterface()?cast():useSpace(); $('soundButton').onclick = toggleSound;
+  $('startButton').onclick = start; $('resumeButton').onclick = resume; $('resetButton').onclick = () => { if(fieldBattle())return;prepare();if(adventure?.encounter)adventure.showLoadout(); }; $('changeLoadout').onclick = () => {if(adventure?.retreatLocked){announce('Không thể rút lui khi chưa có dấu ấn hòa bình.',true);return;}if(adventure?.inBattle){adventure.finishBattle(false);}else prepare();}; $('nextButton').onclick = nextBattle; $('castButton').onclick = useSpace; $('soundButton').onclick = toggleSound;
   function toggleGuide(){const expanded=$('guide').classList.toggle('is-expanded');$('guide').classList.remove('hidden');for(const id of ['helpButton','guideToggle'])$(id).setAttribute('aria-expanded',String(expanded));}
   $('helpButton').onclick=toggleGuide;$('guideToggle').onclick=toggleGuide;
   $('dashBoostButton').onclick=armDash;
@@ -2987,7 +2993,7 @@ async function main() {
     if(direct)startBattle(direct);return;
   }if(encounter.field){startBattle();return;}prepare();adventure.showLoadout();$('startButton').innerHTML='GIAO CHIẾN <span>→</span>';$('changeLoadout').textContent=isEarthDepartureTrial(encounter)?'Dừng thử thách · trở lại phòng họp':'Rút lui · hồi sinh tại điểm lưu';},onDuel:()=>{restoreDuelSpells();prepare();$('startButton').innerHTML='VÀO TRẬN <span>→</span>';$('changeLoadout').textContent='Về quyển trục chọn chiêu';},onReturn:()=>{if(fieldBattle())storeFieldResources();if(adventure?.inBattle){adventure.recordHealth(player.hp,player.maxHp);campaignAlly.record();adventure.recordCompanionHealth(campaignAlly.state().hp);}prepare();}});
   fieldHud=createAdventureCombatHud({onLoadout:openFieldLoadout,onDash:tryFieldDash,onHeal:healInAdventure,onAttack:fieldHudAttack,onSeal:index=>{if(fieldBattle()||ensureRoamingCast()){if(androidInterface())sealCarriedSpell(index);else selectSpell(index);}},onAmmo:()=>{adventure.cycleShuriken();updateFieldHud();}});
-  touchControls=setupAndroidControls({canvas,exploreMove:adventure.setTouchMovement,handsImage:()=>practiceHandInset.snapshot(),getState:mobileControlState,seal,sealSpell:sealCarriedSpell,cast,tacticalMove:v=>{mobileMoveVector=v;if(Math.hypot(...v)>.01&&dashBoost.state().dashing<=0)practiceOverhead.stop();},tacticalAim:mobileAim,tacticalCast:mobileCast,selectTarget:pickMobileTarget,heal:healWithFlask,resume,holdStep,releaseStep,boost:armDash,look,pause,toggleGuide,sprint:(running,locked)=>adventure.setMobileSprint(running,locked),selectAmmo:id=>{if(adventure.inBattle&&adventure.selectShuriken(id))updateUI();}});
+  touchControls=setupAndroidControls({canvas,exploreMove:adventure.setTouchMovement,handsImage:()=>practiceHandInset.snapshot(),getState:mobileControlState,seal,sealSpell:sealCarriedSpell,cast:useSpace,tacticalMove:v=>{mobileMoveVector=v;if(Math.hypot(...v)>.01&&dashBoost.state().dashing<=0)practiceOverhead.stop();},tacticalAim:mobileAim,tacticalCast:mobileCast,selectTarget:pickMobileTarget,heal:healWithFlask,resume,holdStep,releaseStep,boost:armDash,look,pause,toggleGuide,sprint:(running,locked)=>adventure.setMobileSprint(running,locked),selectAmmo:id=>{if(adventure.inBattle&&adventure.selectShuriken(id))updateUI();}});
   if(androidInterface())setQuality(2);
   else setupDesktopBattleLayout();
   adventure.world.setQuality(quality);

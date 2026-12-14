@@ -21,6 +21,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spa
       },save);
       assert.equal(await page.evaluate(()=>document.body.dataset.journey),'combat');
     }else{
+      await page.evaluate(()=>{
+        document.getElementById('clearLoadout').click();
+        for(const id of ['fire-volley','wind-orb'])document.querySelector('[data-equip="'+id+'"]').click();
+      });
       await page.locator('#startButton').click();await page.locator('#practiceOpponentConfirm').click();
     }
     await page.evaluate(()=>__AN_HOA__.setAIEnabled(false));
@@ -67,6 +71,41 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spa
     assert.equal(protectedHit.speed,normal.speed);
     assert.equal(protectedHit.distance,normal.distance);
     assert.ok(Math.abs(normal.damage*.75-protectedHit.damage)<.01);
+    const action=()=>page.evaluate(()=>{
+      const a=__AN_HOA__,s=a.state(),t=a.combatTest;
+      return {throws:s.shurikenThrows,casts:s.casts,sequence:s.sequence,charges:t.revisedSpells().swordCharges,
+        label:document.querySelector('#castButton span').textContent,ammo:a.adventure().save?.equipment?.ammo?.iron,
+        shots:s.projectiles.map(p=>p.style),swing:t.fieldSword().active};
+    });
+    await page.evaluate(()=>{__AN_HOA__.combatTest.resetArts();__AN_HOA__.setHealth('enemy',300);__AN_HOA__.advance(.1);});
+    await page.keyboard.press('Backspace');
+    const before=await action();assert.equal(before.label,'NÉM PHI TIÊU');
+    await page.keyboard.press('Space');await step(.05);
+    const empty=await action();assert.equal(empty.throws,before.throws+1);assert.ok(empty.shots.includes('shuriken'));
+    await page.keyboard.press('Space');assert.equal((await action()).throws,empty.throws,'shuriken cooldown');
+    await step(.5);await page.keyboard.press('q');await page.keyboard.press('Space');await step(.05);
+    const partial=await action();assert.deepEqual(partial.sequence,['q']);assert.equal(partial.throws,empty.throws+1);assert.equal(partial.swing,null);
+    if(journey)assert.equal(partial.ammo,before.ammo-2);
+    await page.keyboard.press('w');await page.keyboard.press('Space');
+    assert.equal((await action()).casts,before.casts+1,'a complete spell takes priority');
+    await step(1.05); // Shared cooldown after the completed Fire cast.
+    if(journey)await launch('wind-orb');
+    else{
+      await page.keyboard.press('r');await page.keyboard.press('a');await page.keyboard.press('Space');
+      assert.equal((await action()).casts,before.casts+2);
+    }
+    await step(.02);
+    await page.keyboard.press('q');
+    for(let i=3;i>0;i--){
+      assert.equal((await action()).label,'CHÉM KIẾM');
+      await page.keyboard.press('Space');await step(.85);
+      const slash=await action();assert.equal(slash.charges,i-1);assert.equal(slash.throws,partial.throws);
+    }
+    assert.equal((await action()).label,'NÉM PHI TIÊU');
+    await page.keyboard.press('Space');await step(.03);
+    const back=await action();assert.equal(back.throws,partial.throws+1);assert.equal(back.swing,null);
+    if(journey)assert.equal(back.ammo,partial.ammo-1);
+    console.log('PASS Space with empty, partial and complete seals, three wind blades and automatic shuriken return.');
     assert.deepEqual(errors,[]);
     const loss=(id,i=-1)=>300-records[id].at(i).hp;
     assert.ok(loss('fire-lance')>0);assert.ok(loss('water-lance')>0&&records['water-lance'][2].lock>0);
