@@ -87,7 +87,9 @@ export function createEffectPool(parent,limit=64){
       if(direction.lengthSq()>1e-8)m.quaternion.setFromUnitVectors(forward,direction.normalize());
     }
     const u=m.material.uniforms;
-    u.clockTime.value=clock;u.motion.value=motion;u.opacity.value=alpha;
+    // Reset per draw: the next user of this slot may be a flame or a wave.
+    const stone=library[id].element==='earth';
+    u.clockTime.value=stone?0:clock;u.motion.value=stone?0:motion;u.opacity.value=alpha;
     return m;
   }
   function line(id,a,b,r,alpha){

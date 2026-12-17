@@ -64,7 +64,7 @@ export function createGuardianEffects(parent){
         const scale=(a.role==='ultimate'?1.96:1.28)*(.42+.58*progress);
         const p=[x,a.prisonFrom?y:1.84+(body[1]||0),z];
         const m=draw(a.type,p,scale,alpha,facing);
-        if(m&&persistent&&pool.motion)m.rotateY(a.age*1.62);
+        if(m&&persistent&&m.material.uniforms.motion.value)m.rotateY(a.age*1.62);
       }
     }
     strikes.forEachActive(strike);

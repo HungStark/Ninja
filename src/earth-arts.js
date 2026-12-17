@@ -9,17 +9,64 @@ const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),sub=(a,b)=>a.map(
 const unit=v=>mul(v,1/(Math.hypot(...v)||1));
 const random=seed=>{const v=Math.sin(seed*127.1+311.7)*43758.5453;return v-Math.floor(v);};
 
+// All variation is anchored to the rock itself, including while it is lifted.
+function stoneMaterial(){
+  const material=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1,metalness:0});
+  material.onBeforeCompile=shader=>{
+    const varying='varying vec3 vStone;\n';
+    shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vStone=position;');
+    shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 p=vStone;
+      // Offset fractured strata at angular faults. Fade fine seams at range.
+      float fault=p.x+abs(p.y-.53)*.74+p.z*.27-.03;
+      float grain=dot(p,vec3(.43,3.45,-.45))+.28*abs(fault)
+        +.15*step(0.,fault)+.085*abs(fract(p.x*3.15+p.y*1.9)-.5);
+      float layer=fract(grain);
+      float width=fwidth(grain);
+      float seam=(1.-smoothstep(.006,.016+width,min(layer,1.-layer)))*(1.-smoothstep(.06,.28,width));
+      float crack=1.-smoothstep(.002,.007+fwidth(fault),abs(fault));
+      float fleck=fract(13.51*fract(dot(floor(p*vec3(38.,105.,41.)),vec3(.217,.363,.781))));
+      float rock=dot(diffuseColor.rgb,vec3(.3,.55,.15));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(rock),.48);
+      diffuseColor.rgb*=1.27+.12*step(.63,layer)-.35*seam-.3*crack+.16*(fleck-.5)*(1.-smoothstep(.02,.09,width));
+    `);
+  };
+  return material;
+}
+
+// Uneven, chipped facets instead of smooth round cylinders.
+function slabGeometry(){
+  const g=new T.CylinderGeometry(.87,1,1,7,1,false);
+  const pos=g.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),y=pos.getY(i);
+    if(Math.hypot(x,z)<.01)continue;
+    const face=Math.round(Math.atan2(x,z)*7/(2*Math.PI));
+    const scale=.8+.24*random(face+11);
+    pos.setXYZ(i,x*scale,y*(.77+.24*random(face+31+y)),z*scale);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 export class EarthArts {
   constructor(scene,spellModels){
     this.spellModels=spellModels;
     this.scene=scene;this.effects=[];this.bursts=[];this.serial=0;this.revision=0;
-    this.rock=vfxToon('#ba9366');this.dark=vfxToon('#796049');this.light=vfxToon('#d5b283');
+    this.stone=stoneMaterial();
+    this.rock=vfxToon('#917961');this.dark=vfxToon('#5e5046');this.light=vfxToon('#b49b7c');
     this.soil=vfxToon('#986d4c');
     this.black=new T.MeshBasicMaterial({color:'#090709'});this.ink=new T.LineBasicMaterial({color:'#3e3026',transparent:true,opacity:.55});
     this.mark=new T.MeshBasicMaterial({color:'#bb965d',transparent:true,opacity:.62,depthWrite:false});
-    this.geo={rock:new T.DodecahedronGeometry(1),slab:new T.CylinderGeometry(1,.82,1,7),spike:new T.ConeGeometry(1,1,6),box:new T.BoxGeometry(1,1,1),core:new T.SphereGeometry(1,20,14),ring:new T.TorusGeometry(1,.024,5,64)};
+    this.geo={rock:new T.DodecahedronGeometry(1),slab:slabGeometry(),spike:new T.ConeGeometry(1,1,6),box:new T.BoxGeometry(1,1,1),core:new T.SphereGeometry(1,20,14),ring:new T.TorusGeometry(1,.024,5,64)};
     this.edges=new T.EdgesGeometry(this.geo.rock);
     this.cracks=new T.BufferGeometry();this.cracks.setAttribute('position',new T.Float32BufferAttribute([-.48,.3,0,-.06,.1,0,-.06,.1,0,.2,-.18,0,.2,-.18,0,.48,-.32,0,-.06,.1,0,-.2,-.25,0,-.2,-.25,0,-.08,-.46,0,.2,-.18,0,.46,.14,0],3));
+  }
+  stoneModel(root,name){
+    const model=addSpellModel(root,this.spellModels,name);
+    model?.traverse(child=>{if(child.isMesh&&child.geometry.hasAttribute('color'))child.material=this.stone;});
+    return model;
   }
   group(){const root=new T.Group();this.scene.add(root);return root;}
   mesh(root,kind,material,p=[0,0,0],scale=[1,1,1]){const m=new T.Mesh(this.geo[kind],material);m.position.fromArray(p);m.scale.fromArray(scale);m.castShadow=m.receiveShadow=true;root.add(m);return m;}
@@ -89,7 +136,7 @@ export class EarthArts {
         const count=ring?ring*6+2:1,radius=ring*1.48;
         for(let i=0;i<count;i++){
           const a=i/count*Math.PI*2+ring*.33,p=add(center,[Math.cos(a)*radius,0,Math.sin(a)*radius]);
-          const mesh=addSpellModel(root,this.spellModels,'EarthFang')||this.mesh(root,'spike',i%3?this.rock:this.light);mesh.visible=false;
+          const mesh=this.stoneModel(root,'EarthFang')||this.mesh(root,'spike',i%3?this.rock:this.light);mesh.visible=false;
           mesh.rotation.y=a;
           e.nodes.push({p,mesh,delay:ring*.055,height:2.5-ring*.22,started:false});
         }
@@ -100,13 +147,13 @@ export class EarthArts {
       for(let i=0;i<7;i++){
         const x=(i-3)*1.04,p=add(add(center,mul(side,x)),mul(axis,-.075*x*x));p[1]=this.heightAt(p[0],p[2]);
         const n=unit(add(axis,mul(side,.15*x))),part=new T.Group();root.add(part);part.position.fromArray(p);part.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(...n));
-        const slab=addSpellModel(part,this.spellModels,'EarthRampart');
-        if(slab){slab.scale.set(i%2?-1:1,spell.wallHeight,.72);slab.castShadow=slab.receiveShadow=true;}
+        const slab=this.stoneModel(part,'EarthRampart');
+        if(slab){slab.rotation.y=i%3===1?Math.PI:0;slab.scale.set((i%2?-1:1)*1.32,spell.wallHeight*(.91+.09*random(i)),.83);slab.castShadow=slab.receiveShadow=true;}
         else{
           this.mesh(part,'box',i%2?this.dark:this.rock,[0,spell.wallHeight/2,0],[1.15,spell.wallHeight,.65]);
           for(let j=0;j<3;j++)this.mesh(part,'rock',j%2?this.light:this.rock,[(j%2-.5)*.35,.5+j*.95,.32],[.40,.40,.20]);
         }
-        for(const z of [-.34,.34]){const crack=new T.LineSegments(this.cracks,e.crackMat);crack.position.set(0,spell.wallHeight/2,z);crack.scale.set(1,spell.wallHeight,1);part.add(crack);}
+        for(const z of [-.39,.39]){const crack=new T.LineSegments(this.cracks,e.crackMat);crack.position.set(0,spell.wallHeight/2,z);crack.scale.set(1,spell.wallHeight,1);part.add(crack);}
         e.nodes.push({p,part});
         const wall={owner,element:'earth',earthEffect:e,p:[...p],normal:n,width:1.45,height:spell.wallHeight};
         Object.defineProperties(wall,{hp:{get:()=>e.hp,set:v=>{e.hp=Math.max(0,v);},enumerable:true},life:{get:()=>e.life,enumerable:true}});
@@ -117,7 +164,7 @@ export class EarthArts {
       e.pullEnd=e.chargeTime+spell.pullTime;e.holdEnd=e.pullEnd+spell.holdTime;e.landTime=e.holdEnd+spell.fallTime;e.life=e.landTime+spell.craterTime;e.phase='charging';e.captureChecked=false;
       e.coreOrigin=add(pos,mul(axis,.8));e.coreOrigin[1]+=.12;
       e.orb=[center[0],18+center[1],center[2]];e.core=this.mesh(root,'core',this.black,e.coreOrigin,[.28,.28,.28]);
-      e.mass=addSpellModel(root,this.spellModels,'EarthFallingMass')||this.mesh(root,'rock',this.dark,e.orb,[0,0,0]);e.mass.visible=false;
+      e.mass=this.stoneModel(root,'EarthFallingMass')||this.mesh(root,'rock',this.dark,e.orb,[0,0,0]);e.mass.visible=false;
       e.platform=new T.Group();root.add(e.platform);
       this.mesh(e.platform,'slab',this.dark,[0,-.5,0],[1.85,1,1.85]);this.mesh(e.platform,'slab',this.soil,[0,-.02,0],[1.9,.12,1.9]);
       for(let i=0;i<8;i++){const a=i/8*Math.PI*2;this.mesh(e.platform,'rock',i%2?this.rock:this.dark,[Math.cos(a)*1.4,-.65,Math.sin(a)*1.4],[.6,.65,.6]);}
@@ -226,7 +273,7 @@ export class EarthArts {
               e.eruptedAt=e.age;e.center=[victim.pos[0],this.heightAt(victim.pos[0],victim.pos[2]),victim.pos[2]];e.head.visible=false;e.life=e.spell.duration+.95;
               for(let i=0;i<5;i++){
                 const a=i*Math.PI/2,p=i===0?[...e.center]:add(e.center,[Math.cos(a)*.85,0,Math.sin(a)*.85]);
-                const mesh=addSpellModel(e.root,this.spellModels,'EarthFang')||this.mesh(e.root,'spike',i%3?this.rock:this.light);
+                const mesh=this.stoneModel(e.root,'EarthFang')||this.mesh(e.root,'spike',i%3?this.rock:this.light);
                 mesh.rotation.y=a;mesh.visible=false;e.nodes.push({p,mesh,delay:e.age+(i? .06:0),started:false});
               }break;
             }
@@ -285,26 +332,46 @@ export class EarthArts {
       }
       if(['spikes','craterspikes'].includes(e.kind)){
         if(e.head?.visible){e.head.position.set(e.headPosition[0],this.heightAt(e.headPosition[0],e.headPosition[2])+.04,e.headPosition[2]);e.head.rotation.y=Math.atan2(e.axis[0],e.axis[2]);}
-        for(const n of e.trailRocks||[]){const pulse=this.trailPulse(e,n.at);n.mesh.visible=pulse>.005;n.mesh.position.set(n.p[0],this.heightAt(n.p[0],n.p[2])+.09*pulse,n.p[2]);n.mesh.scale.set(.34*pulse,.12*pulse,.5*pulse);n.mesh.rotation.set(n.sign*.12*pulse,Math.atan2(e.axis[0],e.axis[2]),n.sign*.3*pulse);}
-        for(const n of e.nodes){const h=this.spikeHeight(e,n);n.mesh.visible=h>.001;n.mesh.position.set(n.p[0],this.heightAt(n.p[0],n.p[2],e)+.14+h/2,n.p[2]);n.mesh.scale.set(.7,h,.7);}
+        for(const n of e.trailRocks||[]){const pulse=this.trailPulse(e,n.at);n.mesh.visible=pulse>.005;n.mesh.position.set(n.p[0],this.heightAt(n.p[0],n.p[2])+.23*pulse-.14,n.p[2]);n.mesh.rotation.set(n.sign*.12*pulse,Math.atan2(e.axis[0],e.axis[2]),n.sign*.3*pulse);}
+        // Translate a full-height shard through the ground; its tip still
+        // follows the original height used by terrain and hit detection.
+        for(const n of e.nodes){
+          const h=this.spikeHeight(e,n),full=n.height??2.5;
+          n.mesh.visible=h>.001;
+          n.mesh.position.set(n.p[0],this.heightAt(n.p[0],n.p[2],e)+.14+h-full/2,n.p[2]);
+          n.mesh.scale.set(.7,full,.7);
+        }
       }
-      else if(e.kind==='wall'){const grow=ease(e.age/.25)*ease(e.life/.25);e.crackMat.opacity=.08+(1-e.hp/e.maxHp)*.9;for(const n of e.nodes)n.part.scale.y=grow;}
+      else if(e.kind==='wall'){
+        const rise=ease(e.age/.25)*ease(e.life/.25);
+        e.crackMat.opacity=.16+(1-e.hp/e.maxHp)*.81;
+        for(const n of e.nodes)n.part.position.y=n.p[1]-(1-rise)*e.spell.wallHeight*1.18;
+      }
       else if(e.kind==='gravity'){
         const fall=Math.max(0,e.age-e.holdEnd),visible=e.age<e.landTime+.7;
         const packed=e.nodes.reduce((sum,n)=>sum+ease((this.rockProgress(e,n)-.7)/.3),0)/e.nodes.length;
-        e.mass.visible=visible&&packed>.001;e.mass.position.set(e.orb[0],e.orb[1]-fall*fall*12,e.orb[2]);e.mass.scale.setScalar(3.7*Math.cbrt(packed)*(1-ease(fall/e.spell.fallTime)));
-        e.core.visible=visible;e.core.position.fromArray(this.corePosition(e));e.core.scale.setScalar(.28+.22*ease(e.age/e.throwEnd));e.warning.visible=e.age>=e.throwEnd&&e.age<e.pullEnd;e.warning.position.y=this.heightAt(e.center[0]+e.spell.radius,e.center[2])+.18;
-        e.platform.visible=visible&&e.age>=e.chargeTime;e.platform.position.set(e.center[0],this.centerHeight(e)-fall*fall*12,e.center[2]);e.platform.rotation.z=fall*.6;
+        // The packed rocks fall as one body. Scatter only after the hit.
+        const drop=clamp(fall/e.spell.fallTime),impactAge=Math.max(0,e.age-e.landTime);
+        const descent=drop*drop*(e.orb[1]-this.heightAt(e.center[0],e.center[2]));
+        e.mass.visible=packed>.001&&e.age<e.landTime;
+        e.mass.position.set(e.orb[0],e.orb[1]-descent,e.orb[2]);
+        e.mass.scale.setScalar(3.7*Math.cbrt(packed));
+        e.core.visible=e.age<e.holdEnd;e.core.position.fromArray(this.corePosition(e));e.core.scale.setScalar(.28+.22*ease(e.age/e.throwEnd));e.warning.visible=e.age>=e.throwEnd&&e.age<e.pullEnd;e.warning.position.y=this.heightAt(e.center[0]+e.spell.radius,e.center[2])+.18;
+        e.platform.visible=visible&&e.age>=e.chargeTime;e.platform.position.set(e.center[0],this.centerHeight(e)-descent,e.center[2]);e.platform.rotation.z=fall*.6;
         for(let i=0;i<e.nodes.length;i++){const n=e.nodes[i],pull=this.rockProgress(e,n);n.mesh.visible=visible&&e.age>=n.liftAt;
           n.mesh.position.fromArray(this.rockPosition(e,n));
-          if(fall>0){n.mesh.position.x+=n.target[0]*fall*1.7;n.mesh.position.z+=n.target[2]*fall*1.7;n.mesh.position.y-=fall*fall*12;}
+          if(fall>0){
+            n.mesh.position.y-=descent+impactAge*impactAge*12;
+            n.mesh.position.x+=n.target[0]*impactAge*1.7;
+            n.mesh.position.z+=n.target[2]*impactAge*1.7;
+          }
           const turn=reducedMotion?.25:1;n.mesh.rotation.set(n.spin[0]*pull*turn,n.spin[1]*(1+pull*turn),n.spin[2]*pull*turn);}
       }else{
         e.marker.visible=e.age<.45;e.marker.position.y=this.heightAt(e.center[0],e.center[2])+.04;
         for(const n of e.nodes)n.mesh.position.set(n.p[0],this.heightAt(n.p[0],n.p[2])+.2,n.p[2]);
       }
     }
-    for(const b of this.bursts)for(const n of b.rocks){n.mesh.position.set(n.v[0]*b.age,n.v[1]*b.age-4*b.age*b.age,n.v[2]*b.age);n.mesh.scale.setScalar(.06*(1-b.age/.7));}
+    for(const b of this.bursts)for(const n of b.rocks){n.mesh.position.set(n.v[0]*b.age,n.v[1]*b.age-4*b.age*b.age,n.v[2]*b.age);n.mesh.rotation.set(b.age*n.v[1],b.age*n.v[0],b.age*n.v[2]);}
   }
   status(owner){return this.effects.filter(e=>e.owner===owner).map(e=>`${e.spell.name} ${e.life.toFixed(1)}s${e.kind==='wall'?' · '+Math.ceil(e.hp)+' bền':''}`).join(' · ');}
   state(){return {revision:this.revision,effects:this.effects.map(e=>({id:e.id,owner:e.owner,kind:e.kind,style:e.spell.style,phase:e.phase,visualStage:e.kind==='gravity'?this.gravityStage(e):e.phase,age:e.age,life:e.life,center:[...e.center],radius:e.spell.radius||0,throwEndsAt:e.throwEnd??null,chargeEndsAt:e.chargeTime??null,formationEndsAt:e.pullEnd??null,batchSize:e.spell.liftBatchSize||0,batchInterval:e.spell.liftBatchInterval||0,launchedBatches:e.kind==='gravity'?new Set(e.nodes.filter(n=>e.age>=n.liftAt).map(n=>n.batch)).size:0,landingAt:e.landTime??null,craterDuration:e.kind==='gravity'?e.spell.craterTime:null,hp:e.hp??null,ticks:e.ticks||0,orb:e.orb?[...e.orb]:null,corePosition:e.kind==='gravity'?this.corePosition(e):null,centralHeight:e.kind==='gravity'?this.centerHeight(e)-e.baseHeight:0,liftedFragments:e.kind==='gravity'?e.nodes.filter(n=>this.rockProgress(e,n)>0).length:0,gatheredFragments:e.kind==='gravity'?e.nodes.filter(n=>this.rockProgress(e,n)>=1).length:0,fractureSegments:e.fractures?.segments.filter(s=>this.fractureGrowth(e,s)>.001).length||0,trailRocks:e.trailRocks?.filter(n=>this.trailPulse(e,n.at)>.005).length||0,captured:e.capture?.owner||null,captureHeight:e.capture?.height||0,wallSegments:e.wallRefs?.length||0,spikeCount:e.nodes.filter(n=>n.delay!==undefined).length,visibleSpikes:e.nodes.filter(n=>n.delay!==undefined&&this.spikeHeight(e,n)>.001).length,travelPosition:e.headPosition?[...e.headPosition]:null,craterId:e.crater?.id||null})),bursts:this.bursts.length};}

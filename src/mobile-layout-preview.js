@@ -15,7 +15,6 @@ export async function createMobileLayoutPreview(frame,mode,specs,{handsImage,isC
     const example=globalThis.SealGameCore.spells[0];
     doc.querySelector('#tacticalCombo strong').textContent=example.name;
     doc.querySelector('#tacticalCombo div').innerHTML=example.sequence.map(k=>'<kbd>'+k.toUpperCase()+'</kbd>').join('');
-    hud.classList.remove('is-aiming','is-cancelling');
     doc.getElementById('tacticalEnemy').hidden=false;doc.querySelector('#tacticalEnemy strong').textContent='Ninja tập luyện';
     doc.querySelector('#tacticalEnemy .tactical-meter span').textContent='300 / 300';
     doc.querySelectorAll('.tactical-meter i').forEach(el=>el.style.width='100%');
@@ -37,7 +36,7 @@ export async function createMobileLayoutPreview(frame,mode,specs,{handsImage,isC
     el.classList.remove('floating-active','pressed','unavailable');
   }
   doc.querySelectorAll('button').forEach(b=>{b.disabled=false;b.removeAttribute('aria-describedby');});
-  doc.querySelectorAll('#tacticalAmmoMenu,#tacticalAimPad,#tacticalCancel,#tacticalNotice,#campaignContent,#androidSprintLock').forEach(el=>el.hidden=true);
+  doc.querySelectorAll('#tacticalAmmoMenu,#tacticalTrajectory,#tacticalNotice,#campaignContent,#androidSprintLock').forEach(el=>el.hidden=true);
   await Promise.all([...doc.images].map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=img.onerror=resolve;})));
   return doc;
 }

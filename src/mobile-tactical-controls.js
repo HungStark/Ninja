@@ -12,7 +12,7 @@ const meter=(type,label)=>`<div class="tactical-meter ${type}"><b>${label}</b><i
 const arrow=icon('<path d="M18 7 9 16l9 9M25 9l-7 7 7 7" stroke-width="3"/>');
 const shuriken=shurikenIcon();
 
-export function setupMobileTacticalControls({canvas,getState,look,aim,cast,dash,seal,clear,heal,selectAmmo,pause,resume}){
+export function setupMobileTacticalControls({canvas,getState,look,cast,dash,seal,clear,heal,selectAmmo,pause,resume}){
   const root=document.createElement('section');root.id='mobileTacticalHUD';root.hidden=true;
   root.innerHTML=`
     <section id="tacticalVitals" class="tactical-panel">${meter('health','HP')}${meter('mana','MP')}<div id="tacticalStatus"></div></section>
@@ -28,19 +28,17 @@ export function setupMobileTacticalControls({canvas,getState,look,aim,cast,dash,
     <button id="tacticalCast" aria-label="Ném phi tiêu"><span>${shuriken}</span><small></small></button>
     <button id="tacticalAmmo" aria-label="Chọn phi tiêu">${shurikenIcon({tinted:true})}<small></small></button>
     <div id="tacticalAmmoMenu" hidden></div>
-    <div id="tacticalAimPad" hidden><i></i></div>
-    <div id="tacticalCancel" hidden>× <span>Hủy</span></div>
     <svg id="tacticalTrajectory" hidden aria-hidden="true"><path/><circle r="6"/></svg>
     <div id="tacticalNotice" hidden></div>`;
   document.body.append(root);
   const menu=document.createElement('section');menu.id='tacticalSettingsMenu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-modal','true');menu.setAttribute('aria-label','Cài đặt');
   menu.innerHTML='<nav><button data-tactical-tab="scroll" aria-pressed="true">Quyển trục</button><button data-tactical-tab="general" aria-pressed="false">Cài đặt chung</button></nav><div class="tactical-settings-body"><div data-tactical-pane="scroll"></div><div data-tactical-pane="general" hidden></div></div><button id="tacticalCloseSettings" aria-label="Đóng cài đặt">×</button>';
   document.body.append(menu);
-  const get=id=>document.getElementById(id),attack=get('tacticalCast'),aimPad=get('tacticalAimPad'),cancel=get('tacticalCancel'),trajectory=get('tacticalTrajectory');
+  const get=id=>document.getElementById(id),attack=get('tacticalCast'),trajectory=get('tacticalTrajectory');
   const guide=get('guide'),guideHome=guide.parentElement,pauseCard=document.querySelector('#pauseScreen .pause-card'),pauseHome=pauseCard.parentElement;
   const ammoMenu=get('tacticalAmmoMenu'),ammo=get('tacticalAmmo'),combo=get('tacticalCombo');
   const taps=new Map(),buttons=[...root.querySelectorAll('[data-seal]')];
-  let enabled=false,menuOpen=false,wasExpanded=false,attackPointer=null,worldPointer=null,lastState=null;
+  let enabled=false,menuOpen=false,wasExpanded=false,worldPointer=null,lastState=null;
   let comboKey='',attackKey='',enemyKey='',noticeTimer;
   const live=()=>enabled&&!menuOpen&&!root.hidden&&!document.body.classList.contains('mobile-layout-editing');
   const capture=(el,e)=>{e.preventDefault();e.stopPropagation();try{el.setPointerCapture(e.pointerId);}catch{}};
@@ -52,15 +50,13 @@ export function setupMobileTacticalControls({canvas,getState,look,aim,cast,dash,
     });
     button.addEventListener('click',e=>{e.preventDefault();if(!e.detail&&live()&&!button.disabled)callback();});
   }
-  function hideAim(){
-    aimPad.hidden=cancel.hidden=true;trajectory.setAttribute('hidden','');
-    attack.classList.remove('pressed');root.classList.remove('is-aiming','is-cancelling');
+  function stopLook(){
+    worldPointer=null;
+    trajectory.setAttribute('hidden','');
   }
   function release(){
     for(const b of taps.values())b.classList.remove('pressed');
-    taps.clear();worldPointer=null;
-    if(attackPointer)aim('cancel');
-    attackPointer=null;hideAim();ammoMenu.hidden=true;
+    taps.clear();stopLook();ammoMenu.hidden=true;
   }
   function showTab(tab){
     menu.querySelectorAll('[data-tactical-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tacticalTab===tab)));
@@ -101,34 +97,10 @@ export function setupMobileTacticalControls({canvas,getState,look,aim,cast,dash,
   ammoMenu.querySelectorAll('button').forEach(b=>tap(b,()=>{selectAmmo(b.dataset.tacticalAmmo);ammoMenu.hidden=true;}));
   window.addEventListener('pointerdown',e=>{if(!ammoMenu.hidden&&!ammoMenu.contains(e.target)&&!ammo.contains(e.target))ammoMenu.hidden=true;},true);
 
-  // Start each drag at the current first-person heading. A cancelled gesture
-  // restores that heading and leaves the seal sequence intact.
-  attack.addEventListener('pointerdown',e=>{
-    if(e.button!==0||!live()||attack.disabled||attackPointer)return;
-    capture(attack,e);worldPointer=null;aim('start');
-    attackPointer={id:e.pointerId,x:e.clientX,y:e.clientY,manual:false,cancel:false};
-    attack.classList.add('pressed');root.classList.add('is-aiming');cancel.hidden=false;aimPad.hidden=false;
-    const r=attack.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
-    aimPad.style.left=x+'px';aimPad.style.top=y+'px';aimPad.firstElementChild.style.transform='';
-    cancel.style.left=Math.max(39,x-r.width/2-76)+'px';cancel.style.top=Math.min(innerHeight-34,Math.max(36,y-75))+'px';
-    trajectory.removeAttribute('hidden');
-  });
-  function drag(e){
-    const p=attackPointer;if(!p||p.id!==e.pointerId||!live())return;
-    const dx=e.clientX-p.x,dy=e.clientY-p.y,len=Math.hypot(dx,dy);
-    if(!p.manual&&len<6)return;
-    p.manual=true;
-    const r=cancel.getBoundingClientRect();
-    p.cancel=e.clientX>=r.left-5&&e.clientX<=r.right+5&&e.clientY>=r.top-5&&e.clientY<=r.bottom+5;
-    root.classList.toggle('is-cancelling',p.cancel);
-    const scale=Math.min(1,42/(len||1));
-    aimPad.firstElementChild.style.transform=`translate(${dx*scale}px,${dy*scale}px)`;
-    if(!p.cancel)aim('move',dx,dy);
-  }
-  attack.addEventListener('pointermove',drag);
-  attack.addEventListener('click',e=>{if(!e.detail&&live()&&!attack.disabled)cast();});
+  // Cast once on contact. Only a drag started on the world steers the camera.
+  tap(attack,()=>{cast();update();});
   canvas.addEventListener('pointerdown',e=>{
-    if(!live()||attackPointer||worldPointer)return;
+    if(!live()||worldPointer)return;
     capture(canvas,e);worldPointer={id:e.pointerId,x:e.clientX,y:e.clientY};
   });
   canvas.addEventListener('pointermove',e=>{
@@ -138,18 +110,14 @@ export function setupMobileTacticalControls({canvas,getState,look,aim,cast,dash,
   function end(e){
     const b=taps.get(e.pointerId);taps.delete(e.pointerId);
     if(b&&![...taps.values()].includes(b))b.classList.remove('pressed');
-    if(worldPointer?.id===e.pointerId)worldPointer=null;
-    if(attackPointer?.id!==e.pointerId)return;
-    if(e.type==='pointerup')drag(e);
-    const fire=e.type==='pointerup'&&!attackPointer.cancel&&live()&&!attack.disabled;
-    attackPointer=null;hideAim();aim(fire?'commit':'cancel');
-    if(fire){cast();update();}
+    if(worldPointer?.id===e.pointerId)stopLook();
   }
   for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,end);
   window.addEventListener('blur',release);window.addEventListener('resize',release);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});
   function drawAim(points){
-    if(!attackPointer||!points.length)return;
+    if(!worldPointer||!points.length)return;
+    trajectory.removeAttribute('hidden');
     trajectory.firstElementChild.setAttribute('d','M'+points.map(p=>p.join(',')).join(' L'));
     const [x,y]=points.at(-1);
     trajectory.lastElementChild.setAttribute('cx',x);trajectory.lastElementChild.setAttribute('cy',y);
@@ -166,7 +134,7 @@ export function setupMobileTacticalControls({canvas,getState,look,aim,cast,dash,
     if(!enabled)return;
     if(s.paused&&!s.won&&!menuOpen)openMenu('general',false);
     else if(menuOpen&&(!s.paused||s.won))closeMenu(false);
-    if(root.hidden){if(attackPointer||worldPointer||taps.size)release();get('tacticalNotice').hidden=true;return;}
+    if(root.hidden){if(worldPointer||taps.size)release();get('tacticalNotice').hidden=true;return;}
     for(const [selector,value,max] of [['.health',s.health,s.maxHealth],['.mana',s.chakra,s.maxChakra]]){
       const bar=root.querySelector('#tacticalVitals '+selector);
       bar.querySelector('i').style.width=Math.max(0,Math.min(100,value/(max||1)*100))+'%';
@@ -183,6 +151,7 @@ export function setupMobileTacticalControls({canvas,getState,look,aim,cast,dash,
       if(k!==enemyKey){enemyKey=k;renderEnemySeals(enemy.querySelector('.tactical-enemy-seals'),target.sequence,target.casting);}
     }
     const {sequence,ready,candidate}=s;
+    if(ready?.style!=='prison'&&!trajectory.hasAttribute('hidden'))trajectory.setAttribute('hidden','');
     const key=sequence.join('')+'|'+candidate?.id+'|'+s.next.join('');
     if(comboKey!==key){
       comboKey=key;
@@ -218,5 +187,5 @@ export function setupMobileTacticalControls({canvas,getState,look,aim,cast,dash,
       });
     }else ammoMenu.hidden=true;
   }
-  return {update,release,notice,drawAim,get aiming(){return !!attackPointer;},state:()=>({enabled,menuOpen,selectedTarget:lastState?.target?.id||null,manualAim:!!attackPointer?.manual,moving:false})};
+  return {update,release,notice,drawAim,get aiming(){return !!worldPointer;},state:()=>({enabled,menuOpen,selectedTarget:lastState?.target?.id||null,manualAim:!!worldPointer,moving:false})};
 }

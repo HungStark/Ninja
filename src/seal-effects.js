@@ -74,19 +74,27 @@ export function createSealEffects(scene){
       draw(id,p,[1.42,.51,1.42],fade*.76);
     }
   }
-  function earth(e){
+  function earth(e,earthArts){
     const id=e.spell.id,center=e.center;
     if(e.kind==='wall'){
-      const height=clamp(e.age*4)*clamp(e.life*4);
-      draw(id,raise(center,1.47*height),[2.96,1.93*height,.8],.83,e.axis);
+      // The amber seam flashes on emergence, then exposes the stone faces.
+      const y=1.47-(1-clamp(e.age*4))*3.28;
+      draw(id,raise(center,y),[2.96,1.93,.8],.65*clamp((.56-e.age)*4),e.axis);
     }else if(e.kind==='gravity'){
-      if(e.mass.visible)draw(id,e.mass.position,e.mass.scale.x*1.22,.88);
-      else if(e.core.visible)draw(id,e.core.position,.94,.79);
+      // Visual objects are updated at render time, after the simulation tick.
+      // Follow the actual core instead of reading a stale mesh transform.
+      if(e.age<e.throwEnd)draw(id,earthArts.corePosition(e),.82,.67);
+      else if(e.age<e.holdEnd)draw(id,e.orb,1+3.55*clamp((e.age-e.chargeTime)/(e.pullEnd-e.chargeTime)),.53*clamp((e.holdEnd-e.age)*4));
     }else if(e.phase==='tunneling'){
-      if(e.head?.visible)draw('earth-volley',e.head.position,.72,.76);
+      if(e.head?.visible){
+        const [x,,z]=e.headPosition;
+        draw('earth-volley',[x,earthArts.heightAt(x,z)+.04,z],.72,.76);
+      }
+    }else if(e.kind==='quake'){
+      draw(id,center,[e.spell.radius,.98,e.spell.radius],.6*clamp(e.life*3));
     }else{
-      const r=e.spell.radius||e.spell.craterRadius||2.27;
-      draw(id,center,[r,.98*clamp(e.age*4),r],.67*clamp(e.life*3));
+      const age=e.age-(e.eruptedAt||0),r=e.spell.radius||2.27;
+      draw(id,raise(center,-1.8*(1-clamp(age*5))),[r,.98,r],.68*clamp((.63-age)*3));
     }
   }
   function update(dt,time,low,reduced,state){
@@ -107,7 +115,7 @@ export function createSealEffects(scene){
       const dome=o.kind==='dome';
       draw(o.spell.id,o.center,o.radius*clamp(o.age/(o.buildTime||.2)),dome?.53:.828,dome?null:o.normal);
     }
-    for(const e of earthArts.effects)earth(e);
+    for(const e of earthArts.effects)earth(e,earthArts);
     for(const b of waterBubbles.bubbles)draw('water-barrier',b.p,.659,.798);
     for(const w of walls){
       if(w.element==='fire')draw('fire-reflect',raise(w.p,w.height*.51),[w.width*.5,w.height*.66,.82],.819,w.normal);

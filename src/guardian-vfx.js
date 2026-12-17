@@ -3,13 +3,18 @@ import * as T from 'three';
 import {createGuardianStrikeVfx} from './guardian-strike-vfx.js';
 const palettes={fire:['#e64b14','#ffe6a0'],water:['#2086b6','#d8ffff'],lightning:['#8059cf','#eee2ff'],wind:['#55bfa4','#e5fff5'],earth:['#877052','#ffe0a0'],light:['#c69736','#fff7c0'],dark:['#4a246b','#c496ff'],wood:['#408953','#d8ffac'],ice:['#619fbf','#e0fbff']};
 const vertex=`varying vec3 vP;varying vec3 vN;varying vec3 vView;uniform float uTime;uniform float uKind;
-void main(){vP=position;vec3 p=position;float flow=sin(p.y*7.+p.z*5.-uTime*7.)*sin(p.x*5.+uTime*3.);p+=normal*flow*(uKind==0.?0.045:0.018);vec4 mv=modelViewMatrix*vec4(p,1.);vN=normalize(normalMatrix*normal);vView=-mv.xyz;gl_Position=projectionMatrix*mv;}`;
+void main(){vP=position;vec3 p=position;float flow=sin(p.y*7.+p.z*5.-uTime*7.)*sin(p.x*5.+uTime*3.);if(uKind!=4.)p+=normal*flow*(uKind==0.?0.045:0.018);vec4 mv=modelViewMatrix*vec4(p,1.);vN=normalize(normalMatrix*normal);vView=-mv.xyz;gl_Position=projectionMatrix*mv;}`;
 const fragment=`uniform float uTime;uniform float uKind;uniform float uOpacity;uniform vec3 uColor;uniform vec3 uCore;varying vec3 vP;varying vec3 vN;varying vec3 vView;
 void main(){vec3 n=normalize(vN);float rim=1.-abs(dot(n,normalize(vView)));float lit=dot(n,normalize(vec3(-.4,.85,.5)))*.5+.5;
 float flow=sin(vP.y*8.-uTime*6.+sin(vP.x*5.+vP.z*4.+uTime*2.));vec3 c=uColor*(.36+step(.27,lit)*.36+step(.58,lit)*.36);float alpha=uOpacity;
 if(uKind==0.){c=mix(c,uCore,step(.56,lit+flow*.18)*.55);c+=uCore*pow(max(0.,rim),3.)*.3;}
 else if(uKind==1.){float foam=step(.86,sin(vP.y*15.+vP.x*5.+vP.z*4.-uTime*4.));c=mix(c,uCore,foam*.65+pow(rim,3.)*.4);alpha*=.65+rim*.35;}
 else if(uKind==2.){float arc=step(.94,1.-abs(sin(vP.y*13.+sin(vP.x*8.+uTime*3.)+vP.z*7.-uTime*8.)));c=mix(c,uCore*1.3,arc);c+=uCore*pow(rim,4.)*.5;}
+else if(uKind==4.){
+  vec3 face=normalize(cross(dFdx(vView),dFdy(vView)));
+  float shade=dot(face,normalize(vec3(-.4,.85,.5)));
+  c=uColor*(.51+.19*floor(4.*max(shade,0.)));
+}
 else{float filigree=step(.94,sin(vP.x*9.+vP.y*7.+vP.z*5.-uTime*3.));c=mix(c,uCore,filigree*.45+pow(rim,4.)*.5);}
 gl_FragColor=vec4(c,alpha);
 #include <tonemapping_fragment>
@@ -23,7 +28,7 @@ export function createGuardianVfx(){
  const cache=new Map(),materials=new Set(),sparkColor=new T.Color();let element='fire',time=0,lastBurst=-1;
  const shared=m=>{m.userData.guardianShared=true;materials.add(m);return m;};
  const colors=()=>palettes[element]||palettes.fire;
- function surface(opacity=1){const key=element+':surface:'+opacity;if(!cache.has(key))cache.set(key,shared(new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,transparent:opacity<1,depthWrite:opacity===1,side:T.DoubleSide,uniforms:{uTime:{value:time},uKind:{value:element==='fire'?0:element==='water'?1:element==='lightning'?2:3},uOpacity:{value:opacity},uColor:{value:new T.Color(colors()[0])},uCore:{value:new T.Color(colors()[1])}}})));return cache.get(key);}
+ function surface(opacity=1){const key=element+':surface:'+opacity;if(!cache.has(key))cache.set(key,shared(new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,transparent:opacity<1,depthWrite:opacity===1,side:T.DoubleSide,uniforms:{uTime:{value:time},uKind:{value:element==='fire'?0:element==='water'?1:element==='lightning'?2:element==='earth'?4:3},uOpacity:{value:opacity},uColor:{value:new T.Color(colors()[0])},uCore:{value:new T.Color(colors()[1])}}})));return cache.get(key);}
  function glow(opacity=.5){const key=element+':glow:'+opacity;if(!cache.has(key))cache.set(key,shared(new T.MeshBasicMaterial({color:new T.Color(colors()[1]).multiplyScalar(1.15),transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})));return cache.get(key);}
  function part(parent,g,m,p=[0,0,0],s=[1,1,1]){const o=new T.Mesh(g,m);o.position.fromArray(p);o.scale.fromArray(s);o.name='guardian-energy-layer';parent.add(o);return o;}
  const techniques=createGuardianEffects(root);
@@ -72,7 +77,7 @@ export function createGuardianVfx(){
    if(e.vfx?.prisonRings)for(const ring of e.vfx.prisonRings)ring.rotation.y+=dt*3;
     if(e.kind==='wave'&&clock-(e.sparkAt||0)>.1){e.sparkAt=clock;for(const side of [-1,1]){const x=side<0?(-e.width/2+e.gapOffset-e.gap/2)/2:(e.width/2+e.gapOffset+e.gap/2)/2;spawn([e.p[0]+x,.9,e.p[2]],[0,1,.2],.3,.07);}}
     if(e.vfx?.ribbon)e.vfx.ribbon.rotation.y+=dt*(e.kind==='vortex'?-4:3);
-    if(e.vfx?.tufts)for(const [i,m]of e.vfx.tufts.entries()){m.scale.y=.65+Math.sin(clock*7+i*1.7)*.22;m.position.y=.5+Math.sin(clock*5+i)*.12;}
+    if(element!=='earth'&&e.vfx?.tufts)for(const [i,m]of e.vfx.tufts.entries()){m.scale.y=.65+Math.sin(clock*7+i*1.7)*.22;m.position.y=.5+Math.sin(clock*5+i)*.12;}
     if(e.vfx?.bands)for(const [i,m]of e.vfx.bands.entries()){m.position.y=.25+(Math.sin(clock*4+i)*.5+.5)*(i+1)*.4;m.rotation.z+=dt*(i%2?-2:2);}
     if(e.vfx?.ring){e.vfx.ring.rotation.z+=dt;if(clock-(e.sparkAt||0)>.16){e.sparkAt=clock;const theta=clock*3;spawn([e.p[0]+Math.sin(theta)*e.r,.2,e.p[2]+Math.cos(theta)*e.r],[0,e.tag==='blizzard'?.15:.6,0],.45,.07);}}
    }

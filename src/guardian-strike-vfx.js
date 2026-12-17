@@ -48,7 +48,7 @@ export function createGuardianStrikeVfx({root,part,geo,surface,glow,element}){
  function update(dt,time){
   clock=time;
   for(let i=active.length-1;i>=0;i--){const e=active[i];e.age+=dt;if(e.age>=e.life){release(e);active.splice(i,1);continue;}
-   const t=e.age/e.life,envelope=Math.max(.025,Math.sin(Math.PI*(.12+.88*t)));
+   const t=e.age/e.life,envelope=element()==='earth'?1:Math.max(.025,Math.sin(Math.PI*(.12+.88*t)));
    for(let n=0;n<e.parts.length;n++){
     const m=e.parts[n],base=m.userData.attackBase;m.position.copy(base.position);m.scale.copy(base.scale);m.rotation.copy(base.rotation);
     if(e.kind==='sector'){m.position.y+=Math.sin(t*Math.PI)*.45;m.scale.y=envelope;}

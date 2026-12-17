@@ -133,7 +133,7 @@ async function main() {
   const practiceOverhead=createPracticeOverhead(scene,{actorScale:PRACTICE_CHARACTER_SCALE,environment:world.environment});
   const combatOptions=readCombatControls();
   let practiceOpponentConfirmed=false,practiceEncounter=null;
-  let mobileTargetId='primary',touchHeading=null;
+  let mobileTargetId='primary';
   const practiceOpponentPicker=createPracticeOpponentPicker({spells,elements,defaultLoadout,getLearnedSpells:()=>learnedSpells,renderSpell:(s,i,ids)=>spellMarkup(s,i,true,ids,true),onConfirm:event=>{practiceOpponentConfirmed=true;start(event);},onBack:()=>{practiceOpponentConfirmed=false;$('startButton').focus();}});
   const fieldBattle=()=>!!adventure?.fieldBattle;
   const exploring=()=>adventure?.phase==='explore'&&!fieldBattle();
@@ -345,27 +345,9 @@ async function main() {
     const x=heldStepDirection();
     return Math.abs(x)>.08?[x,0,0]:null;
   }
-  // Drag deltas are relative to the heading at pointerdown. Restoring it on
-  // cancellation keeps a second finger free to enter seals throughout the drag.
-  function mobileAim(action,dx,dy){
-    if(action==='start'){touchHeading={yaw:camera.yaw,pitch:camera.pitch};return;}
-    if(!touchHeading)return;
-    if(action==='cancel'||action==='move'){
-      camera.yaw=touchHeading.yaw;camera.pitch=touchHeading.pitch;
-      if(action==='move'){
-        const gain=clamp(1040/innerHeight,1.65,3.5);
-        look(dx*gain,dy*gain);
-      }
-    }
-    if(action!=='move')touchHeading=null;
-  }
   function drawTouchTrajectory(){
-    if(!touchHeading||paused||won||!started)return;
-    const w=innerWidth,h=innerHeight,spell=rules.ready();
-    if(spell?.style!=='prison'){
-      touchControls.drawAim([[w*.5,h*.69],[w*.5,h*.5]]);
-      return;
-    }
+    if(!touchControls?.aiming||paused||won||!started||rules.ready()?.style!=='prison')return;
+    const w=innerWidth,h=innerHeight;
     const p=playerPos(),target=practiceAimPoint();
     target[1]=earthArts.heightAt(target[0],target[2])+.05;
     const arc=Math.min(6,Math.hypot(target[0]-p[0],target[2]-p[2])*.21);
@@ -2858,7 +2840,7 @@ async function main() {
     if(roamMap!==null){storeFieldResources();roamMap=null;}
     ninjaWarnings.clear();
     damageNumbers.reset();
-    damageFeedback.reset();playerAvatar.resetMotion();touchHeading=null;mobileTargetId='primary';
+    damageFeedback.reset();playerAvatar.resetMotion();mobileTargetId='primary';
     practiceEncounter=!adventure?.inBattle&&!journeyLearning?practiceOpponentEncounter(practiceOpponentPicker.value(),spells):null;
     practiceOverhead.reset();
     gameAudio.clearSpellSounds();
@@ -3045,7 +3027,7 @@ async function main() {
     if(direct)startBattle(direct);return;
   }if(encounter.field){startBattle();return;}prepare();adventure.showLoadout();$('startButton').innerHTML='GIAO CHIẾN <span>→</span>';$('changeLoadout').textContent=isEarthDepartureTrial(encounter)?'Dừng thử thách · trở lại phòng họp':'Rút lui · hồi sinh tại điểm lưu';},onDuel:()=>{restoreDuelSpells();prepare();$('startButton').innerHTML='VÀO TRẬN <span>→</span>';$('changeLoadout').textContent='Về quyển trục chọn chiêu';},onReturn:()=>{if(fieldBattle())storeFieldResources();if(adventure?.inBattle){adventure.recordHealth(player.hp,player.maxHp);campaignAlly.record();adventure.recordCompanionHealth(campaignAlly.state().hp);}prepare();}});
   fieldHud=createAdventureCombatHud({onLoadout:openFieldLoadout,onDash:tryFieldDash,onHeal:healInAdventure,onAttack:fieldHudAttack,onSeal:index=>{if(fieldBattle()||ensureRoamingCast()){if(androidInterface())sealCarriedSpell(index);else selectSpell(index);}},onAmmo:()=>{adventure.cycleShuriken();updateFieldHud();}});
-  touchControls=setupAndroidControls({canvas,exploreMove:adventure.setTouchMovement,handsImage:()=>practiceHandInset.snapshot(),getState:mobileControlState,seal,sealSpell:sealCarriedSpell,cast:useSpace,sideDash:beginSideDash,tacticalAim:mobileAim,clear:clearSeals,heal:healWithFlask,resume,holdStep,releaseStep,boost:armDash,look,pause,toggleGuide,sprint:(running,locked)=>adventure.setMobileSprint(running,locked),selectAmmo:id=>{if(adventure.inBattle&&adventure.selectShuriken(id))updateUI();}});
+  touchControls=setupAndroidControls({canvas,exploreMove:adventure.setTouchMovement,handsImage:()=>practiceHandInset.snapshot(),getState:mobileControlState,seal,sealSpell:sealCarriedSpell,cast:useSpace,sideDash:beginSideDash,clear:clearSeals,heal:healWithFlask,resume,holdStep,releaseStep,boost:armDash,look,pause,toggleGuide,sprint:(running,locked)=>adventure.setMobileSprint(running,locked),selectAmmo:id=>{if(adventure.inBattle&&adventure.selectShuriken(id))updateUI();}});
   if(androidInterface())setQuality(2);
   else setupDesktopBattleLayout();
   adventure.world.setQuality(quality);
