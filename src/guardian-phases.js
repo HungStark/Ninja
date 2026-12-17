@@ -1,3 +1,4 @@
+import {createEffectPool} from './technique-meshes.js';
 import {createCombatWarningVfx} from './combat-warning-vfx.js';
 import * as T from 'three';
 import {GUARDIAN_ARTS,guardianPhaseHealth,guardianLeap,guardianBreath,GUARDIAN_BASIC_TIMING as BASIC} from './guardian-arts.js';
@@ -7,7 +8,7 @@ import {createGuardianBossCombat} from './guardian-boss-combat.js';
 import {guardianRecovery,guardianIsEnraged} from './guardian-rhythm.js';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 export function createGuardianPhases(scene){
-  const distinct=createGuardianBossCombat(scene);
+  const distinct=createGuardianBossCombat(scene),basicArt=createEffectPool(scene,10);
   const root=new T.Group();root.name='guardian-beast-arts';scene.add(root);const warningVfx=createCombatWarningVfx(root);
   const sphere=new T.SphereGeometry(1,16,12),ring=new T.RingGeometry(.86,1,40),disk=new T.CircleGeometry(1,40),cylinder=new T.CylinderGeometry(1,1,1,12,1,true),box=new T.BoxGeometry(1,1,1),crystal=new T.OctahedronGeometry(1),leaf=new T.ConeGeometry(.45,1,4);
   let config=null,phase=1,health=[],transition=null,clock=0,wait=2,cycle=0,action=null,armor=0,attacks=0,pose={x:0,y:0,z:0,lean:0},totalDamage=0,enraged=false,comboCount=0,recoveryEnd=true;
@@ -17,14 +18,14 @@ export function createGuardianPhases(scene){
   function material(opacity=.55){return new T.MeshBasicMaterial({color:color(),transparent:true,opacity,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});}
   function mesh(geo,p,scale,opacity=.55){const m=new T.Mesh(geo,material(opacity));m.position.fromArray(p);m.scale.fromArray(scale);root.add(m);return m;}
   function dispose(m){if(!m)return;warningVfx.release(m);m.removeFromParent();m.material?.dispose();if(m.userData.ownedGeometry)m.geometry.dispose();}
-  function clear(){distinct.clear();for(const child of [...root.children])dispose(child);hazards.length=scars.length=0;action=null;pose={x:0,y:0,z:0,lean:0};}
+  function clear(){basicArt.clear();distinct.clear();for(const child of [...root.children])dispose(child);hazards.length=scars.length=0;action=null;pose={x:0,y:0,z:0,lean:0};}
   function crackGround(target){
     const vertices=[];
     function strip(a,b,w){const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.hypot(dx,dz)||1,x=-dz/n*w,z=dx/n*w;vertices.push(a[0]+x,0,a[1]+z,a[0]-x,0,a[1]-z,b[0]+x*.5,0,b[1]+z*.5,b[0]+x*.5,0,b[1]+z*.5,a[0]-x,0,a[1]-z,b[0]-x*.5,0,b[1]-z*.5);}
     for(let i=0;i<7;i++){const a=i*Math.PI*2/7+.2,r=1.7+i%3*.3,mid=[Math.sin(a+.12)*r*.5,Math.cos(a+.12)*r*.5],end=[Math.sin(a)*r,Math.cos(a)*r];strip([0,0],mid,.045);strip(mid,end,.03);strip(mid,[mid[0]+Math.cos(a)*.65,mid[1]-Math.sin(a)*.65],.02);}
     const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));const m=new T.Mesh(geometry,new T.MeshBasicMaterial({color:'#3d3026',transparent:true,opacity:.72,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));m.name='guardian-ground-cracks';m.userData.ownedGeometry=true;m.position.set(target[0],.035,target[2]);root.add(m);scars.push({m,age:0});
   }
-  function mark(p,r=1.3,warning=1.3,damage=24){const m=warningVfx.area(p,r);hazards.push({p:[...p],r,warning,damage,age:0,m,hit:false,column:null});}
+  function mark(p,r=1.3,warning=1.3,damage=24){const m=warningVfx.area(p,r);hazards.push({art:action?.type==='lanes'?'nameless-lanes':'nameless-columns',p:[...p],r,warning,damage,age:0,m,hit:false,column:null});}
   function hit(impact,p,damage,style='guardian-area',extra={}){impact({owner:'enemy',element:config.element,style,damage:damage*(phase===3?.6:1),unreflectable:true,v:[0,-1,0],color:color(),...extra},p);}
   function makeAction(index,player,boss,fighter,automatic=false){
     const school=GUARDIAN_ARTS[config.village]||GUARDIAN_ARTS.nameless,special=(school.specials||GUARDIAN_ARTS.nameless.specials)[index===1?0:1];
@@ -76,10 +77,11 @@ export function createGuardianPhases(scene){
     update(dt,fighter,player,boss,impact,{enabled=true,pursuing=false,controlled=false,mouthPosition=null,control=null,playerHitboxScale=1,interceptProjectile=null,...tacticalOptions}={}){
       if(!config||phase===1||transition||fighter.hp<=0||!enabled)return;
       if(usesDistinct()){distinct.update(dt,fighter,player,boss,impact,{enabled,pursuing,controlled,mouthPosition,control,playerHitboxScale,interceptProjectile,...tacticalOptions});return;}
+      basicArt.begin(clock,tacticalOptions.reducedMotion,tacticalOptions.quality===2);
       const wasEnraged=enraged;enraged=guardianIsEnraged(fighter);if(enraged!==wasEnraged)wait*=guardianRecovery(enraged,recoveryEnd)/guardianRecovery(wasEnraged,recoveryEnd);clock+=dt;armor=Math.max(0,armor-dt);
       for(const s of [...scars]){s.age+=dt;s.m.material.opacity=.72*Math.min(1,(7-s.age)/2);if(s.age>=7){dispose(s.m);scars.splice(scars.indexOf(s),1);}}
       // Monster attacks stop under control; aura attacks are independent of the human.
-      if(controlled&&phase===2){removeAction(false);updateArmor(boss,dt);return;}
+      if(controlled&&phase===2){basicArt.end();removeAction(false);updateArmor(boss,dt);return;}
       if(!action&&!pursuing){wait-=dt;if(wait<=0){const sequence=config.basicOnly?[2,0]:config.village==='nameless'?[0,1,2,4]:[0,1,2,3,4];makeAction(sequence[cycle++%sequence.length],player,boss,fighter,true);} }
       const a=action;if(a){a.age+=dt;const t=a.age;if(a.warningGuides?.length&&((a.type==='breath'&&t>=BASIC.charge+BASIC.breathRecoil)||['ring','frost','eye'].includes(a.type)&&t>=1.7||['pincers','waves'].includes(a.type)&&t>=1.1||a.type==='sweep'&&t>=1.5)){for(const guide of a.warningGuides)dispose(guide);a.warningGuides=[];if(a.area)a.area.visible=true;if(a.eye)a.eye.visible=a.type!=='frost';}
         if(a.type==='slam'){
@@ -92,6 +94,7 @@ export function createGuardianPhases(scene){
           const mouth=mouthPosition?.(pose)||[boss[0],boss[1]+.8,boss[2]+1.8*(config.facing||1)];
           if(!breath.firing){a.angle=Math.atan2(player[0]-mouth[0],player[2]-mouth[2]);a.warningGuides?.[0]?.userData.updateWarning?.({kind:'lane',from:mouth,to:[mouth[0]+Math.sin(a.angle)*48,0,mouth[2]+Math.cos(a.angle)*48],width:1.3});}
           const distance=Math.max(1,Math.hypot(player[0]-mouth[0],player[2]-mouth[2])),dir=new T.Vector3(Math.sin(a.angle),(player[1]-mouth[1])/distance,Math.cos(a.angle)).normalize(),start=new T.Vector3(...mouth).addScaledVector(dir,breath.orbScale+.3);
+          if(breath.firing)basicArt.line('nameless-breath',start.toArray(),start.clone().addScaledVector(dir,48).toArray(),.86,.816);
           a.orb.position.copy(start);a.orb.scale.setScalar(breath.orbScale);
           a.motes.forEach((m,i)=>{const q=(t*1.6+i/16)%1,angle=i*2.4+t*4;if(!breath.firing){m.position.copy(start).add(new T.Vector3(Math.cos(angle)*(1-q)*2.5,Math.sin(angle)*(1-q)*2.5,(1-q)*1.2));m.scale.setScalar(.1);}else{m.position.copy(start).addScaledVector(dir,q*40).add(new T.Vector3(Math.cos(angle)*.4,Math.sin(angle)*.4,0));m.scale.set(.15,.15,config.element==='lightning'?1:.4);}m.rotation.set(t*3+i,t*2,i);});
           if(breath.firing){
@@ -114,10 +117,14 @@ export function createGuardianPhases(scene){
       }
       for(const h of [...hazards]){h.age+=dt;h.m.userData.warningOpacity?.(.75+.25*Math.sin(h.age*12));if(!h.hit&&h.age>=h.warning){h.hit=true;h.column=mesh(cylinder,[h.p[0],2.5,h.p[2]],[h.r,5,h.r],.7);if(Math.hypot(player[0]-h.p[0],player[2]-h.p[2])<h.r)hit(impact,player,h.damage);gameAudio.impact(config.element,h.damage);}
         if(h.hit){h.column.scale.y=Math.max(.01,5*(1-(h.age-h.warning)/.6));if(h.age>h.warning+.6){dispose(h.m);dispose(h.column);hazards.splice(hazards.indexOf(h),1);}}}
+      if(action?.type==='slam'&&action.hits)basicArt.draw('nameless-slam',[action.target[0],.055,action.target[2]],[3.5,2,3.5],action.marker.material.opacity);
+      if(armor>0)basicArt.draw('nameless-armor',boss,[3.45,2.32,3.45],.54);
+      for(const h of hazards)if(h.hit)basicArt.draw(h.art,h.p,[h.r,h.column.scale.y*.74,h.r],.856);
+      basicArt.end();
       updateArmor(boss,dt);
     },
     trigger(index,player,boss,fighter){if(!config||phase===1||transition)return false;if(usesDistinct())return distinct.trigger(index,player,boss,fighter);if(!Number.isInteger(index)||index<0||index>4||(config.village==='nameless'&&index===3))return false;removeAction(false);return makeAction(index,player,boss,fighter);},
-    dispose(){clear();distinct.dispose();warningVfx.dispose();for(const geometry of [sphere,ring,disk,cylinder,box,crystal,leaf])geometry.dispose();root.removeFromParent();},
+    dispose(){clear();basicArt.dispose();distinct.dispose();warningVfx.dispose();for(const geometry of [sphere,ring,disk,cylinder,box,crystal,leaf])geometry.dispose();root.removeFromParent();},
     get transitioning(){return !!transition;},get phase(){return phase;},get active(){return !!config;},get form(){return phase===1?'human':phase===2?'beast':'avatar';},get offset(){return usesDistinct()?distinct.offset:{...pose};},
     state:()=>({enraged,recovery:wait,recoveryKind:recoveryEnd?'rest':'combo-gap',comboCount,phase,maxPhase:health.length||1,form:phase===1?'human':phase===2?'beast':'avatar',phaseHealth:[...health],transition:transition?{age:transition.age,from:transition.from,to:transition.to,switched:transition.switched}:null,signature:action?.name||'',action:action?{type:action.type,name:action.name,age:action.age,stage:action.stage||action.type,orbScale:action.orb?.scale.x||0}:null,armor,attacks,cracks:scars.map(s=>({position:s.m.position.toArray(),age:s.age})),history:history.map(h=>({...h})),hazards:hazards.map(h=>({position:[...h.p],remaining:Math.max(0,h.warning-h.age),radius:h.r,hit:h.hit})),...(usesDistinct()?distinct.state():{}),offset:usesDistinct()?distinct.offset:{...pose}})
   };return api;

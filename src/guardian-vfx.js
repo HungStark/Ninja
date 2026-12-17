@@ -1,3 +1,4 @@
+import {createGuardianEffects} from './guardian-technique-effects.js';
 import * as T from 'three';
 import {createGuardianStrikeVfx} from './guardian-strike-vfx.js';
 const palettes={fire:['#e64b14','#ffe6a0'],water:['#2086b6','#d8ffff'],lightning:['#8059cf','#eee2ff'],wind:['#55bfa4','#e5fff5'],earth:['#877052','#ffe0a0'],light:['#c69736','#fff7c0'],dark:['#4a246b','#c496ff'],wood:['#408953','#d8ffac'],ice:['#619fbf','#e0fbff']};
@@ -25,6 +26,7 @@ export function createGuardianVfx(){
  function surface(opacity=1){const key=element+':surface:'+opacity;if(!cache.has(key))cache.set(key,shared(new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,transparent:opacity<1,depthWrite:opacity===1,side:T.DoubleSide,uniforms:{uTime:{value:time},uKind:{value:element==='fire'?0:element==='water'?1:element==='lightning'?2:3},uOpacity:{value:opacity},uColor:{value:new T.Color(colors()[0])},uCore:{value:new T.Color(colors()[1])}}})));return cache.get(key);}
  function glow(opacity=.5){const key=element+':glow:'+opacity;if(!cache.has(key))cache.set(key,shared(new T.MeshBasicMaterial({color:new T.Color(colors()[1]).multiplyScalar(1.15),transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide})));return cache.get(key);}
  function part(parent,g,m,p=[0,0,0],s=[1,1,1]){const o=new T.Mesh(g,m);o.position.fromArray(p);o.scale.fromArray(s);o.name='guardian-energy-layer';parent.add(o);return o;}
+ const techniques=createGuardianEffects(root);
  const strikes=createGuardianStrikeVfx({root,part,geo,surface,glow,element:()=>element});
  const capacity=96,dummy=new T.Object3D(),sparkMat=shared(new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.65,depthWrite:false,blending:T.AdditiveBlending,vertexColors:true})),sparks=new T.InstancedMesh(geo.shard,sparkMat,capacity),particles=Array.from({length:capacity},()=>({p:new T.Vector3(),v:new T.Vector3(),age:1,life:0,size:0}));
  sparks.frustumCulled=false;sparks.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(sparks);let cursor=0;
@@ -34,8 +36,8 @@ export function createGuardianVfx(){
  function burst(p,r=1){if(time-lastBurst<.035)return;lastBurst=time;for(let i=0;i<8;i++){const a=i*Math.PI/4+time;spawn(p,[Math.cos(a)*(1.8+r),.7+i%3*.6,Math.sin(a)*(1.8+r)],.35+i%3*.06,.045+Math.min(r,3)*.025);}}
  return {
   surface,glow,part,geo,burst,strike:(shape,options)=>strikes.create(shape,options),
-  clear(){strikes.clear();for(const s of particles)s.life=0;sparks.count=0;charge.visible=false;},
-  attach(parent,id){strikes.clear();element=id in palettes?id:'fire';sparkColor.set(colors()[1]);parent.add(root);time=0;lastBurst=-1;for(const s of particles)s.life=0;sparks.count=0;charge.visible=false;},
+  clear(){techniques.clear();strikes.clear();for(const s of particles)s.life=0;sparks.count=0;charge.visible=false;},
+  attach(parent,id){techniques.clear();strikes.clear();element=id in palettes?id:'fire';sparkColor.set(colors()[1]);parent.add(root);time=0;lastBurst=-1;for(const s of particles)s.life=0;sparks.count=0;charge.visible=false;},
   projectile(e,low=false){
    e.model.material.dispose();e.model.material=surface(.95);
    const core=!low&&e.r>=.3?part(e.root,geo.orb,glow(.65),[0,0,0],[e.r*.48,e.r*.48,e.r*.48]):null;
@@ -59,8 +61,8 @@ export function createGuardianVfx(){
   },
   field(e){const bands=[];for(const r of [e.r*.55,e.r*.8,e.r*.98]){const m=part(e.root,geo.ring,surface(.55),[0,.25,r===e.r*.8?.1:0],[r,r,r]);m.rotation.x=Math.PI/2;bands.push(m);}e.vfx={bands};},
   beam(parent,a,b,r){const from=new T.Vector3(...a),to=new T.Vector3(...b),delta=to.sub(from),length=delta.length(),g=new T.Group();g.position.copy(from).addScaledVector(delta,.5);g.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());parent.add(g);part(g,geo.beam,surface(.8),[0,0,0],[r,length,r]);part(g,geo.beam,glow(.45),[0,0,0],[r*.32,length,r*.32]);return g;},
-  update(dt,clock,entities,body,action){
-   time=clock;strikes.update(dt,clock);for(const m of materials)if(m.uniforms)m.uniforms.uTime.value=time;
+  update(dt,clock,entities,body,action,options){
+   time=clock;strikes.update(dt,clock);techniques.update(clock,entities,body,action,options,strikes);for(const m of materials)if(m.uniforms)m.uniforms.uTime.value=time;
    if(chargeElement!==element){charge.clear();part(charge,geo.orb,glow(.4));for(let i=0;i<2;i++){const ring=part(charge,geo.ring,glow(.4));ring.rotation.x=i?Math.PI/2:0;}chargeElement=element;}
    const windup=action?.windup||action?.warning||.6,charging=action&&action.age<windup;charge.visible=!!charging;
    if(charging){const k=Math.min(1,action.age/windup);if(action.type==='dragon-prison'&&action.prisonFrom)charge.position.fromArray(action.prisonFrom);else charge.position.set(body[0],1.9,body[2]);charge.scale.setScalar(.2+k*.5);charge.rotation.set(time*.8,time*2,time*.3);}
@@ -78,6 +80,6 @@ export function createGuardianVfx(){
    sparks.count=count;sparks.instanceMatrix.needsUpdate=true;if(sparks.instanceColor)sparks.instanceColor.needsUpdate=true;
   },
   state:()=>({particles:sparks.count,capacity,materials:materials.size,sharedGeometries:Object.keys(geo).length,charging:charge.visible,strikes:strikes.state()}),
-  dispose(){strikes.dispose();root.removeFromParent();sparks.dispose();for(const g of Object.values(geo))g.dispose();for(const m of materials)m.dispose();}
+  dispose(){techniques.dispose();strikes.dispose();root.removeFromParent();sparks.dispose();for(const g of Object.values(geo))g.dispose();for(const m of materials)m.dispose();}
  };
 }

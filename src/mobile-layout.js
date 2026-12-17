@@ -19,11 +19,12 @@ export function setupMobileLayout({getState,pause,release,handsImage}){
     ['story','explore','.journey-quest','Tuyến truyện chính','▤'],['map','explore','.journey-minimap','Bản đồ khu vực','◎'],
     ['journal','explore','#openJournal','Nhật ký','▤'],['atlas','explore','#openAtlas','Bản đồ thế giới','◎'],['menu','explore','#journeyMenu','Tạm dừng','Ⅱ'],
     ['location','explore','.journey-location','Tên vùng đất','◇'],['checkpoint','explore','.journey-checkpoint','Điểm hồi sinh','◇'],['messages','explore','.android-explore-messages','Thông báo khám phá','!'],['nearby','explore','#nearbyAction','Gợi ý tương tác','B'],
-    ['health','combat','#tacticalVitals','Máu và mana','♥'],['enemy','combat','#tacticalEnemy','Mục tiêu đang ghim','⌖'],['combo','combat','.center-status','Chuỗi kết ấn','印'],
-    ['cast','combat','#tacticalCast','Thi triển / Tấn công','✦'],['boost','combat','#tacticalDash','Lướt','G'],
-    ['battle-joystick','combat','#tacticalJoystick','Cần di chuyển chiến đấu','◎'],
-    ...Array.from({length:5},(_,i)=>['spell-'+i,'combat','[data-tactical-spell="'+i+'"]','Chiêu '+(i+1),'印']),
-    ['ammo','combat','#tacticalAmmo','Chọn phi tiêu','✦'],['settings','combat','#tacticalSettings','Cài đặt chiến đấu','⚙'],['hands','combat','#practiceHandInset','Khung kết ấn','▤']
+    ['vitals','combat','#tacticalVitals','Máu và mana','♥'],['opponent','combat','#tacticalEnemy','Mục tiêu đang ghim','⌖'],
+    ['chain','combat','#tacticalCombo','Chuỗi kết ấn','印'],['attack','combat','#tacticalCast','Thi triển / Tấn công','✦'],
+    ['left-seals','combat','#leftSeals','Ấn tay trái','Q'],['right-seals','combat','#rightSeals','Ấn tay phải','E'],
+    ['steps','combat','#tacticalSteps','Lướt','↔'],['flask','combat','#tacticalPotion','Dùng bình máu','＋'],
+    ['clear','combat','#tacticalClear','Xóa chuỗi kết ấn','×'],['scroll','combat','#tacticalScroll','Quyển trục','▤'],
+    ['throwing','combat','#tacticalAmmo','Chọn phi tiêu','✦'],['pause','combat','#tacticalSettings','Tạm dừng','Ⅱ']
   ].map(([id,mode,selector,label,glyph])=>({id,mode,selector,label,glyph,el:document.querySelector(selector)})).filter(s=>s.el);
   const ids=specs.map(s=>s.id);let saved={};try{saved=readMobileLayout(JSON.parse(localStorage.getItem(MOBILE_LAYOUT_KEY)),ids);}catch{}
   let draft={},mode='explore',selected='',drag=null,open=false,scheduled=0,boardScale=1,bases=new Map(),previewDocument=null,previewRevision=0;
@@ -57,7 +58,6 @@ export function setupMobileLayout({getState,pause,release,handsImage}){
   }
   function schedule(){if(scheduled)return;scheduled=requestAnimationFrame(()=>{scheduled=0;apply();});}
   const observer=new ResizeObserver(schedule);for(const s of specs)observer.observe(s.el);
-  new MutationObserver(schedule).observe(document.getElementById('tacticalSpells'),{childList:true});
   for(const id of ['guideToggle','campaignToggle'])document.getElementById(id).addEventListener('click',schedule);
   window.addEventListener('resize',()=>{schedule();if(open)chooseMode(mode);});
 

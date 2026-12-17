@@ -60,5 +60,5 @@ export function createGuardianStrikeVfx({root,part,geo,surface,glow,element}){
    e.root.userData.guardianAttack.age=e.age;
   }
  }
- return {create,update,clear,state:()=>({active:active.length,capacity,allocated:active.length+pool.length,clock,effects:active.map(e=>({kind:e.kind,source:e.source,castId:e.castId,position:[...e.position],from:e.from&&[...e.from],to:e.to&&[...e.to],direction:e.direction&&[...e.direction],radius:e.radius,arc:e.arc,age:e.age,life:e.life,meshes:e.parts.length}))}),dispose(){clear();pool.length=0;for(const g of arcs.values())g.dispose();arcs.clear();}};
+ return {create,update,clear,forEachActive:fn=>active.forEach(fn),state:()=>({active:active.length,capacity,allocated:active.length+pool.length,clock,effects:active.map(e=>({kind:e.kind,source:e.source,castId:e.castId,position:[...e.position],from:e.from&&[...e.from],to:e.to&&[...e.to],direction:e.direction&&[...e.direction],radius:e.radius,arc:e.arc,age:e.age,life:e.life,meshes:e.parts.length}))}),dispose(){clear();pool.length=0;for(const g of arcs.values())g.dispose();arcs.clear();}};
 }

@@ -19,12 +19,10 @@ Cũng có thể mở thư mục `android-apk` bằng Android Studio và chọn *
 
 - Trong tập luyện, sau khi chọn chiêu của bạn sẽ có bước chọn đối thủ: **Ninja** cần đúng **5 chiêu**, hoặc **Linh thú hộ vệ** cho chọn một trong chín linh thú Hỏa, Thủy, Lôi, Phong, Thổ, Quang, Ám, Mộc, Băng. Chạm **Tiếp tục** để vào trận; đấu lại giữ lựa chọn, quay về chọn chiêu để đổi đối thủ.
 - Màn hình ngang, toàn màn hình; xoay ngược ngang vẫn được hỗ trợ. Màn hình dọc hiện hướng dẫn xoay máy.
-- Chạm biểu tượng chiêu trên quyển trục bên trái để kết **một ấn mỗi lần chạm**; chạm tiếp sau khi đủ chuỗi sẽ giữ nguyên chuỗi đã kết. **⌫** xóa chuỗi. Các ấn dùng chung: có **Q W** từ Hỏa Liên Đạn thì chạm Hỏa Long sẽ nối ấn thứ ba, vì hai chiêu có cùng phần đầu **Q W**.
-- Trong chiến đấu, kéo màn hình để ngắm; tâm giữ nguyên khi thả tay và không tự bám theo đối thủ. Có thể dùng nhiều ngón cùng lúc.
-- Giữ nút di chuyển bằng một ngón và kết ấn, ngắm, tăng lực hoặc tấn công bằng các ngón khác. Mỗi lần chạm nhận đúng một lệnh; thả một ngón không hủy các nút đang giữ bằng ngón khác. Tạm dừng hoặc mất chạm sẽ xóa trạng thái giữ để tránh kẹt di chuyển. Chạy `npm run test:mobile-multitouch` để kiểm tra đồng thời hai/ba ngón trên Android và web điện thoại.
-- **Ghim và tấn công** đưa tâm về đối thủ còn sống gần nhất rồi thi triển hoặc ném phi tiêu; nếu đối thủ dùng Huyễn Sương thì ngắm vào ảo ảnh. Nút **Tấn công** nhỏ hơn ở bên trái đánh theo tâm hiện tại. Cả hai nút chỉ tấn công một lần mỗi lần chạm. Có thể chỉnh riêng vị trí hai nút trong tùy chỉnh giao diện.
-- **‹ / ›** né trái/phải; **G** tốn 15 mana để tăng lực 3 giây, sau đó lướt 3 m, hồi 1 giây và giữ nguyên chuỗi ấn.
-- Quyển trục năm chiêu nằm bên trái, mỗi hàng giữ icon bên trái và tên/chuỗi kết ấn bên phải; chuỗi kết ấn và máu/mana ở bên phải. Nút thi triển/chọn phi tiêu ở góc dưới trái; né trái/tăng lực/né phải ở góc dưới phải. Biểu tượng chiêu giữ hồi chiêu quét vòng tròn và lớp xanh khi thiếu chakra. Chạm tiêu đề quyển trục để thu gọn/mở rộng.
+- Trong trận, chạm từng chữ trên hai cụm **Q W / A S / Z X** và **E R / D F / C V**. Các phím viền xanh là những ấn có thể kết tiếp. Chuỗi ở giữa phía dưới gợi ý một chiêu phù hợp. Nút xóa cạnh nút tấn công xóa toàn bộ chuỗi.
+- Chạm nút lớn để đánh theo tâm. Khi chưa đủ ấn, nút này ném phi tiêu hoặc chém kiếm nếu còn lượt Vô Ảnh Phong Đao. Khi đủ ấn, nút hiện hình và chi phí của chiêu. Giữ và kéo để ngắm, thả để đánh. Kéo vào vùng **Hủy** rồi thả để giữ nguyên chuỗi và hướng ban đầu. Vuốt vùng trống để chỉnh tâm riêng.
+- Mỗi lần chạm **‹ / ›** gồng 0,1 giây rồi lướt ngang 1/4 sân, tối đa đến biên. Lướt tiêu hao 5 mana. Nút bình thuốc bên cạnh sử dụng bình hồi máu trong hành trình.
+- Chạm **Quyển trục** để tạm dừng và xem công thức các chiêu đang mang. Dùng nút **Ⅱ** để mở thẳng cài đặt. Khi tùy chỉnh bố cục chiến đấu, mỗi cụm sáu ấn có thể di chuyển và thay đổi kích cỡ cùng nhau.
 - Bộ chọn **Phi tiêu** liệt kê bốn loại cùng số lượng; loại không còn trong túi bị vô hiệu hóa. Luật tự đổi loại khi ném hết được giữ nguyên.
 - **Ⅱ** tạm dừng, đổi chất lượng và bật/tắt âm thanh. Mặc định Android dùng mức Thấp.
 - **Tùy chỉnh giao diện** nằm ở màn hình đầu, menu tạm dừng khám phá và menu cài đặt chiến đấu. Chọn riêng Khám phá/Chiến đấu, kéo từng nút hoặc bảng, chỉnh vị trí/kích thước/độ rõ rồi **Lưu bố cục**. Có Hủy, đặt lại từng thành phần và khôi phục toàn bộ mặc định; bố cục được lưu trên máy và giữ các thành phần trong mép màn hình khi đổi kích thước.
@@ -40,6 +38,10 @@ Cũng có thể mở thư mục `android-apk` bằng Android Studio và chọn *
 
 ```powershell
 node tools/build-android.mjs
+node tests/touch-seals-browser.cjs
+$env:ROAD='1'
+node tests/touch-seals-browser.cjs
+Remove-Item Env:ROAD
 node tests/enemy-nameplates.mjs
 node tests/android-controls-browser.cjs
 node tests/mobile-gameplay.cjs

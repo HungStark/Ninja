@@ -51,7 +51,7 @@ export function createGuardianBossCombat(scene,extension={}){
  function circle(p,r,color=design?.color,filled=false,parent=root){if(['#ff6477','#ffb3a6','#ff657a'].includes(color))return warningVfx.area(p,r,parent);const m=mesh(filled?'disk':'ring',[p[0],.065,p[2]],[r,r,r],color,filled?.18:.7,parent);m.rotation.x=-Math.PI/2;return m;}
  function line(a,b,w=.12,color=design?.color,parent=root){const d=sub(b,a),m=mesh('box',add(a,mul(d,.5)),[w,w,Math.max(.001,length(d))],color,.65,parent);m.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(...unit(d)));return m;}
  function remove(node){if(!node)return;warningVfx.release(node);const materials=new Set();node.traverse(m=>{if(m.material)for(const mat of Array.isArray(m.material)?m.material:[m.material])materials.add(mat);});node.removeFromParent();for(const mat of materials)if(!mat.userData.guardianShared)mat.dispose();}
- function entity(kind,p,properties={}){const group=new T.Group();group.position.fromArray(p);root.add(group);const e={id:++serial,kind,p:[...p],root:group,age:0,life:1,hit:new Set(),...properties};if(['vortex','tornado'].includes(kind))vfx.vortex(e);if(kind==='storm-eye')vfx.field(e);entities.push(e);return e;}
+ function entity(kind,p,properties={}){const group=new T.Group();group.position.fromArray(p);root.add(group);const e={id:++serial,kind,art:action?.type,p:[...p],root:group,age:0,life:1,hit:new Set(),...properties};if(['vortex','tornado'].includes(kind))vfx.vortex(e);if(kind==='storm-eye')vfx.field(e);entities.push(e);return e;}
  function flash(p,r=1,color=design?.color){vfx.burst([p[0],p[1]+.2,p[2]],r);const e=entity('flash',[p[0],.12,p[2]],{r,life:.45});circle([0,0,0],r,color,false,e.root);return e;}
  function skin(m,opacity=1){m.material.dispose();m.material=vfx.surface(opacity);return m;}
  function beam(a,b,r,life){const e=entity('beam',[0,0,0],{life});vfx.beam(e.root,a,b,r);return e;}
@@ -426,7 +426,7 @@ export function createGuardianBossCombat(scene,extension={}){
    if(!returning&&!['wolf-dashes','shadow-dashes','turtle-ram','eagle-dive'].includes(action?.type)&&choose(true))pose.yaw=angle(body,choose(true).pos);
    movement=distance(body,previousBody);moveSpeed=movement/dt;stationary=movement<.002?stationary+dt:0;
    if(id==='lightning'){energyTravel+=movement;while(energyTravel>=passive.energyDistance){energyTravel-=passive.energyDistance;energy=Math.min(passive.energyCap,energy+1);}}
-   updateEntities(dt);vfx.update(dt,clock,entities,body,action);for(const t of targetList)previousTargets.set(t.id,[...t.pos]);
+   updateEntities(dt);vfx.update(dt,clock,entities,body,action,options);for(const t of targetList)previousTargets.set(t.id,[...t.pos]);
   },
   defense(shot,p){const special=extension.defense?.(skillContext,shot,p);if(special)return special;return {multiplier:id==='wind'&&action?.type==='eagle-dive'&&action.age<action.windup+action.rushDuration?0:id==='earth'&&stationary>=passive.stationaryTime?1-passive.damageReduction:1,reflect:0};},
   absorbDamage(amount){if(id!=='earth'||armor<=0)return amount;const spent=Math.min(armor,amount);armor-=spent;if(armor<=1e-7){armor=0;radial(body,passive.shardCount,passive.shardDamage,9,{style:'shard',src:{type:'stone-armor',power:1}});}return amount-spent;},
