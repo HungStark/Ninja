@@ -4,11 +4,12 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { HAND_GLB_BASE64 } from "../assets/hand-data.js";
 import { handMaterials } from './hand-materials.js';
+import {bindPalm,bindForearm,createHandActions} from './hand-actions.js';
 import { poses } from "./poses.js";
 import { createSealShadow, createHandFire, createHandWater, createHandLightning, createHandElement } from './hand-vfx.js';
 import { characterInkMaterial, addInkOutline } from './ink-outline.js';
 import {createArmguardModel,disposeArmguard} from './armguard-model.js';
-export async function createHands() {
+export async function createHands({firstPerson=true}={}) {
   const bytes = Uint8Array.from(atob(HAND_GLB_BASE64), (c) => c.charCodeAt(0));
   const gltf = await new GLTFLoader().parseAsync(bytes.buffer, "");
   const scene = new T.Scene(), root = new T.Group();
@@ -46,13 +47,15 @@ export async function createHands() {
         surfaces.push(o);
       }
     });
+    const {pivot,palm}=bindPalm(joints,surfaces);
+    const alignSleeve=firstPerson?bindForearm(surfaces):null;
     for(const surface of surfaces) {
       if(surface.name==='hand_skin')outlines.push(addInkOutline(surface,ink));
       else if(surface.name.endsWith('_nail'))outlines.push(addInkOutline(surface,nailInk));
       else if(['sleeve','wrist_cuff','cuff_seam'].includes(surface.name))outlines.push(addInkOutline(surface,armorInk));
     }
     const wristAnchor=new T.Object3D();wristAnchor.name='combat-wrist-anchor';wristAnchor.position.y=-.145;joints.wrist.add(wristAnchor);
-    hands.push({ side, wrapper, joints, surfaces, wristAnchor, fromPosition: wrapper.position.clone(), fromRotation: wrapper.quaternion.clone(), fromJoints: Object.fromEntries(Object.entries(joints).map(([name, joint]) => [name, joint.quaternion.clone()])) });
+    hands.push({ side, wrapper, joints, surfaces, pivot, palm, alignSleeve, fromBend:new T.Quaternion(), wristAnchor, fromPosition: wrapper.position.clone(), fromRotation: wrapper.quaternion.clone(), fromJoints: Object.fromEntries(Object.entries(joints).map(([name, joint]) => [name, joint.quaternion.clone()])) });
   }
   let equippedArmguard={id:'bare-wrists',gloves:false};
   function setArmguard(item){
@@ -88,7 +91,8 @@ export async function createHands() {
       const layer=hand.surfaces[0].layers.mask;model.traverse(o=>o.layers.mask=layer);
     }
   }
-  let lastPose = -1, transitionAge = 1, castAge = 10, sealPulse = 0;
+  const actions=createHandActions(hands);
+  let lastPose = -1, transitionAge = 1, sealPulse = 0, stride=0;
   const tempQ = new T.Quaternion(), tempE = new T.Euler(), auraMat = new T.MeshBasicMaterial({ color: new T.Color("#ffcc7a").multiplyScalar(1.5), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
   const aura = new T.Mesh(new T.TorusGeometry(0.13, 18e-4, 6, 80), auraMat);
   aura.position.set(0, -0.2, -0.72);
@@ -112,52 +116,62 @@ export async function createHands() {
     if (['fire', 'water', 'lightning','wind','dark','light','earth','wood','ice'].includes(readyElement)) auraMat.opacity = 0;
   }
   function clearEffects() {
-    shadow.clear(); setReady(null); sealPulse = 0; auraMat.opacity = 0;lightFinger.visible=false;
+    actions.stop();shadow.clear(); setReady(null); sealPulse = 0; auraMat.opacity = 0;lightFinger.visible=false;
   }
   function seal(poseIndex) {
+    actions.stop();
     sealPulse = 1;
     shadow.show(poseIndex);
     shadow.update(0, handCenter);
     lastPose=-2; // Every input, including a repeated seal, starts a fresh cycle.
   }
-  function cast() {
+  function cast(spell) {
     clearEffects();
-    castAge = 0;
-    sealPulse = 0.7;
+    actions.cast(spell?.style);
+    sealPulse = .7;
+    lastPose=-2;
   }
-  function update(dt, time, poseIndex, ready, moving, fireIntensity, reducedMotion) {
+  function throwWeapon(weapon){
+    clearEffects();
+    actions.throwWeapon(weapon);
+    lastPose=-2;
+  }
+  function update(dt, time, poseIndex, ready, moving, fireIntensity, reducedMotion, swing=null) {
     if (poseIndex !== lastPose) {
       transitionAge = 0;
       lastPose = poseIndex;
       for (const hand of hands) {
+        hand.fromBend.copy(hand.pivot.quaternion);
         hand.fromPosition.copy(hand.wrapper.position);
         hand.fromRotation.copy(hand.wrapper.quaternion);
         for (const [name, joint] of Object.entries(hand.joints)) hand.fromJoints[name] = joint.quaternion.clone();
       }
     }
     transitionAge += dt;
-    castAge += dt;
+    stride=T.MathUtils.damp(stride,moving?1:0,10,dt);
     sealPulse = Math.max(0, sealPulse - dt / SEAL_CYCLE_TIME);
     const pose = poses[poseIndex], duration = reducedMotion ? 0.12 : SEAL_CYCLE_TIME;
     const progress = Math.min(1, transitionAge / duration),cycle=sealCycle(transitionAge,duration);
     const smooth = (v) => v * v * (3 - 2 * v);
     const close = pose?cycle.close:smooth(progress),reopen=pose?cycle.open:0;
-    const castPull = Math.exp(-castAge * 7) * Math.sin(Math.min(castAge, 0.5) * 9) * 0.07;
+    const idle=pose||reducedMotion?0:close;
+    const breath=idle*Math.sin(time*2.15),step=idle*stride*Math.sin(time*9);
     for (const hand of hands) {
       const { side, wrapper, joints } = hand, p = pose ? pose.p : [.33, -.39, -.76], r = pose ? pose.r : [.10, .10, .47];
-      const bob = reducedMotion ? 0 : Math.sin(time * (moving ? 9 : 1.6)) * (moving ? 6e-3 : 3e-3);
+      hand.pivot.quaternion.copy(hand.fromBend).slerp(tempQ.identity(),close);
+      const bob=breath*.007+step*side*.015;
       const spreadX = Math.max(0.18, Math.abs(hand.fromPosition.x), p[0] + 0.08);
       const closedX = T.MathUtils.lerp(hand.fromPosition.x, side * p[0], close);
       wrapper.position.set(
-        T.MathUtils.lerp(closedX,side*spreadX,reopen) + side * castPull * 0.8,
-        T.MathUtils.lerp(hand.fromPosition.y, p[1], close) + bob - castPull * 0.5,
-        T.MathUtils.lerp(hand.fromPosition.z, p[2], close) + castPull
+        T.MathUtils.lerp(closedX,side*spreadX,reopen) +side*breath*.004+step*.011,
+        T.MathUtils.lerp(hand.fromPosition.y, p[1], close) + bob,
+        T.MathUtils.lerp(hand.fromPosition.z, p[2], close) +side*step*.037
       );
-      tempE.set(r[0] + castPull * 3, side * r[1], side * r[2]);
+      tempE.set(r[0]+breath*.032+side*step*.068, side*r[1]+step*.04, side*(r[2]+breath*.025));
       tempQ.setFromEuler(tempE);
       wrapper.quaternion.slerpQuaternions(hand.fromRotation, tempQ, close);
       for (const [f, name] of ["index", "middle", "ring", "little"].entries()) {
-        const curl = pose ? pose.curl[f] : .025 + f * .012;
+        const curl = pose ? pose.curl[f] : .025+f*.012+idle*(.11+f*.045)+breath*.044;
         for (let j = 0; j < 3; j++) {
           tempE.set(-curl * (pose?.curlJoints?.[j] ?? (j === 0 ? 0.6 : 0.85)), 0, j === 0 ? (f - 1.5) * (pose ? pose.spread : 0.018) : 0);
           tempQ.setFromEuler(tempE);
@@ -171,6 +185,7 @@ export async function createHands() {
         joints["thumb_" + j].quaternion.slerpQuaternions(hand.fromJoints["thumb_" + j], tempQ, close);
       }
     }
+    actions.update(dt,swing,reducedMotion);
     handCenter.set(0, 0, 0);
     for (const { wrapper } of hands) {
       palm.set(0, .06, 0).applyQuaternion(wrapper.quaternion).add(wrapper.position);
@@ -198,5 +213,5 @@ export async function createHands() {
     fireLight.intensity = T.MathUtils.damp(fireLight.intensity, fireIntensity * 2.6, 13, dt);
   }
   const setInkViewport=(width,height)=>inkMaterials.forEach(m=>m.uniforms.viewport.value.set(width,height));
-  return { scene, root, hands, gltf, update, seal, cast, fireLight, setReady, clearEffects, shadow, handFire, handWater, handLightning, handWind,handDark,handLight,handEarth,handWood,handIce,lightFinger,lightOrigin,outlines, setInkViewport,setArmguard,armguardState:()=>({...equippedArmguard,skin:materials.skin.color.getHexString()}) };
+  return { scene, root, hands, gltf, update, seal, cast, throwWeapon, holdingShuriken:actions.holdingShuriken, fireLight, setReady, clearEffects, shadow, handFire, handWater, handLightning, handWind,handDark,handLight,handEarth,handWood,handIce,lightFinger,lightOrigin,outlines, setInkViewport,setArmguard,armguardState:()=>({...equippedArmguard,skin:materials.skin.color.getHexString()}) };
 }

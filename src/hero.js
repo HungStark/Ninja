@@ -163,7 +163,10 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
       }
       const bounds=new T.Box3().setFromObject(visual),size=bounds.getSize(new T.Vector3());
       if(!Number.isFinite(size.y)||size.y<.5)throw new Error('GLB model has no usable humanoid height');
-      const scale=2.94/size.y;visual.scale.setScalar(scale);visual.position.y=-bounds.min.y*scale;visual.name='hero-ninja-glb';
+      const scale=2.94/size.y;visual.scale.setScalar(scale);visual.position.y=-bounds.min.y*scale;
+      // Resting eye line of the Sunburst model. Breathing and attack poses stay out of the camera.
+      root.userData.eyeHeight=(1.639-bounds.min.y)*scale;
+      visual.name='hero-ninja-glb';
       const bones={hips:visual.getObjectByName('J_Bip_C_Hips'),spine:visual.getObjectByName('J_Bip_C_Spine'),chest:visual.getObjectByName('J_Bip_C_Chest'),
         arms:['J_Bip_L_UpperArm','J_Bip_R_UpperArm'].map(n=>visual.getObjectByName(n)),elbows:['J_Bip_L_LowerArm','J_Bip_R_LowerArm'].map(n=>visual.getObjectByName(n)),hands:['J_Bip_L_Hand','J_Bip_R_Hand'].map(n=>visual.getObjectByName(n)),
         legs:['J_Bip_L_UpperLeg','J_Bip_R_UpperLeg'].map(n=>visual.getObjectByName(n)),knees:['J_Bip_L_LowerLeg','J_Bip_R_LowerLeg'].map(n=>visual.getObjectByName(n)),feet:['J_Bip_L_Foot','J_Bip_R_Foot'].map(n=>visual.getObjectByName(n))};

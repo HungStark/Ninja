@@ -10,7 +10,7 @@ import {reachResidentHand} from './resident-rig-pose.js';
 // Human opponents share the adult village ninja; guardians keep their creature models.
 export async function createOpponent(scene,spawnPosition,playerModel=false){
   const group=new T.Group();group.position.copy(spawnPosition);scene.add(group);
-  const rig=await createHands();rig.scene.remove(rig.root);group.add(rig.root);rig.root.position.set(0,2,.02);rig.root.rotation.y=Math.PI;rig.root.scale.setScalar(.9);
+  const rig=await createHands({firstPerson:false});rig.scene.remove(rig.root);group.add(rig.root);rig.root.position.set(0,2,.02);rig.root.rotation.y=Math.PI;rig.root.scale.setScalar(.9);
   // Hand materials are globally cached. Clone enemy clothing/skin before recoloring.
   const rigMaterials=new Map();rig.root.traverse(o=>{if(!o.isMesh||!['skin','nail','cloth','glove','trim'].includes(o.material?.name))return;const source=o.material;if(!rigMaterials.has(source))rigMaterials.set(source,source.clone());o.material=rigMaterials.get(source);});
   const cloth=new T.MeshStandardMaterial({color:'#33495f',roughness:.9,flatShading:true}),dark=new T.MeshStandardMaterial({color:'#22272c',roughness:.9,flatShading:true});
@@ -88,7 +88,7 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
 // The world avatar uses its own arms; the first-person hands stay detached.
 export async function createPlayerAvatar(scene) {
   const hero=createHero(),group=hero.root;scene.add(group);group.userData.height=3.2;
-  const rig=await createHands();rig.scene.remove(rig.root);
+  const rig=await createHands({firstPerson:false});rig.scene.remove(rig.root);
   const previousPosition=group.position.clone();let dashFacing=null,dashFacingTime=0;
   function update(dt,time,pose,ready,fighter,hit=0,casting=false,moving=false,reducedMotion=false,swordMotion=null){
     const velocity={x:dt>0?(group.position.x-previousPosition.x)/dt:0,z:dt>0?(group.position.z-previousPosition.z)/dt:0};previousPosition.copy(group.position);

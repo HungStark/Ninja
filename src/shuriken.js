@@ -1,13 +1,18 @@
 import * as T from 'three';
 import { vfxToon } from './vfx-materials.js';
 
+export function createShurikenGeometry(){
+  const shape=new T.Shape();
+  for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?.035:.115,x=Math.cos(a)*r,y=Math.sin(a)*r;if(i===0)shape.moveTo(x,y);else shape.lineTo(x,y);}shape.closePath();
+  const hole=new T.Path();hole.absarc(0,0,.014,0,Math.PI*2,true);shape.holes.push(hole);
+  const geometry=new T.ExtrudeGeometry(shape,{depth:.012,bevelEnabled:true,bevelSize:.002,bevelThickness:.002,bevelSegments:1,steps:1});geometry.translate(0,0,-.006);
+  return geometry;
+}
+
 export class ShurikenVisuals {
   constructor(scene){
     this.scene=scene;this.objects=new Map();this.forward=new T.Vector3(0,0,1);this.direction=new T.Vector3();
-    const shape=new T.Shape();
-    for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?.035:.115,x=Math.cos(a)*r,y=Math.sin(a)*r;if(i===0)shape.moveTo(x,y);else shape.lineTo(x,y);}shape.closePath();
-    const hole=new T.Path();hole.absarc(0,0,.014,0,Math.PI*2,true);shape.holes.push(hole);
-    this.geometry=new T.ExtrudeGeometry(shape,{depth:.012,bevelEnabled:true,bevelSize:.002,bevelThickness:.002,bevelSegments:1,steps:1});this.geometry.translate(0,0,-.006);
+    this.geometry=createShurikenGeometry();
     this.edges=new T.EdgesGeometry(this.geometry,25);
     this.materials=new Map();
     this.ink=new T.LineBasicMaterial({color:'#263747'});
@@ -23,7 +28,7 @@ export class ShurikenVisuals {
     this.windGeometry=new T.BufferGeometry();this.windGeometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));this.windGeometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     this.windMaterial=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.7,blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false});
   }
-  update(shots,{overhead=false}={}){
+  update(shots,{overhead=false,held=false}={}){
     for(const [shot,root] of this.objects)if(!shots.includes(shot)){root.removeFromParent();this.objects.delete(shot);}
     for(const shot of shots){if(shot.style!=='shuriken')continue;let root=this.objects.get(shot);
       if(!root){root=new T.Group();const spinner=new T.Group(),color=shot.color||'#707983';
@@ -34,6 +39,7 @@ export class ShurikenVisuals {
         for(let i=0;i<3;i++){const angle=i*Math.PI*2/3,spark=new T.Mesh(this.energySpark,this.energyMaterial);spark.position.set(Math.cos(angle)*.15,Math.sin(angle)*.15,.014);energy.add(spark);}
         const wind=new T.Mesh(this.windGeometry,this.windMaterial);wind.name='shuriken-wind-trail';wind.position.z=-.3;root.add(wind);root.userData.wind=wind;
         this.scene.add(root);this.objects.set(shot,root);}
+      root.visible=!(held&&shot.owner==='player'&&shot.age<.07);
       root.position.fromArray(shot.p);this.direction.fromArray(shot.v).normalize();root.quaternion.setFromUnitVectors(this.forward,this.direction);root.userData.spinner.rotation.z=shot.age*38;
       root.userData.spinner.scale.setScalar(overhead?2:1);
       const wind=root.userData.wind;wind.visible=overhead&&shot.age>0;wind.scale.z=Math.min(2.8,Math.hypot(...shot.v)*shot.age);

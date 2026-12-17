@@ -7,7 +7,7 @@ import {createRoadMonsterCombat} from './road-monster-combat.js';
 import {createReworkedSpells} from './reworked-spells.js';
 import {createWindWardVisual} from './wind-ward-visual.js';
 import {bladeTouches,createSwordCombo,SWORD_REACH,SWORD_SWINGS,swordStep} from './sword-combo.js';
-import {createSwordVisual,sampleSwordPose,swordPose} from './sword-visual.js';
+import {sampleSwordPose} from './sword-visual.js';
 import {createSwordTrails} from './sword-trails.js';
 import {airSwordFrame} from './air-sword.js';
 import {ROAD_MONSTERS} from './road-monsters.js';
@@ -377,7 +377,7 @@ async function main() {
   const swordTrails=createSwordTrails(scene),swordCamera=new CameraImpacts(),swordReactions=new Map(),flightOffsets=new Map();
   const combatRenderCamera=new T.PerspectiveCamera(),swordKick=new T.Vector3(),swordRotation=new T.Quaternion(),swordEuler=new T.Euler();
   const directionalSword={id:'sword-direction'};
-  let swordApproachDelay=0,firstPersonSword=null,swordStop=0,airSword=null;
+  let swordApproachDelay=0,swordStop=0,airSword=null;
   const swordMotion=()=>airSword||swordCombo.motion();
   function cancelSword(){
     const {active,pending}=swordCombo.state();
@@ -1554,7 +1554,7 @@ async function main() {
     if(adventure?.inBattle||roamingCast()){const item=adventure.takeShuriken();result.weapon={...result.weapon,damage:item.damage,color:item.color,shurikenType:item.id,energy:!!item.energy};}
     const pos=playerPos(),direction=target?vnorm(vsub(target.pos,pos)):aim();
     const weapon=launchShuriken('player',result.weapon,pos,direction,null,target);
-    activePose=-1;poseAge=0;recoil=.08;hands.cast();playerAvatar.rig.cast();playFieldAction('throw',undefined,direction);announce('Phi tiêu · '+weapon.damage+' sát thương · không tốn mana');updateUI();return;
+    activePose=-1;poseAge=0;recoil=.08;hands.throwWeapon(weapon);playerAvatar.rig.clearEffects();playFieldAction('throw',undefined,direction);announce('Phi tiêu · '+weapon.damage+' sát thương · không tốn mana');updateUI();return;
   }
   function cast() {
     if(player.lightningBird||airSword||cinematicActive()||!playerActions()||paused||won)return;
@@ -1567,7 +1567,7 @@ async function main() {
     if (!result.ok) { announce({ burn:'Cần gây bỏng lên đối thủ trước.',static:'Cần tích tĩnh điện lên đối thủ trước.', spellCooldown:'Chiêu này đang hồi · còn '+(result.remaining||0).toFixed(1)+' giây.',snowActive:'Cần gọi tuyết bằng Thiên Địa Tuyết Táng trước khi dùng Bão Tuyết.',snowCost:'Cần gọi mưa tuyết bằng chiêu 6 ấn và tích đủ ' + (rules.ready()?.snowCost||0) + ' tuyết để thi triển.',garden:'Cần gieo hạt bằng chiêu 6 ấn và chờ cây trồi lên trước.',once:'Chiêu 6 ấn này chỉ dùng một lần mỗi trận.',snow:'Cần gọi tuyết và tích đủ 35 tuyết trước khi dùng Tuyết táng.', crater: 'Cần hố Địa Bộc Thiên Tinh của bạn đã hình thành trước khi tạo chông.', sequence: 'Kết đủ chuỗi ấn của một chiêu đã mang theo.',airborne:'Cần địch đang bị lốc của bạn hất tung và chưa nối liên trảm.', domain:'Cần mở U Minh Lĩnh Vực trước khi dùng chiêu này.',clones:'Cần tạo phân thân trước khi ra lệnh tấn công.',cloneLimit:'Bên bạn đã có đủ 4 phân ảnh triệu hồi bằng chiêu này.', cooldown: 'Chờ một nhịp để thi triển tiếp.', chakra: 'Mana chưa đủ — chờ hồi phục.' }[result.reason], true); tone(130, .1); return; }
     const spell = result.spell;
     battleMetrics.cast(spell);lastPlayerSpell=spell;
-    activePose = -1; poseAge = 0; recoil = .22; flashTimer = .12; hands.cast(); playerAvatar.rig.cast();playFieldAction('cast',spell.style);
+    activePose = -1; poseAge = 0; recoil = .22; flashTimer = .12; hands.cast(spell); playerAvatar.rig.cast(spell);playFieldAction('cast',spell.style);
     launch(spell, 'player', playerPos(), aim());
     announce(spell.name+'!');
     speakSpell(spell);
@@ -2202,7 +2202,7 @@ async function main() {
   }
   function showSpellEffects(dt,running){
     effects.update(paused ? 0 : dt, animationTime, shots, particles, camera3d, quality, walls,
-      [{owner:'player',fighter:player,pos:playerPos()},...(roamingCast()?[]:[{owner:'enemy',fighter:enemy,pos:enemyPos()}])],fields,reducedMotion,overheadPractice());
+      [{owner:'player',fighter:player,pos:playerPos()},...(roamingCast()?[]:[{owner:'enemy',fighter:enemy,pos:enemyPos()}])],fields,reducedMotion,overheadPractice(),handsPass.enabled&&hands.holdingShuriken());
     darkDomain.visuals(running?dt:0,animationTime,shots);
     windArts.visuals(running?dt:0,animationTime,shots,walls);
     if(running)gameAudio.updateSpells({shots,walls,reworked:revisedArts.active,clones:darkDomain.clones,spirits:windArts.spirits,bindings:darkDomain.bindings,snow:natureArts.snow.filter(s=>insideSpellZone(s.region,playerPos())),snowballs:natureArts.balls,earth:earthArts.effects,lightPulses:lightArts.pulses,optics:lightArts.optics});
@@ -2236,7 +2236,7 @@ async function main() {
     poseAge+=dt;if(poseAge>(rules.spells.length?2.8:.45)&&!rules.sequence.length)activePose=-1;
     recoil=Math.max(0,recoil-dt*.7);
     const ready=rules.ready(),available=!!ready&&canCastPlayerSpell(ready)&&!cinematicActive();
-    hands.update(dt,animationTime,activePose,available,!!moving,Math.min(1,shots.length*.2+recoil*3),reducedMotion);
+    hands.update(dt,animationTime,activePose,available,!!moving,Math.min(1,shots.length*.2+recoil*3),reducedMotion,swordMotion());
     hands.lightFinger.visible=available&&['lightray','rainbowray'].includes(ready.style);
     showPlayerShield();
     showSpellEffects(dt,true);
@@ -2279,7 +2279,7 @@ async function main() {
         else{
           hands.setReady(null);
           poseAge+=dt;if(poseAge>.45)activePose=-1;
-          hands.update(dt,animationTime,activePose,false,!!moving,0,reducedMotion);
+          hands.update(dt,animationTime,activePose,false,!!moving,0,reducedMotion,swordMotion());
           updateFieldHud(dt);
         }
       }
@@ -2356,7 +2356,7 @@ async function main() {
       damageFeedback.advance(dt);
       recoil = Math.max(0, recoil - dt * .7); flashTimer = Math.max(0, flashTimer - dt); hitTimer = Math.max(0, hitTimer - dt); enemyHit = Math.max(0, enemyHit - dt);
       updateParticles(dt);if(!fieldBattle())world.update(animationTime, dt);
-      hands.update(dt, animationTime, activePose, !!rules.ready()&&!$('castButton').disabled, !!moveDirection, Math.min(1, shots.filter(s => s.phase !== 'staged').length * .2 + recoil * 3), reducedMotion);
+      hands.update(dt, animationTime, activePose, !!rules.ready()&&!$('castButton').disabled, !!moveDirection, Math.min(1, shots.filter(s => s.phase !== 'staged').length * .2 + recoil * 3), reducedMotion,swordMotion());
       opponent.update(dt, animationTime, enemyPose, !!aiRules.ready(), enemy, enemyHit, aiCastAge < .35, enemyMoving, reducedMotion, enemyVelocity, enemyMelee.pose());
       opponent.group.position.y=darkDomain.depth('enemy')+earthFloor('enemy',opponent.group.position.x,opponent.group.position.z)+(flightOffsets.get('primary')?.height||0);
       if(activeBoss()&&guardianPhases.phase>1){const offset=guardianPhases.offset;if(guardianPhases.phase===2&&guardianAnchor){opponent.group.position.set(guardianAnchor.x+offset.x,guardianAnchor.y+offset.y,guardianAnchor.z+offset.z);opponent.group.rotation.x=offset.lean;if(offset.yaw!==undefined)opponent.group.rotation.y=offset.yaw;}else if(opponent.guardianAura){opponent.guardianAura.position.set(offset.x,.35+offset.y-darkDomain.depth('enemy'),-.8+offset.z);}}
@@ -2404,6 +2404,20 @@ async function main() {
     showPlayerShield();
     document.body.classList.toggle('dragon-active', started && !won && (!!dragonView || shots.some(s => s.owner === 'player' && s.phase === 'forming')));
     camera3d.position.fromArray(player.lightningBird?camera.p:airSword&&reducedMotion?airSword.origin:playerPos()); camera3d.rotation.set(camera.pitch, camera.yaw, 0, 'YXZ');
+    // The simulation uses a fixed 1.72 m combat origin, even with the
+    // larger training mannequins. Frame the view from the scaled eyes.
+    if(started&&ringCombat()&&combatOptions.view==='first-person'&&!airSword&&!player.lightningBird){
+      const scale=characterScale();
+      camera3d.position.y+=(playerAvatar.group.userData.eyeHeight??2.60)*scale-1.72;
+      const target=lockTarget();
+      if(target){
+        const [x,y,z]=target.pos;
+        const actor=target.id==='primary'?opponent.group:squad.root(target.id);
+        const human=actor&&!target.fighter.birdPosition&&!adventure?.encounter?.monsterType&&!(activeBoss()&&guardianPhases.phase===2);
+        const chest=human?actor.position.y+(actor.userData.height||3)*scale*.68:y;
+        camera3d.lookAt(x,chest,z);
+      }
+    }
     if(airSword&&!reducedMotion){
       const {focus,facing}=airSword;
       const offset=Math.max(0,3.5-Math.hypot(focus[0]-camera.p[0],focus[2]-camera.p[2]));
@@ -2483,14 +2497,6 @@ async function main() {
       (!fieldBattle()||!guardianPhases.transitioning&&!natureArts.buried('player')&&!won);
   }
   function drawHands(withEffects=false){
-    const swing=swordMotion();
-    if(swing){
-      if(!firstPersonSword){firstPersonSword=createSwordVisual();firstPersonSword.scale.setScalar(.66);firstPersonSword.traverse(o=>o.layers.set(1));hands.scene.add(firstPersonSword);}
-      const [grip,direction]=swordPose(swing.index,swing.age,swing.entry);
-      firstPersonSword.position.set(grip[0]*.57,grip[1]-2.28,-.72-grip[2]*.45);
-      firstPersonSword.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(direction[0],direction[1],-direction[2]).normalize());
-      firstPersonSword.visible=true;
-    }else if(firstPersonSword)firstPersonSword.visible=false;
     renderer.clearDepth();
     if(withEffects){renderer.render(hands.scene,handCamera);renderer.clearDepth();}
     handCamera.layers.set(1);

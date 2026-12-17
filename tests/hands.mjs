@@ -88,3 +88,42 @@ for(let pose=0;pose<12;pose++) {
   }
 }
 console.log('PASS: continuous joined skin through all twelve animated seals.');
+
+const rig=await createHands(),right=rig.hands[1];
+const tick=(dt,pose=-1,swing=null)=>{
+  rig.update(dt,0,pose,false,false,0,false,swing);
+  rig.root.updateMatrixWorld(true);
+};
+tick(.4);
+const restPosition=right.wrapper.position.clone();
+rig.throwWeapon();tick(.04);
+assert.ok(rig.holdingShuriken());
+tick(.065);assert.ok(!rig.holdingShuriken());
+assert.ok(restPosition.distanceTo(right.wrapper.position)>.25);
+for(const style of ['volley','lance','thunder','earthquake','windwall']){
+  rig.cast({style});tick(.13);
+  assert.ok(right.wrapper.position.distanceTo(restPosition)>.1,style);
+  tick(.51);assert.ok(restPosition.distanceTo(right.wrapper.position)<1e-5);
+}
+const sleeve=right.wrapper.getObjectByName('sleeve');
+const wrist=sleeve.skeleton.bones.indexOf(right.joints.wrist);
+const {skinWeight,skinIndex}=sleeve.geometry.attributes;
+for(let i=0;i<skinIndex.count;i++){
+  assert.equal(skinIndex.getX(i),wrist);
+  assert.equal(skinWeight.getX(i),1,'No elbow hinge in the visible sleeve');
+}
+for(const [index,age] of [.15,.175,.252].entries()){
+  const swing={index,age,serial:index+1};
+  tick(.03,-1,swing);
+  const blade=right.palm.getObjectByName('hero-drawn-sword');
+  assert.ok(blade.visible);
+  assert.ok(right.pivot.quaternion.angleTo(right.pivot.quaternion.clone().identity())<.451);
+  assert.ok(right.joints.index_1.rotation.x< -1);
+  const start=right.wrapper.position.clone();
+  rig.seal(2);tick(.016,2,swing);
+  assert.ok(!blade.visible,'A new seal takes priority over sword recovery');
+  assert.ok(start.distanceTo(right.wrapper.position)<.03);
+  tick(.134,2);assert.ok(Math.abs(right.wrapper.position.x-.08)<.001);
+  tick(.5);
+}
+console.log('PASS: first-person casts, shuriken release, rigid sleeves, wrist limits, grip and seal interrupts.');
