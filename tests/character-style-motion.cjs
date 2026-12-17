@@ -88,7 +88,7 @@ function accessor(asset,index){
       page.on('pageerror',e=>errors.push(e.stack));
       page.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&/Could not load/.test(m.text()))errors.push(m.text());});
       await page.route('**/character-preview.html',route=>route.fulfill({contentType:'text/html',body:'<html><style>body{margin:0}</style></html>'}));
-      if(original)await page.route(/(?:hero-ninja-reference\.glb|-simple\.(?:glb|vrm))$/,route=>route.continue({url:route.request().url().replace('-simple.','.').replace('-reference.','.')}));
+      if(original)await page.route(/(?:hero-sunburst\.glb|-simple\.(?:glb|vrm))$/,route=>route.continue({url:route.request().url().replace('-simple.','.').replace('hero-sunburst.','hero-ninja.')}));
       await page.goto('http://127.0.0.1:4321/character-preview.html');
       await page.addScriptTag({content:bundle.outputFiles[0].text});
       await page.waitForFunction(()=>review.ready(),{timeout:30000});

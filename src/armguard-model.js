@@ -1,3 +1,4 @@
+import {forgePart} from './sunburst.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {buildMythicBracer} from './mythic-armor.js';
@@ -7,6 +8,8 @@ function mat(color,metal=false){const key=color+metal;if(!materials.has(key))mat
 // Joint-local forearm geometry, shared by the hero, seal rig and inventory pictures.
 export function createArmguardModel(item={id:'bare-wrists',color:'#403640'}){
   const root=new T.Group();root.name='equipped-armguard';root.userData.item=item.id;
+  const sleeve=forgePart(item,'wrist');
+  if(sleeve){root.add(sleeve);return root;}
   const plate=mat(item.color||'#403640',true),shade=mat(new T.Color(item.color||'#403640').multiplyScalar(.53).getStyle(),true),trim=mat(item.elite?'#d8b67a':'#aaa99d',true),cloth=mat('#29252e');
   const box=(m,x,y,z,w,h,d,angle=0)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.rotation.z=angle;root.add(o);return o;};
   for(const y of [-.09,-.30])box(cloth,0,y,.005,.205,.045,.19);

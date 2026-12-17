@@ -1,6 +1,6 @@
 import {prepareCharacterSource,trackCharacterLoad} from './character-assets.js';
 import * as T from 'three';
-import {sculptedSurface,litCharacterMaterial} from './fantasy-scenery.js';
+import {sunburstMaterial,installForge} from './sunburst.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from 'three/addons/utils/SkeletonUtils.js';
@@ -15,11 +15,12 @@ import {reachResidentHand} from './resident-rig-pose.js';
 import {createSwordVisual} from './sword-visual.js';
 
 let heroModelPromise;
-function loadHeroModel(){return heroModelPromise??=new GLTFLoader().loadAsync(new URL('assets/hero-ninja-reference.glb',document.baseURI).href).then(gltf=>prepareCharacterSource(gltf.scene));}
+function loadHeroModel(){return heroModelPromise??=new GLTFLoader().loadAsync(new URL('assets/hero-sunburst.glb',document.baseURI).href).then(gltf=>{installForge(gltf.scenes[1]);return prepareCharacterSource(gltf.scene);});}
 
 export function createHero({outlineWidth=1.15,procedural=typeof document==='undefined'}={}){
   const root=new T.Group(),body=new T.Group();root.name='crimson-masked-hero';root.add(body);root.userData.proceduralCharacter=procedural;
   const ink=characterInkMaterial(outlineWidth,'#302b30');
+  ink.visible=!procedural;
   function outlineMeshes(group){const meshes=[];group.traverse(o=>{if(o.isMesh&&!o.userData.inkOutline&&!o.userData.hasInkOutline&&!/eye|facemouth|facebrow/i.test(Array.isArray(o.material)?o.material.map(m=>m.name).join(' '):o.material?.name||''))meshes.push(o);});for(const o of meshes)addInkOutline(o,ink);}
   const mats=new Map(),M=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.86,flatShading:true}));return mats.get(c);};
   const cloth=M('#211e25'),dark=M('#14151c'),skin=M('#deb499'),hair=M('#161821'),silver=M('#8d878a'),strap=M('#30272a'),red=M('#762936');
@@ -123,6 +124,9 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
     }
     if(!procedural){
       if(avatarWardrobe){avatarWardrobe.clear();root.userData.avatarArmorAppearance=armor.id==='traveler'?{region:'traveler',elite:false,triangles:0,draws:0}:avatarWardrobe.build(armor);}
+      for(const socket of avatarArmorAnchors?.bracers||[]){
+        if(armguard.id!=='bare-wrists')socket.add(createArmguardModel(armguard));
+      }
       root.userData.armorAppearance=root.userData.avatarArmorAppearance||{region:'traveler',elite:false,triangles:0,draws:0};root.userData.equipment={...equipment};outlineMeshes(root);return;
     }
     wardrobe.clear();
@@ -146,37 +150,16 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
   function addAvatar(){
     if(procedural||typeof document==='undefined'||document.baseURI==='about:blank')return;
     return loadHeroModel().then(source=>{
-      const visual=cloneSkeleton(source),garments={tops:[],bottoms:[],shoes:[],wraps:[],insignia:[]},travelerLayers=[];
+      const visual=cloneSkeleton(source);
+      const suit=sunburstMaterial('Suit'),palette=sunburstMaterial('Sunburst'),skinHands=sunburstMaterial('Hands');
       visual.traverse(o=>{
         if(!o.isMesh)return;
-        if(/^HeroReference(Harness|HipPanels|MapleShoulder|MapleBracer|MapleGreaves)/.test(o.name))travelerLayers.push(o);
-        if(o.name.toLowerCase()==='icosphere'||!o.material){o.visible=false;return;}
-        o.castShadow=true;o.receiveShadow=true;
-        o.material=Array.isArray(o.material)?o.material.map(litCharacterMaterial):litCharacterMaterial(o.material);
-        for(const m of Array.isArray(o.material)?o.material:[o.material]){
-          const n=m.name.toLowerCase();
-          if(!n.startsWith('hero maple pbr')){
-            m.roughness=/skin/.test(n)?.64:/metal|silver|buckle/.test(n)?.38:/shoes|leather/.test(n)?.76:.9;
-            if(/metal|silver|buckle/.test(n))m.metalness=.55;
-          }
-          if(!/eye|mouth|brow/.test(n))sculptedSurface(m,{fabric:!m.normalMap&&/tops|bottoms|cloth|wrap|fabric/.test(n),rim:/skin/.test(n)?.025:.055});
-          if(n.includes('face_00_skin'))m.color.set('#dfb99e');
-          if(n.includes('tops'))garments.tops.push(m);else if(n.includes('bottoms'))garments.bottoms.push(m);else if(n.includes('shoes'))garments.shoes.push(m);else if(n.includes('crimson wrap'))garments.wraps.push(m);else if(n.includes('warm stitch'))garments.insignia.push(m);
-        }
+        o.castShadow=o.receiveShadow=true;
+        o.material=o.name==='Suit'?suit:o.name==='Hands'?skinHands:o.name==='Blink'?new T.MeshBasicMaterial({name:'Eyes',side:T.DoubleSide,vertexColors:true,toneMapped:false}):palette;
       });
-      visual.getObjectByName('Icosphere')?.removeFromParent();
-      // A solid cloth mask keeps the pale mouth/cheek texture from reading as
-      // a white stripe at the small size used by the training portrait.
       const faceBone=visual.getObjectByName('J_Bip_C_Head');
       if(faceBone){
-        faceAnchor=new T.Object3D();visual.updateMatrixWorld(true);faceAnchor.position.copy(faceBone.worldToLocal(visual.localToWorld(new T.Vector3(0,1.613,.058))));faceBone.add(faceAnchor);
-      }
-      if(faceBone&&!visual.userData.heroReference?.integratedMask){
-        const maskGeometry=new T.BufferGeometry();
-        maskGeometry.setAttribute('position',new T.Float32BufferAttribute([-.096,1.592,.045,0,1.589,.097,.096,1.592,.045,-.078,1.526,.027,0,1.522,.079,.078,1.526,.027,-.099,1.58,-.018,-.084,1.528,-.019,.099,1.58,-.018,.084,1.528,-.019],3));
-        maskGeometry.setIndex([0,3,1,1,3,4,1,4,2,2,4,5,6,7,0,0,7,3,2,5,8,8,5,9]);
-        visual.updateMatrixWorld(true);maskGeometry.applyMatrix4(faceBone.matrixWorld.clone().invert().multiply(visual.matrixWorld));maskGeometry.computeVertexNormals();
-        const faceMask=new T.Mesh(maskGeometry,new T.MeshStandardMaterial({color:'#24242b',roughness:1,side:T.DoubleSide}));faceMask.name='hero-cloth-face-mask';faceBone.add(faceMask);
+        faceAnchor=new T.Object3D();visual.updateMatrixWorld(true);faceAnchor.position.copy(faceBone.worldToLocal(visual.localToWorld(new T.Vector3(0,1.635,.081))));faceBone.add(faceAnchor);
       }
       const bounds=new T.Box3().setFromObject(visual),size=bounds.getSize(new T.Vector3());
       if(!Number.isFinite(size.y)||size.y<.5)throw new Error('GLB model has no usable humanoid height');
@@ -191,32 +174,38 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
         [1,2,3].map(j=>bind(visual.getObjectByName('J_Bip_'+side+'_'+name+j)))));
       visual.traverse(o=>{if(o.morphTargetDictionary?.Fcl_EYE_Close!==undefined)eyeMeshes.push(o);if(o.morphTargetDictionary?.MapleFlutter!==undefined)clothMeshes.push(o);});setEyeOpening(eyeOpening);
       root.add(visual);body.visible=false;root.userData.referenceAppearance=true;outlineMeshes(visual);
-      // The armor is fitted to a standing character, rather than the source T-pose.
-      for(let i=0;i<2;i++)avatarArm(i,.06,0,.16,REST_ARM_OPEN);
+      // Capture the bind pose before rotating either arm. Equipment is authored
+      // in standing coordinates with its local -Y pointing down the limb.
       root.updateMatrixWorld(true);
-      const anchor=(parent,name)=>{const g=new T.Group();g.name=name;parent.add(g);if(parent!==root)g.scale.setScalar(1/scale);return g;};
-      // Keep the authored standing fit, then let the actual joints carry each plate.
-      const armorBodyAnchor=anchor(root,'avatar-armor-body');armorBodyAnchor.position.y=.18;(bones.chest||bones.spine||bones.hips||visual).attach(armorBodyAnchor);
-      const avatarShoulders=[-1,1].map((side,i)=>{const joint=bones.arms[side<0?1:0]||bones.chest||visual,g=anchor(root,`avatar-armor-shoulder-${i}`),jointPosition=root.worldToLocal(joint.getWorldPosition(new T.Vector3()));g.position.set(side*.32,2.32,jointPosition.z);joint.attach(g);return g;});
-      avatarArmorAnchors={body:armorBodyAnchor,shoulders:avatarShoulders,bracers:bones.elbows.map((bone,i)=>anchor(bone||visual,`avatar-armor-bracer-${i}`)),shins:bones.knees.map((bone,i)=>anchor(bone||visual,`avatar-armor-shin-${i}`)),hips:bones.legs.map((bone,i)=>anchor(bone||visual,`avatar-armor-hip-${i}`))};
-      if(bones.hips){
-        root.add(pouchAnchor);pouchAnchor.position.copy(root.worldToLocal(bones.hips.getWorldPosition(new T.Vector3()))).add(new T.Vector3(-.34,.02,-.06));pouchAnchor.rotation.set(0,-Math.PI/2,0);pouchAnchor.scale.setScalar(1);bones.hips.attach(pouchAnchor);
+      function socket(joint,name,side=0,origin=false){
+        const g=armorAnchor(root,'avatar-armor-'+name);
+        if(origin)g.position.y=visual.position.y;
+        else g.position.copy(root.worldToLocal(joint.getWorldPosition(new T.Vector3())));
+        g.rotation.z=side*Math.PI/2;
+        g.scale.setScalar(scale/1.585);
+        joint.attach(g);return g;
+      }
+      avatarArmorAnchors={
+        body:socket(bones.chest,'body',0,true),
+        shoulders:[socket(bones.arms[1],'shoulder-0',-1),socket(bones.arms[0],'shoulder-1',1)],
+        bracers:bones.elbows.map((b,i)=>socket(b,'bracer-'+i,i===0?1:-1)),
+        shins:bones.knees.map((b,i)=>socket(b,'shin-'+i)),
+        hips:bones.legs.map((b,i)=>socket(b,'hip-'+i))
+      };
+      if(bones.legs[1]){
+        root.add(pouchAnchor);pouchAnchor.position.copy(root.worldToLocal(bones.legs[1].getWorldPosition(new T.Vector3()))).add(new T.Vector3(-.136,-.235,0));pouchAnchor.rotation.set(0,-Math.PI/2,0);pouchAnchor.scale.setScalar(.88);bones.legs[1].attach(pouchAnchor);
       }
       avatarWardrobe=createArmorWardrobe(avatarArmorAnchors);
       avatarOutfit={apply(state,armor){
-        for(const m of garments.tops)m.color.set(state?.hero?.coat||'#29272d');
-        for(const m of garments.bottoms)m.color.set(state?.hero?.coat||'#29272d').multiplyScalar(.78);
-        for(const m of garments.shoes)m.color.set('#181a20');
-        for(const m of garments.wraps)m.color.set(armor?.elite?'#c4a574':'#71313a');
-        // These traveler layers occupy the same space as equipped armor.
-        // Keep the collar, gloves, belt and boots with every armor set.
-        for(const o of travelerLayers)o.visible=armor?.id==='traveler';
+        suit.userData.equipped.value=armor.id==='traveler'?0:1;
+        suit.userData.dye.value.set(armor.color||'#ffffff').multiplyScalar(.32);
+        skinHands.color.set(state?.armguard?.gloves?'#323448':'#ffffff');
       }};
       avatarOutfit.apply(lastEquipmentState,{id:'traveler'});
       gearKey='';setEquipment(lastEquipmentState);return true;
     }).catch(error=>{console.warn('Could not load hero GLB:',error);return false;});
   }
-  setEquipment();const ready=trackCharacterLoad(root,procedural?'procedural':'hero-ninja-reference.glb',(addAvatar()||Promise.resolve(procedural)).then(loaded=>{if(loaded)update(0,false,null,0);return loaded;})),motion=createCharacterMotion();let stride=0,localX=0,localZ=0,sprintBlend=0,airborne=false,airVerticalSpeed=0;
+  setEquipment();const ready=trackCharacterLoad(root,procedural?'procedural':'hero-sunburst.glb',(addAvatar()||Promise.resolve(procedural)).then(loaded=>{if(loaded)update(0,false,null,0);return loaded;})),motion=createCharacterMotion();let stride=0,localX=0,localZ=0,sprintBlend=0,airborne=false,airVerticalSpeed=0;
   function setAirborne(value,verticalSpeed=0){airborne=!!value;airVerticalSpeed=verticalSpeed||0;}
   function avatarArm(i,pitch,spread,flex,clearance=0){
     const entry=avatarPose?.arms[i];if(!entry)return;
@@ -291,8 +280,8 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
     if(avatarPose){
       const rotation=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z));
       for(let i=0;i<2;i++){
-        avatarArm(i,regularAir?-.6:arms[i].pivot.rotation.x,regularAir?(i===0?.22:-.22):arms[i].pivot.rotation.z,regularAir?.35:-arms[i].elbow.rotation.x,regularAir?0:REST_ARM_OPEN);
-        const step=gait.legs[i];avatarLeg(i,regularAir?-.3:legs[i].pivot.rotation.x,regularAir?(airVerticalSpeed>0?.48:.62):legs[i].knee.rotation.x,regularAir?-.22:legs[i].foot.rotation.x,airborne?0:step.side);
+        avatarArm(i,regularAir?-.6:arms[i].pivot.rotation.x,regularAir?(i===0?.22:-.22):arms[i].pivot.rotation.z,regularAir?.35:-arms[i].elbow.rotation.x,regularAir?0:REST_ARM_OPEN+.17*(1-weight)*(1-combatWeight));
+        const step=gait.legs[i];avatarLeg(i,regularAir?-.3:legs[i].pivot.rotation.x,regularAir?(airVerticalSpeed>0?.48:.62):legs[i].knee.rotation.x,regularAir?-.22:legs[i].foot.rotation.x,airborne?0:step.side+(i===0?1:-1)*.055*(1-weight)*(1-combatWeight));
       }
       if(avatarPose.hips){
         const hips=avatarPose.hips;
@@ -338,6 +327,12 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
       if(combat?.sword)avatarPose.fingers[1].forEach((chain,f)=>chain.forEach((joint,j)=>{
         if(joint)joint.bone.quaternion.multiply(jointRotation.setFromEuler(jointAngles.set(0,0,(f===4?.32:1.0-j*.18)*combatWeight)));
       }));
+      // Relax the wrists at rest and release the twist before a seal or sword grip.
+      if(!sign&&!combat?.sword)avatarPose.hands.forEach(wrist=>{
+        if(!wrist)return;
+        const roll=.82*(1-weight)*(1-combatWeight);
+        wrist.bone.quaternion.copy(wrist.base).multiply(jointRotation.setFromEuler(jointAngles.set(roll,0,0)));
+      });
       posedFingers=!!sign||!!combat?.sword;
     }
   }

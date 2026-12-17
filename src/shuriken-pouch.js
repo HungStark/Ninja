@@ -4,8 +4,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 export function createShurikenPouch(bag){
   const root=new T.Group();root.name='shuriken-pouch';root.userData.item=bag.id;root.userData.capacity=bag.capacity;
   const size=bag.capacity>=50?1.3:bag.capacity>=30?1.2:bag.capacity>=20?1.1:1;root.scale.setScalar(.72*size);
-  const leather=new T.MeshStandardMaterial({color:'#66513e',roughness:.95,flatShading:true});
-  const dark=new T.MeshStandardMaterial({color:'#3f342c',roughness:.95,flatShading:true});
+  const leather=new T.MeshStandardMaterial({color:'#343342',roughness:.95,flatShading:true});
+  const dark=new T.MeshStandardMaterial({color:'#20202f',roughness:.95,flatShading:true});
   const trim=new T.MeshStandardMaterial({color:'#b1a084',roughness:.55,metalness:.35});
   const parts=new Map();
   const box=(material,x,y,z,w,h,d)=>{const geometry=new T.BoxGeometry(w,h,d);geometry.translate(x,y,z);if(!parts.has(material))parts.set(material,[]);parts.get(material).push(geometry);};

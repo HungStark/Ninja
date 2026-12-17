@@ -17,9 +17,12 @@ function picture(kind,item){
     const group=(x=0,y=0)=>{const g=new T.Group();g.position.set(x,y,0);root.add(g);return g;};
     const anchors={body:group(),shoulders:[group(-.36,2.04),group(.36,2.04)],bracers:[group(-.38,1.58),group(.38,1.58)],hips:[group(-.175,1.21),group(.175,1.21)],shins:[group(-.175,.71),group(.175,.71)]};
     if(item.id==='traveler'){
-      const cloth=new T.MeshStandardMaterial({color:'#29252c',roughness:.85}),red=new T.MeshStandardMaterial({color:'#762936'});
-      const vest=new T.Mesh(new T.CylinderGeometry(.32,.27,.78,8),cloth);vest.position.y=1.75;vest.scale.z=.76;root.add(vest);
-      const sash=new T.Mesh(new T.BoxGeometry(.09,.83,.04),red);sash.position.set(0,1.75,.26);sash.rotation.z=.48;root.add(sash);
+      const cloth=new T.MeshStandardMaterial({color:'#353442',roughness:.85});
+      const orange=new T.MeshStandardMaterial({color:'#ff792c'});
+      for(const [r,h,y,material] of [[.30,.52,1.62,orange],[.32,.26,2.01,cloth],[.16,.15,2.20,cloth],[.28,.08,1.34,cloth]]){
+        const panel=new T.Mesh(new T.CylinderGeometry(r,r,h,16),material);panel.position.y=y;panel.scale.z=.76;root.add(panel);
+      }
+      const zip=new T.Mesh(new T.BoxGeometry(.05,.83,.04),cloth);zip.position.set(0,1.73,.23);root.add(zip);
     }else createArmorWardrobe(anchors).build(item);
     anchors.bracers.forEach(g=>g.visible=false);anchors.shins.forEach(g=>g.visible=false);
     root.rotation.y=-.3;camera.position.set(0,1.76,5);camera.lookAt(0,1.76,0);camera.zoom=1.06;

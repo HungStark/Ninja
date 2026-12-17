@@ -1,3 +1,4 @@
+import {equipForge} from './sunburst.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {buildMythicArmor} from './mythic-armor.js';
@@ -8,7 +9,10 @@ export function createArmorWardrobe(anchors){
   const material=(color,metal=false)=>{const key=color+metal;if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({color,roughness:metal?.4:.92,metalness:metal?.55:.03,flatShading:true}));return materials.get(key);};
   function clear(){for(const root of all){root.traverse(o=>o.geometry?.dispose());root.clear();root.userData.parts=[];}}
   function build(armor){
-    clear();const region=armor.mythic?'mythic':armor.village||'nameless',elite=!!armor.elite,body=anchors.body;
+    clear();
+    const assembled=equipForge(armor,anchors);
+    if(assembled)return assembled;
+    const region=armor.mythic?'mythic':armor.village||'nameless',elite=!!armor.elite,body=anchors.body;
     const plate=material(armor.color,true),shadow=material(new T.Color(armor.color).multiplyScalar(.54).getStyle(),true),cloth=material(new T.Color(armor.color).multiplyScalar(.7).getStyle()),trim=material(elite?'#cbb17c':'#a9aaa0',true),leather=material('#382e2d'),black=material('#211e27');
     const add=(parent,geometry,mat,x=0,y=0,z=0,name='plate')=>{const o=new T.Mesh(geometry,mat);o.position.set(x,y,z);o.name=name;o.castShadow=o.receiveShadow=true;parent.add(o);return o;};
     const box=(p,m,x,y,z,w,h,d,name)=>add(p,new T.BoxGeometry(w,h,d),m,x,y,z,name);

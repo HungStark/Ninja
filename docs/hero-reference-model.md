@@ -1,6 +1,35 @@
-# Reference-inspired hero
+# Sunburst hero and village armor
 
-The game loads `assets/hero-ninja-reference.glb`. This is a standalone GLB with
+The game loads `assets/hero-sunburst.glb`. The first scene contains the skinned
+hero with a 113-joint rig and blink morph. The second scene supplies six
+templates per set. The runtime mirrors the placement of hip plates, greaves
+and wrist guards and equips the bag separately on the right thigh.
+Legacy equipment shares its village and tier's visual style.
+
+Open `assets/hero-sunburst.blend` in Blender 5.2. Scene 01 holds the character,
+and scene 02 arranges 21 equipment collections in three rows. Enable viewport
+overlays to see the rig. Linked copies share their mesh. The studio is for
+editing and inspection. The build below regenerates it from the game asset,
+so save personal edits under another file name.
+
+Run from the repository root using Blender 5.2 and Node.js.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python tools/blender-sunburst.py
+blender --background --factory-startup --python-exit-code 1 --python tools/studio-sunburst.py
+node tools/build-portraits.mjs --hero
+node tools/build.mjs
+node tests/sunburst-core.mjs
+node tests/hero-equipment-motion-browser.cjs
+node tools/preview-hero-reference.cjs sunburst
+```
+
+The preview writes hero.png, wardrobe.png and motion examples to
+`test-results/hero-reference/sunburst/`.
+
+## Archived Maple model
+
+The previous asset was `assets/hero-ninja-reference.glb`. This is a standalone GLB with
 embedded textures, a skinned outfit and the existing 113-joint humanoid rig.
 `hero-ninja.glb` and `hero-ninja-simple.glb` remain available as source assets.
 
