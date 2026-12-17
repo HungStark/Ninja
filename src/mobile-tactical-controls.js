@@ -6,7 +6,7 @@ import {SHURIKEN_TYPES} from './equipment.js';
 const icon=content=>`<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${content}</svg>`;
 const scroll=icon('<path d="M8 6h17a3 3 0 0 1 3 3v2h-5m-1 15H7a3 3 0 0 1-3-3v-2h14v2a3 3 0 0 0 6 0V9a3 3 0 0 1 1-3M8 21V6a3 3 0 0 1 2-1M12 11h8m-8 5h6"/>');
 const potion=icon('<path d="M12 4h8v4h-8zm1 4v4a9 9 0 1 0 6 0V8"/><path d="M9 19q3-2 7 0t7 0a7 7 0 1 1-14 0" fill="#f47361" stroke="none"/><path d="M16 18v6m-3-3h6" stroke="#fff"/>');
-const sword='<img src="assets/ui/attack-button.png" alt="" draggable="false">';
+const knifeHand=icon('<g transform="rotate(-40 16 16)"><path d="M10 29v-5l-4-8q-1-3 1-3l4 4V6a1.5 1.5 0 0 1 3 0v8V4a1.5 1.5 0 0 1 3 0v10-9a1.5 1.5 0 0 1 3 0v10-6a1.5 1.5 0 0 1 3 0v10l-2 5v5" fill="currentColor" fill-opacity=".24" stroke-width="1.5"/></g><path d="M3 24Q16 23 29 7M12 26q9-3 15-11"/>');
 const keys=letters=>[...letters].map(k=>`<button data-seal="${k}">${k.toUpperCase()}</button>`).join('');
 const meter=(type,label)=>`<div class="tactical-meter ${type}"><b>${label}</b><i></i><span></span></div>`;
 
@@ -162,9 +162,9 @@ export function setupMobileTacticalControls({getState,move,cast,dash,seal,clear,
     const art=ready?.id||(s.charges?'sword':'shuriken');
     if(art!==attackKey){
       attackKey=art;attack.dataset.action=art;
-      attack.querySelector('span').innerHTML=ready?spellImage(ready):s.charges?sword:shuriken;
+      attack.querySelector('span').innerHTML=ready?spellImage(ready):s.charges?knifeHand:shuriken;
       attack.style.setProperty('--aura',ready?.color||'#e9bc76');
-      attack.setAttribute('aria-label',ready?.name||(s.charges?'Chém kiếm':'Ném phi tiêu'));
+      attack.setAttribute('aria-label',ready?.name||(s.charges?'Chém bằng tay':'Ném phi tiêu'));
     }
     attack.querySelector('small').textContent=ready?(s.cooldown>.01?s.cooldown.toFixed(1)+'s':ready.cost+' MP'):s.charges||'';
     attack.disabled=!s.canAttack;

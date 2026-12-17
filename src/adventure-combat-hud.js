@@ -37,7 +37,7 @@ export function createAdventureCombatHud({onLoadout,onDash,onHeal,onAttack,onSea
     dash.disabled=!s.canDash;setText(dash.lastElementChild,s.dashCooldown>0?s.dashCooldown.toFixed(1)+'s':'');
     loadout.hidden=s.battle;attack.hidden=!s.enabled;attack.disabled=!s.canAttack;
     attack.querySelector('kbd').hidden=s.touch&&!s.ready;
-    setText(attack.lastElementChild,s.ready?'Thi triển':s.swordCharges?'Chém kiếm':'Phi tiêu');
+    setText(attack.lastElementChild,s.ready?'Thi triển':s.swordCharges?'Chém bằng tay':'Phi tiêu');
     const swordBuff=s.swordCharges?'Kiếm khí × '+s.swordCharges:'';
     setText(combo,s.sequence.join('  ')||swordBuff);message.hidden=!s.message;setText(message,s.message||'');
     const ids=s.spells.map(spell=>spell.id).join('|');

@@ -10,7 +10,7 @@ const polar=(p,r,a,y=0)=>[p[0]+Math.sin(a)*r,p[1]+y,p[2]+Math.cos(a)*r];
 const schedules={'fire-volley':4,'fire-lance':1.2,'water-lance':.5,'lightning-volley':2,'lightning-thunder':6,'wind-barrier':5,'wood-barrier':8};
 
 
-export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fireOrb,releaseDragon,swordWave,strike,heading,splash=()=>{},flightRange=()=>30,flightPoint=(owner,p)=>p,arenaRange=base=>base}){
+export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,hit,fireOrb,releaseDragon,swordWave,strike,heading,splash=()=>{},flightRange=()=>30,flightPoint=(owner,p)=>p,arenaRange=base=>base}){
   const active=[],edges=new Map(),reusable=new Map();
   const bolts=[];
   const ringGeometry=new T.TorusGeometry(1,.045,5,32);
@@ -212,6 +212,8 @@ export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fi
     const point=marked?.pos||effect.point,y=ground(point[0],point[2]);
     effect.cloudPoint=point;
     effect.root.position.set(point[0],y+6.7,point[2]);
+    const gust=wind?.contact(effect.owner,effect.root.position.toArray(),point,.1);
+    if(gust)wind.deflect(gust);
     const vertices=Array.from({length:10},(_,i)=>new T.Vector3(
       i&&i<9?Math.sin(i*4.1)*.28:0,6.7*(1-i/9),i&&i<9?Math.cos(i*3.7)*.27:0));
     const path=new T.CurvePath();
@@ -219,7 +221,12 @@ export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fi
     const flash=new T.Mesh(new T.TubeGeometry(path,27,.10,5,false),
       new T.MeshBasicMaterial({color:'#e9dbff',transparent:true,depthWrite:false,toneMapped:false}));
     flash.name='thunder-strike-bolt';flash.position.set(point[0],y,point[2]);
-    scene.add(flash);bolts.push({flash,life:.22});strike([point[0],y,point[2]]);
+    scene.add(flash);bolts.push({flash,life:.22});
+    if(gust){
+      flash.position.y=gust.point[1];
+      return;
+    }
+    strike([point[0],y,point[2]]);
     if(marked)hit(effect,marked,effect.spell.damage);
     else{
       for(const victim of radiusTargets(effect,[point[0],y+1.25,point[2]],effect.spell.blastRadius))hit(effect,victim,effect.spell.damage);
@@ -229,6 +236,24 @@ export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fi
     bolt.flash.removeFromParent();bolt.flash.geometry.dispose();bolt.flash.material.dispose();
     bolts.splice(bolts.indexOf(bolt),1);
   }
+  function repelWaterOrb(effect,oldAge){
+    const {point,origin,flight,arc,age}=effect;
+    const at=time=>{
+      const t=Math.min(1,time/flight);
+      return origin.map((x,i)=>x+(point[i]-x)*t+(i===1?4*arc*t*(1-t):0));
+    };
+    const gust=wind.contact(effect.owner,at(oldAge),at(age),.36,effect);
+    if(!gust)return;
+    wind.deflect(gust,effect);
+    effect.owner=gust.s.owner;
+    effect.origin=gust.point;
+    effect.point=[origin[0],ground(origin[0],origin[2])+.05,origin[2]];
+    const elapsed=oldAge+(Math.min(age,flight)-oldAge)*gust.t;
+    effect.age=age-elapsed;
+    effect.flight=Math.max(.1,elapsed);
+    effect.arc=arc*(elapsed/flight)**2;
+    effect.lifetime=effect.flight+schedules['water-lance'];
+  }
   function advance(dt){
     for(const bolt of [...bolts]){bolt.life-=dt;if(bolt.life<=0)clearBolt(bolt);else bolt.flash.material.opacity=bolt.life/.22;}
     for(const effect of [...active]){
@@ -236,7 +261,10 @@ export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fi
       const id=effect.spell.id,oldAge=effect.age;
       effect.age=Math.min(effect.lifetime,effect.age+dt);
       if(id==='lightning-volley')fly(effect,oldAge);
-      if(id==='water-lance'&&oldAge<effect.flight&&effect.age>=effect.flight)splash(effect.point);
+      if(id==='water-lance'&&oldAge<effect.flight){
+        if(wind?.spirits.length)repelWaterOrb(effect,oldAge);
+        if(effect.age>=effect.flight)splash(effect.point);
+      }
       updateVisual(effect,actor);
       if(id==='fire-volley'&&effect.launched<3&&effect.age>=effect.nextOrb){
         const victim=radiusTargets(effect,actor.pos,arenaRange(12))[0];

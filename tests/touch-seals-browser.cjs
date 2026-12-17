@@ -95,6 +95,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spa
     await page.selectOption('#combatView','third-person');
     await tap('#tacticalCloseSettings');await advance(.05);
     await snap('third');
+    const size=(await state()).combatSize;
+    assert.deepEqual(size.playerScale,[1,1,1]);assert.deepEqual(size.enemyScale,[1,1,1]);
     assert.ok((await state()).playerAvatar.visible&&!(await state()).handsVisible);
     if(road){
       await page.evaluate(()=>__AN_HOA__.setHealth('player',50));await advance(.02);

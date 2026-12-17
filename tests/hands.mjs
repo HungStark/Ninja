@@ -116,14 +116,32 @@ for(const [index,age] of [.15,.175,.252].entries()){
   const swing={index,age,serial:index+1};
   tick(.03,-1,swing);
   const blade=right.palm.getObjectByName('hero-drawn-sword');
-  assert.ok(blade.visible);
+  assert.equal(blade,undefined);
   assert.ok(right.pivot.quaternion.angleTo(right.pivot.quaternion.clone().identity())<.451);
-  assert.ok(right.joints.index_1.rotation.x< -1);
+  for(const name of ['index','middle','ring','little'])assert.ok(Math.abs(right.joints[name+'_1'].rotation.x)<.04);
   const start=right.wrapper.position.clone();
   rig.seal(2);tick(.016,2,swing);
-  assert.ok(!blade.visible,'A new seal takes priority over sword recovery');
+  assert.ok(!rig.holdingShuriken());
   assert.ok(start.distanceTo(right.wrapper.position)<.03);
   tick(.134,2);assert.ok(Math.abs(right.wrapper.position.x-.08)<.001);
   tick(.5);
 }
-console.log('PASS: first-person casts, shuriken release, rigid sleeves, wrist limits, grip and seal interrupts.');
+console.log('PASS: first-person casts, shuriken release, rigid sleeves, wrist limits, open-hand cuts and seal interrupts.');
+
+const edge=right.joints.middle_2.getObjectByName('wind-fingertip-blade');
+assert.ok(edge&&!edge.visible);
+const glowSkin=right.wrapper.getObjectByName('hand_skin').material;
+const leftSkin=rig.hands[0].wrapper.getObjectByName('hand_skin').material;
+assert.notEqual(glowSkin,leftSkin);
+assert.equal(glowSkin.color,leftSkin.color,'Keep glove dye in sync');
+const shader={uniforms:{},vertexShader:'',fragmentShader:''};
+glowSkin.onBeforeCompile(shader);
+for(const [pose,power,cut] of [[-1,1,null],[2,1,null],[-1,1,{index:0,age:.15,serial:44}],[-1,0,null]]){
+  rig.update(.2,1,pose,false,false,0,false,cut,power);
+  assert.equal(edge.visible,power>0);
+  assert.equal(shader.uniforms.windPower.value,power*(pose<0?1:.55));
+  if(!power)continue;
+  assert.ok(Math.abs(edge.material.uniforms.reach.value-(pose<0?1:.22))<1e-5);
+  assert.ok(edge.getWorldPosition(edge.position.clone()).distanceTo(right.joints.middle_2.getWorldPosition(edge.position.clone()))<.03);
+}
+console.log('PASS wind blade stays attached through seals and cuts and vanishes on discharge.');

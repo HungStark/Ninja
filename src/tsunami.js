@@ -1,6 +1,6 @@
 import {actorHitRadius} from './combat-size.js';
 // Snow and living gardens survive; shadow clones are swept behind the opponent.
-export function sweepTsunami(wave,start,end,{actors,walls,fields,dark,wind,light,earth,nature,intersectsWave,destroyClones=false}){
+export function sweepTsunami(wave,start,end,{actors,walls,fields,dark,light,earth,nature,intersectsWave,destroyClones=false}){
   const touches=(p,r=0,q=p)=>intersectsWave(p,q,start,end,wave.normal,wave.width,wave.height,r,wave.depth);
   const carry=(element,style,owner,color)=>{wave.carried.push({element,style,owner,color});if(wave.carried.length>24)wave.carried.shift();};
   for(const actor of actors)if(actor.owner!==wave.owner&&touches(actor.pos,actorHitRadius(actor))){
@@ -19,7 +19,6 @@ export function sweepTsunami(wave,start,end,{actors,walls,fields,dark,wind,light
     }
   }
   for(const b of [...dark.bindings]){const p=b.elephant.getWorldPosition(b.elephant.position.clone()).toArray();if(touches(p,1)){carry('dark','elephant',b.owner,'#645375');dark.releaseBinding(b);}}
-  for(const s of [...wind.spirits])if(touches(s.root.position.toArray(),.8)){carry('wind','spirit',s.owner,'#9fe9ce');s.root.removeFromParent();wind.spirits.splice(wind.spirits.indexOf(s),1);}
   for(const o of [...light.optics])if(touches(o.center,o.radius)){carry('light',o.kind,o.owner,'#fff2bd');light.remove(light.optics,o);}
   for(const p of [...light.pulses])if(!p.ticks&&touches(p.pos,.1)){carry('light','laser',p.owner,'#fff2bd');light.remove(light.pulses,p);}
   for(let i=fields.length-1;i>=0;i--)if(touches(fields[i].p,fields[i].radius)){carry('lightning','field',fields[i].owner,'#c6a2ff');fields.splice(i,1);}

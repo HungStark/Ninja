@@ -1,3 +1,4 @@
+import {firstWindContact,cancelWind} from './wind-current.js';
 import {actorHitRadius} from './combat-size.js';
 import {crossWalls} from './combat.js';
 import * as T from 'three';
@@ -97,16 +98,24 @@ export class NatureArts {
     }
     return null;
   }
-  intercept(shot,damageScale=()=>1){
+  intercept(shot,damageScale=()=>1,spirits=[]){
     const start=shot.old||shot.p,end=shot.p;if(!start||!end)return false;
     if(shot.style==='tsunami'){
       if(shot.phase!=='flying'||shot.life<=0||shot.consumedByDefense)return false;
+      const gust=firstWindContact(spirits,shot.owner,start,end,0,shot);
       const contacts=this.balls.filter(b=>b.owner!==shot.owner&&b.phase==='rolling').map(ball=>({ball,time:waveContactTime(shot,start,end,ball.p,ball.p,ball.spell.radius)})).filter(c=>c.time!==null).sort((a,b)=>a.time-b.time);
       for(const {ball,time} of contacts){
+        // Earlier snowball contacts still subtract damage normally.
+        if(gust&&gust.t<=time)break;
         const result=cancelSpellDamage(shot,ball,damageScale);if(result.bDestroyed)this.shatter(ball);
         if(result.aDestroyed){shot.p=start.map((v,i)=>v+(end[i]-v)*time);shot.life=0;shot.consumedByDefense=true;return true;}
       }
-      return false;
+      if(!gust)return false;
+      cancelWind(gust.s,spirits);
+      // Keep only the sinking visual. No swept volume or subsequent hits.
+      shot.p=gust.point;shot.v=[0,0,0];shot.damage=shot.motionSpeed=0;
+      shot.phase=shot.introStage='sinking';shot.sinkAge=0;
+      return true;
     }
     const delta=sub(end,start),a=delta.reduce((n,v)=>n+v*v,0);let first=null;
     for(const b of this.balls){
@@ -135,9 +144,9 @@ export class NatureArts {
     const fragments=Array.from({length:48},(_,i)=>{const a=i*2.399,y=hash(i+98)*2-1,r=Math.sqrt(1-y*y),axis=[Math.cos(a)*r,y,Math.sin(a)*r];return {origin:mul(axis,ball.spell.radius*.6),v:add(mul(axis,3+hash(i+43)*5),[0,2,0]),scale:.15+hash(i+52)*.5};});
     this.snowBursts.push({owner:ball.owner,root,material,chunks,fragments,age:0,life:1.2});this.removeBall(ball);
   }
-  advance(dt,actors,setPosition=()=>{},walls=[],impact,onWallHit=()=>{},intercept=null,sweep=null){
+  advance(dt,actors,setPosition=()=>{},walls=[],impact,onWallHit=()=>{},intercept=null,sweep=null,spirits=[]){
     if(dt<=0)return null;this.time+=dt;
-    this.wood.advance(dt,actors,walls,impact);
+    this.wood.advance(dt,actors,walls,impact,spirits);
     const windyTime=Math.max(0,...this.blizzards.map(b=>Math.min(dt,b.life)));this.snowfallTime+=dt+windyTime*.8;this.snowWindTime+=windyTime*1.1;
     for(const s of this.snow){const boost=this.blizzard(s.owner),boostedTime=boost?Math.min(dt,boost.life):0;s.age+=dt;s.amount=Math.min(s.spell.snowTime,s.amount+dt+boostedTime*((boost?.multiplier??1)-1));if(s.region)s.region.density=clamp(s.amount/s.spell.snowTime);}
     this.pruneDomains(walls);
@@ -166,6 +175,8 @@ export class NatureArts {
         if(!first||t<first.t)first={victim,t};
       }
       const attack={owner:b.owner,element:'ice',style:'snowball',old:before,p:first?add(before,mul(delta,first.t)):[...b.p],size:b.spell.radius,damage:b.damage,color:b.spell.color,unreflectable:true,unstoppable:true,ignoreShield:true,v:[...b.axis]};
+      const gust=firstWindContact(spirits,b.owner,before,attack.p,b.spell.radius);
+      if(gust)attack.p=gust.point;
       const blocked=crossWalls(attack,walls,this.intersect,(w,p,r)=>{if(r.remaining<=1e-7)b.p=[...p];onWallHit(w,p,r,attack);});
       b.damage=attack.damage;
       if(blocked){this.shatter(b);continue;}
@@ -173,6 +184,10 @@ export class NatureArts {
       b.damage=attack.damage;
       if(b.damage<=1e-7){b.p=[...attack.p];this.shatter(b);continue;}
       if(!attack.unstoppable&&intercept?.(attack)){b.p=[...attack.p];this.shatter(b);continue;}
+      if(gust){
+        cancelWind(gust.s,spirits);
+        b.p=gust.point;this.shatter(b);continue;
+      }
       if(first){
         const {victim,t}=first;b.p=add(before,mul(delta,t));
         const hit={...attack,victimId:victim.id};

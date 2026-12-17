@@ -12,7 +12,8 @@ const basic=(color,opacity=1)=>new T.MeshBasicMaterial({color,opacity,transparen
 
 // Optical objects and ray collisions share the same world geometry.
 export class LightArts {
-  constructor(scene,intersectWall,intersectTerrain=null,spellModels){
+  constructor(scene,intersectWall,intersectTerrain=null,spellModels,wind){
+    this.wind=wind;
     this.spellModels=spellModels;
     this.scene=scene;this.intersectWall=intersectWall;this.optics=[];this.pulses=[];this.flashes=[];this.jacobs=new Map();this.lastPaths=[];this.serial=0;this.reflections=0;this.raycaster=new T.Raycaster();
     this.white=basic('#ffffff');this.gold=basic('#ffdb69');this.soft=basic('#ffe8a5',.24);this.colors=palette.map(c=>basic(c));
@@ -139,11 +140,21 @@ export class LightArts {
         if(hit&&(!event||hit.t<event.t))event=hit;
       }
       if(event)end=event.point;
+      const gust=this.wind?.contact(rayOwner,pos,end,.07,path);
+      if(gust&&!seen.has(gust.s)){
+        end=gust.point;event={gust,point:end,t:dist(pos,end)};
+      }
       const approach={owner:rayOwner,element:'light',style:'lightray',old:pos,p:[...end],size:.07,damage:(baseDamage||0)*power};
       if(intercept?.(approach)){end=[...approach.p];event={snow:true,point:end,t:dist(pos,end)};}
-      path.push({owner:rayOwner,start:[...pos],end:[...end],dir:[...dir],multiplier:power,spectrum,event:event?.o?.kind||(event?.snow?'snow':event?.wall?'wall':event?.terrain?'terrain':null),optic:event?.o,wall:event?.wall});
+      path.push({owner:rayOwner,start:[...pos],end:[...end],dir:[...dir],multiplier:power,spectrum,event:event?.o?.kind||(event?.gust?'wind':event?.snow?'snow':event?.wall?'wall':event?.terrain?'terrain':null),optic:event?.o,wall:event?.wall});
       if(!event||event.terrain||event.snow)break;
       range-=event.t;
+      if(event.gust){
+        seen.add(event.gust.s);
+        if(baseDamage!==null)this.wind.deflect(event.gust,path);
+        rayOwner=event.gust.s.owner;dir=mul(dir,-1);pos=add(end,mul(dir,EPS));range=rayRange;
+        continue;
+      }
       if(event.wall){
         if(baseDamage===null)break;
         const result=absorbDurability(event.wall,baseDamage*power);if(result.remaining<=1e-7)break;
@@ -176,6 +187,7 @@ export class LightArts {
   resolve(p,actors,walls,damage,intercept){
     p.path=this.trace(p.owner,p.pos,p.dir,walls,p.spell.range,p.spell.damage,intercept,p.spell.spectrum);const hitOwners=new Set();
     for(const leg of p.path){
+      if(leg.event==='wind'&&dist(leg.start,leg.end)<EPS)continue;
       for(const victim of actors.filter(a=>a.owner!==leg.owner&&a.fighter.hp>0)){const hitKey=leg.owner+':'+(victim.id||victim.owner);
       if(victim&&!hitOwners.has(hitKey)){const along=dot(sub(victim.pos,leg.start),leg.dir),reach=dist(leg.start,leg.end);
         if(along>=0&&along<=reach&&dist(add(leg.start,mul(leg.dir,along)),victim.pos)<=actorHitRadius(victim,.67)){this.hit(leg.owner,p.spell,leg.multiplier,leg.dir,victim.pos,damage,victim.id);hitOwners.add(hitKey);}}}

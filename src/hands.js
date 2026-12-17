@@ -1,4 +1,5 @@
 import * as T from "three";
+import {createWindBlade} from './wind-blade.js';
 import {SEAL_CYCLE_TIME,sealCycle} from './seal-timing.js';
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -92,6 +93,7 @@ export async function createHands({firstPerson=true}={}) {
     }
   }
   const actions=createHandActions(hands);
+  const windBlade=firstPerson?createWindBlade(hands[1].joints.middle_2,true,hands[1].surfaces):null;
   let lastPose = -1, transitionAge = 1, sealPulse = 0, stride=0;
   const tempQ = new T.Quaternion(), tempE = new T.Euler(), auraMat = new T.MeshBasicMaterial({ color: new T.Color("#ffcc7a").multiplyScalar(1.5), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
   const aura = new T.Mesh(new T.TorusGeometry(0.13, 18e-4, 6, 80), auraMat);
@@ -136,7 +138,7 @@ export async function createHands({firstPerson=true}={}) {
     actions.throwWeapon(weapon);
     lastPose=-2;
   }
-  function update(dt, time, poseIndex, ready, moving, fireIntensity, reducedMotion, swing=null) {
+  function update(dt, time, poseIndex, ready, moving, fireIntensity, reducedMotion, swing=null,windPower=0) {
     if (poseIndex !== lastPose) {
       transitionAge = 0;
       lastPose = poseIndex;
@@ -157,7 +159,10 @@ export async function createHands({firstPerson=true}={}) {
     const idle=pose||reducedMotion?0:close;
     const breath=idle*Math.sin(time*2.15),step=idle*stride*Math.sin(time*9);
     for (const hand of hands) {
-      const { side, wrapper, joints } = hand, p = pose ? pose.p : [.33, -.39, -.76], r = pose ? pose.r : [.10, .10, .47];
+      const {side,wrapper,joints}=hand;
+      const armed=side===1&&!pose&&windPower>0;
+      const p=pose?pose.p:armed?[.40,-.405,-.80]:[.33,-.39,-.76];
+      const r=pose?pose.r:armed?[-.43,-.72,.44]:[.10,.10,.47];
       hand.pivot.quaternion.copy(hand.fromBend).slerp(tempQ.identity(),close);
       const bob=breath*.007+step*side*.015;
       const spreadX = Math.max(0.18, Math.abs(hand.fromPosition.x), p[0] + 0.08);
@@ -171,21 +176,22 @@ export async function createHands({firstPerson=true}={}) {
       tempQ.setFromEuler(tempE);
       wrapper.quaternion.slerpQuaternions(hand.fromRotation, tempQ, close);
       for (const [f, name] of ["index", "middle", "ring", "little"].entries()) {
-        const curl = pose ? pose.curl[f] : .025+f*.012+idle*(.11+f*.045)+breath*.044;
+        const curl = pose ? pose.curl[f] : armed?.01:.025+f*.012+idle*(.11+f*.045)+breath*.044;
         for (let j = 0; j < 3; j++) {
-          tempE.set(-curl * (pose?.curlJoints?.[j] ?? (j === 0 ? 0.6 : 0.85)), 0, j === 0 ? (f - 1.5) * (pose ? pose.spread : 0.018) : 0);
+          tempE.set(-curl * (pose?.curlJoints?.[j] ?? (j === 0 ? 0.6 : 0.85)), 0, j === 0 ? (f - 1.5) * (pose ? pose.spread : armed?.063:0.018) : 0);
           tempQ.setFromEuler(tempE);
           const jointName = name + "_" + j;
           joints[jointName].quaternion.slerpQuaternions(hand.fromJoints[jointName], tempQ, close);
         }
       }
       for (let j = 0; j < 3; j++) {
-        tempE.set(-(pose ? pose.thumb : .04) * (j === 0 ? 0.55 : 0.7), 0, j === 0 ? (pose ? (pose.thumbAngle ?? .92 - pose.thumb * 1.05) : .35) : 0);
+        tempE.set(-(pose ? pose.thumb : armed?.38:.04) * (j === 0 ? 0.55 : 0.7), 0, j === 0 ? (pose ? (pose.thumbAngle ?? .92 - pose.thumb * 1.05) : armed?-.18:.35) : 0);
         tempQ.setFromEuler(tempE);
         joints["thumb_" + j].quaternion.slerpQuaternions(hand.fromJoints["thumb_" + j], tempQ, close);
       }
     }
     actions.update(dt,swing,reducedMotion);
+    windBlade?.update(time,windPower,!!pose&&!swing,reducedMotion);
     handCenter.set(0, 0, 0);
     for (const { wrapper } of hands) {
       palm.set(0, .06, 0).applyQuaternion(wrapper.quaternion).add(wrapper.position);

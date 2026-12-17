@@ -1,3 +1,4 @@
+import {disperseCloud} from './wind-current.js';
 import {actorHitPadding} from './combat-size.js';
 import * as T from 'three';
 import {addSpellModel} from './spell-models.js';
@@ -246,7 +247,7 @@ export class WoodGarden {
       });
     }
   }
-  advance(dt,actors,walls=[],impact){
+  advance(dt,actors,walls=[],impact,spirits=[]){
     if(dt<=0)return;
     for(const g of this.gardens){g.age+=dt;for(const p of g.plants){p.pulse=Math.max(0,p.pulse-dt);p.exhaleTime=Math.max(0,p.exhaleTime-dt);if(p.volleyAge!==undefined)p.volleyAge+=dt;}}
     this.pruneDomains(walls);
@@ -267,7 +268,9 @@ export class WoodGarden {
     for(const c of [...this.clouds]){
       const elapsed=Math.min(dt,c.life);c.age+=elapsed;c.life-=elapsed;c.inside.clear();
       const radius=this.cloudRadius(c);
+      disperseCloud(spirits,c,radius,elapsed);
       for(const actor of actors){
+        if(c.wind&&distance(actor.pos,c.wind.position)<c.wind.range)continue;
         if(actor.owner===c.owner||actor.fighter.hp<=0||c.age<.35||!insideSpellZone(c.region,actor.pos)||distance(actor.pos,c.center)>radius+actorHitPadding(actor)||actor.pos[1]-this.floor(actor.pos[0],actor.pos[2])>c.height)continue;
         c.inside.add(actor.untargetable?actor.id:actor.owner);const key=c.owner+':'+(actor.id||actor.owner),amount=c.damageRate*elapsed,current=exposure.get(key);
         if(!current||current.amount<amount)exposure.set(key,{cloud:c,actor,amount});
@@ -315,6 +318,11 @@ export class WoodGarden {
       for(let i=0;i<count;i++){
         const t=ease((c.age-i*.025)/1.4),a=i*2.399+(reducedMotion?0:c.age*.16),r=radius*Math.sqrt(hash(i+61)),dest=[Math.cos(a)*r,.35+hash(i+9)*(c.height-.4),Math.sin(a)*r];
         const p=add(origin,mul(sub(dest,origin),t)),size=.18+(1+radius*.43)*t;
+        if(c.wind){
+          const dx=c.center[0]+p[0]-c.wind.position[0],dz=c.center[2]+p[2]-c.wind.position[2],d=Math.hypot(dx,dz);
+          const push=Math.max(0,2.2+size-d);
+          p[0]+=push*(d>.001?dx/d:Math.cos(a));p[2]+=push*(d>.001?dz/d:Math.sin(a));
+        }
         this.dummy.position.fromArray(p);if(camera)this.dummy.quaternion.copy(camera.quaternion);else this.dummy.quaternion.identity();this.dummy.scale.set(size*1.5,size,1);this.dummy.updateMatrix();c.puffs.setMatrixAt(i,this.dummy.matrix);
       }
       c.puffs.instanceMatrix.needsUpdate=true;

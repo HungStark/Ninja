@@ -1,7 +1,7 @@
 // Magnetic attraction changes direction, never nominal speed or acceleration age.
 export function aimMagneticShots(shots,actors){
   for(const shot of shots){
-    if(shot.element!=='lightning'||shot.hitTarget)continue;
+    if(shot.element!=='lightning'||shot.hitTarget||shot.windReflected)continue;
     const victim=actors.find(a=>a.owner!==shot.owner);
     if(!victim?.fighter.magneticActive)continue;
     if(shot.style==='thunder'){

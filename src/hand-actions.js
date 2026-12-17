@@ -1,7 +1,6 @@
 import * as T from 'three';
 import {SWORD_SWINGS,smooth} from './sword-combo.js';
 import {createShurikenGeometry} from './shuriken.js';
-import {createSwordVisual} from './sword-visual.js';
 
 // Camera space. Each key is [time, lateral reach, height, depth, pitch,
 // yaw, roll, finger curl, spread, wrist bend]. Mirror lateral reach for
@@ -76,19 +75,19 @@ const offhand=[
   [.58,.5,-.475,-.76,.08,.36,.13,.79,.03,.1],
   [1,.45,-.533,-.73,.13,.21,.21,.68,.035,.04]
 ];
-const low=[-.16,-.325,-.85,-.46,-.52,.98,1,0,-.31];
-const high=[.345,-.064,-.82,.05,-.22,.03,1,0,-.48];
+const low=[-.225,-.344,-.87,-.47,-.44,1,1,0,.26];
+const high=[.315,-.154,-.85,-.12,-.2,.28,1,0,.08];
 const cuts=[
   [[0,.37,-.32,-.71,-.21,-.21,.43,1,0,-.31],
-   [.26,.423,-.213,-.74,-.28,-1.82,-.21,1,0,-.46],
-   [.48,.17,-.185,-.975,-.23,-1.29,.45,1,0,-.36],
-   [.68,-.143,-.241,-.945,-.35,-.46,1.07,1,0,-.3],
+   [.26,.423,-.213,-.74,-.29,-1.09,-.11,1,0,-.18],
+   [.48,.17,-.185,-.975,-.52,-.62,.67,1,0,.22],
+   [.68,-.186,-.256,-.945,-.39,-.46,1.07,1,0,.24],
    [1,...low]],
-  [[0,...low],[.25,-.19,-.386,-.83,-.45,-.81,1.08,1,0,-.18],
+  [[0,...low],[.25,-.255,-.39,-.83,-.46,-.7,1.08,1,0,.24],
    [.48,.097,-.209,-1.01,-.3,-1.08,.37,1,0,-.46],
-   [.7,.402,-.04,-.815,-.05,-.29,.02,1,0,-.54],[1,...high]],
-  [[0,...high],[.26,.304,.069,-.79,.25,-.45,.09,1,0,-.48],
-   [.48,.147,-.16,-1.045,-.58,-1.31,.44,1,0,-.48],
+   [.7,.405,-.121,-.815,-.17,-.38,.08,1,0,-.27],[1,...high]],
+  [[0,...high],[.26,.28,-.035,-.79,-.24,-.75,.1,1,0,-.19],
+   [.48,.12,-.2,-1.045,-.72,-.41,.5,1,0,.11],
    [.66,.144,-.446,-.992,-.52,-1.34,1.42,1,0,-.1],
    [1,.33,-.347,-.767,-.33,-.32,.48,1,0,-.28]]
 ];
@@ -168,7 +167,7 @@ export function createHandActions(hands){
   const angles=new T.Euler(),q=new T.Quaternion(),target=new T.Vector3(),frame=new Float64Array(9);
   const fingers=hands.map(h=>['index','middle','ring','little','thumb'].map(name=>
     [0,1,2].map(j=>h.joints[name+'_'+j])));
-  let current='',elapsed=0,sword=null,previousCut=null,interrupted=null,star=null;
+  let current='',elapsed=0,previousCut=null,interrupted=null,star=null;
   function throwWeapon(weapon){
     if(!star){
       star=new T.Mesh(createShurikenGeometry(),new T.MeshStandardMaterial({roughness:.32,metalness:.45}));
@@ -188,7 +187,6 @@ export function createHandActions(hands){
   function stop(){
     if(previousCut!==null)interrupted=previousCut;
     start('');previousCut=null;
-    if(sword)sword.visible=false;
     if(star)star.visible=false;
   }
   function update(dt,swing,reducedMotion){
@@ -200,23 +198,13 @@ export function createHandActions(hands){
     if(swing){
       if(star)star.visible=false;
       const {index,age}=swing,{duration,contact}=SWORD_SWINGS[index];
-      if(!sword){
-        sword=createSwordVisual();
-        sword.scale.setScalar(.81);
-        sword.position.set(-.006,.069,-.056);
-        sword.rotation.z=Math.PI/2-.16;
-        sword.traverse(o=>o.layers.mask=hands[1].surfaces[0].layers.mask);
-        hands[1].palm.add(sword);
-      }
       if(serial!==previousCut){
         previousCut=serial;
         start('sword');
       }
       phase=age<=contact?.48*age/contact:.48+.52*(age-contact)/(duration-contact);
       weight=(swing.entry||swing.air&&swing.side?1:smooth(age/.057))*smooth((duration-age)/.091);
-      sword.visible=weight>.25;
     }else{
-      if(sword)sword.visible=false;
       if(current==='sword')stop();
       if(!current)return;
       elapsed+=dt;
@@ -227,8 +215,8 @@ export function createHandActions(hands){
       weight=smooth(elapsed/(current==='throw'?.034:.055))*smooth((duration-elapsed)/(current==='throw'?.103:.15));
     }
     for(let i=0;i<2;i++){
-      const h=hands[i],side=h.side,right=i===1,gripping=swing&&right;
-      if(swing)sample(gripping?cuts[swing.index]:offhand,phase,frame);
+      const h=hands[i],side=h.side,right=i===1,cutting=swing&&right;
+      if(swing)sample(cutting?cuts[swing.index]:offhand,phase,frame);
       else sample(gestures[current][i],phase,frame);
       const [x,y,z,pitch,yaw,roll,curl,spread,bend]=frame;
       const reach=weight*(reducedMotion?.52:1);
@@ -243,9 +231,9 @@ export function createHandActions(hands){
         const amount=extend?curl*(current==='point'?.025:.42):curl;
         for(let j=0;j<3;j++){
           let flex,fan=0;
-          if(gripping){
-            flex=thumb?[.99,.81,.67][j]:[1.28,1.36,1.02][j]+f*.025;
-            if(thumb&&j===0)fan=-.64;
+          if(cutting){
+            flex=thumb?[.32,.4,.26][j]:.012;
+            if(j===0)fan=thumb?-.29:(f-1.5)*.056;
           }else if(thumb){
             flex=.11+amount*(j===0?.49:.64);
             if(j===0)fan=.41-.66*amount;

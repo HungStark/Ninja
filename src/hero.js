@@ -1,3 +1,4 @@
+import {createWindBlade} from './wind-blade.js';
 import {prepareCharacterSource,trackCharacterLoad} from './character-assets.js';
 import * as T from 'three';
 import {sunburstMaterial,installForge} from './sunburst.js';
@@ -12,7 +13,6 @@ import {characterInkMaterial,addInkOutline} from './ink-outline.js';
 import {createCharacterMotion,REST_ARM_OPEN} from './character-motion.js';
 import {createHeroCombatMotion} from './hero-combat-motion.js';
 import {reachResidentHand} from './resident-rig-pose.js';
-import {createSwordVisual} from './sword-visual.js';
 
 let heroModelPromise;
 function loadHeroModel(){return heroModelPromise??=new GLTFLoader().loadAsync(new URL('assets/hero-sunburst.glb',document.baseURI).href).then(gltf=>{installForge(gltf.scenes[1]);return prepareCharacterSource(gltf.scene);});}
@@ -222,7 +222,7 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
     const apply=(entry,x,z)=>{if(entry)entry.bone.quaternion.copy(entry.base).premultiply(new T.Quaternion().setFromEuler(new T.Euler(x,0,z)));};
     if(!avatarPose)return;apply(avatarPose.legs[i],hip,spread);apply(avatarPose.knees[i],knee,0);apply(avatarPose.feet[i],ankle,-spread);
   }
-  let carrying=false,posedFingers=false,sword=null;const combatMotion=createHeroCombatMotion();
+  let carrying=false,posedFingers=false,sword=null,windBlade=null;const combatMotion=createHeroCombatMotion();
   const localGrip=new T.Vector3(),bladeDirection=new T.Vector3(),bladeUp=new T.Vector3(0,1,0);
   const wristRotation=new T.Quaternion(),parentRotation=new T.Quaternion(),jointRotation=new T.Quaternion(),jointAngles=new T.Euler();
   function poseSealHand(i,sign,weight){
@@ -254,6 +254,7 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
     const acting=root.userData.storyActing,kneel=acting?.kneel||0;
     const combat=combatMotion.update(dt,combatOptions||{}),combatWeight=combat?.weight||0,blend=(a,b)=>T.MathUtils.lerp(a,b,combatWeight);
     const regularAir=airborne&&!combat?.sword;
+    const windPower=combatOptions?.windPower||0;
     legs.forEach((leg,i)=>{
       const step=gait.legs[i];
       leg.pivot.rotation.x=step.hip-sprintLean;
@@ -268,6 +269,10 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
       arms[i].pivot.rotation.x=state.arms[i].pitch;arms[i].pivot.rotation.z=state.arms[i].spread;arms[i].elbow.rotation.x=-state.arms[i].flex;
       if(combat){const target=combat.arms[i];arms[i].pivot.rotation.x=blend(arms[i].pivot.rotation.x,target.pitch);arms[i].pivot.rotation.z=blend(arms[i].pivot.rotation.z,target.spread);arms[i].elbow.rotation.x=blend(arms[i].elbow.rotation.x,-target.flex);if(combat.legs){const step=combat.legs[i];leg.pivot.rotation.x=blend(leg.pivot.rotation.x,step.hip);leg.knee.rotation.x=blend(leg.knee.rotation.x,step.knee);leg.foot.rotation.x=blend(leg.foot.rotation.x,step.ankle);}}
     });
+    if(windPower&&!combat&&!carrying&&!airborne){
+      arms[1].pivot.rotation.set(-1.24,0,-.78);
+      arms[1].elbow.rotation.x=-.58;
+    }
     // Lean about the hips, keeping the pelvis and leg stride anchored over the feet.
     body.position.z=-Math.sin(sprintLean)*1.21;
     body.position.y=(1-Math.cos(sprintLean))*1.21-gait.drop*1.01+Math.sin(time*2)*.008*(1-weight);
@@ -318,7 +323,8 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
       }
     }
     if(combat?.sword&&!carrying){
-      if(!sword){sword=createSwordVisual();root.add(sword);}
+      // Keep the swept reach and wind trail without rendering a weapon.
+      if(!sword){sword=new T.Object3D();sword.name='hand-cut-axis';root.add(sword);}
       const wrist=avatarPose?.hands[1]?.bone||arms[0].hand;
       root.worldToLocal(wrist.getWorldPosition(localGrip));sword.position.copy(localGrip);
       sword.quaternion.setFromUnitVectors(bladeUp,bladeDirection.fromArray(combat.sword).normalize());
@@ -327,16 +333,19 @@ export function createHero({outlineWidth=1.15,procedural=typeof document==='unde
     if(avatarPose){
       const sign=!carrying&&!airborne&&combat?.hands?poses[combat.pose]:null;
       if(sign||posedFingers||combat?.sword)for(let i=0;i<2;i++)poseSealHand(i,sign,combatWeight);
-      if(combat?.sword)avatarPose.fingers[1].forEach((chain,f)=>chain.forEach((joint,j)=>{
-        if(joint)joint.bone.quaternion.multiply(jointRotation.setFromEuler(jointAngles.set(0,0,(f===4?.32:1.0-j*.18)*combatWeight)));
-      }));
-      // Relax the wrists at rest and release the twist before a seal or sword grip.
+      // The right hand strikes with straight fingers and the thumb tucked in.
+      if(combat?.sword)avatarPose.fingers[1][4].forEach(joint=>{
+        if(joint)joint.bone.quaternion.multiply(jointRotation.setFromEuler(jointAngles.set(0,0,.24*combatWeight)));
+      });
       if(!sign&&!combat?.sword)avatarPose.hands.forEach(wrist=>{
         if(!wrist)return;
         const roll=.82*(1-weight)*(1-combatWeight);
         wrist.bone.quaternion.copy(wrist.base).multiply(jointRotation.setFromEuler(jointAngles.set(roll,0,0)));
       });
       posedFingers=!!sign||!!combat?.sword;
+      const finger=avatarPose.fingers[1][1][2]?.bone;
+      if(windPower&&finger&&!windBlade)windBlade=createWindBlade(finger,false);
+      windBlade?.update(time,windPower,!!sign,combatOptions?.reducedMotion);
     }
   }
   function swordBlade(){

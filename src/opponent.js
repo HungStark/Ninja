@@ -90,10 +90,10 @@ export async function createPlayerAvatar(scene) {
   const hero=createHero(),group=hero.root;scene.add(group);group.userData.height=3.2;
   const rig=await createHands({firstPerson:false});rig.scene.remove(rig.root);
   const previousPosition=group.position.clone();let dashFacing=null,dashFacingTime=0;
-  function update(dt,time,pose,ready,fighter,hit=0,casting=false,moving=false,reducedMotion=false,swordMotion=null){
+  function update(dt,time,pose,ready,fighter,hit=0,casting=false,moving=false,reducedMotion=false,swordMotion=null,windPower=0){
     const velocity={x:dt>0?(group.position.x-previousPosition.x)/dt:0,z:dt>0?(group.position.z-previousPosition.z)/dt:0};previousPosition.copy(group.position);
     dashFacingTime=Math.max(0,dashFacingTime-dt);if(dashFacingTime>0)group.rotation.y=dashFacing;
-    hero.update(reducedMotion?0:time,moving&&!reducedMotion,velocity,dt,false,{pose,ready,reducedMotion,swordMotion});
+    hero.update(reducedMotion?0:time,moving&&!reducedMotion,velocity,dt,false,{pose,ready,reducedMotion,swordMotion,windPower});
     rig.update(dt,time,pose,ready,moving,casting?.8:0,reducedMotion);group.updateMatrixWorld(true);
   }
   return {group,rig,legs:hero.legs,update,
@@ -101,7 +101,7 @@ export async function createPlayerAvatar(scene) {
     throwWeapon:()=>hero.playCombatAction('throw'),cast:spell=>hero.playCombatAction('cast',spell.style),
     swingSword:index=>hero.playCombatAction('sword',index),
     swordBlade:hero.swordBlade,
-    poseSword:(motion,time,reducedMotion)=>hero.update(time,false,null,0,false,{swordMotion:motion,reducedMotion}),
+    poseSword:(motion,time,reducedMotion,windPower)=>hero.update(time,false,null,0,false,{swordMotion:motion,reducedMotion,windPower}),
     dash:direction=>{hero.playCombatAction('dash');dashFacing=Math.atan2(direction[0],direction[2]);dashFacingTime=.25;},
     resetMotion:()=>{hero.resetCombat();dashFacingTime=0;previousPosition.copy(group.position);},
     animationState:()=>({action:hero.combatState(),naturalArms:true,attachedFirstPersonHands:rig.root.parent===group,locomotion:hero.locomotionState()}),
