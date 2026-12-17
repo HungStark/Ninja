@@ -1,10 +1,10 @@
 import * as T from "three";
-import {ENEMY_Z} from "./road-layout.js";
+import {ENEMY_Z,ARENA_CENTER_Z,ARENA_RADIUS} from "./road-layout.js";
+import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {buildInterior,INTERIORS} from "./adventure-interiors.js";
 import { toon, canvasTexture, glowTexture, windTime } from "./materials.js";
 import { inkMaterial, addInkOutline } from './ink-outline.js';
 import { createTerrainGrid, TerrainSurface } from './terrain-surface.js';
-import {inArenaChannel,carveArenaChannel,createArenaChannel} from './arena-channel.js';
 let seed = 1681;
 const rand = () => {
   seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
@@ -94,12 +94,12 @@ export function createWorld() {
   groundTex.wrapS = groundTex.wrapT = T.RepeatWrapping;
   groundTex.repeat.set(14, 16);
   mats.ground.map = groundTex;
-  const groundGeo = carveArenaChannel(createTerrainGrid());
+  const groundGeo = createTerrainGrid();
   const ground = mesh(groundGeo, mats.ground, [0, 0, -20]);
   ground.userData.snowSurface='ground';ground.userData.snowBasePositions=groundGeo.attributes.position.array.slice();
   terrainMeshes.push(ground);
   ground.castShadow = false;
-  const channel=createArenaChannel(scene);
+
   function rock(p, s, color) {
     const geometry = new T.IcosahedronGeometry(1, 2), pos = geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -114,7 +114,7 @@ export function createWorld() {
   }
   for (let i = 0; i < 48; i++) {
     let x = range(-23, 23), z = range(-40, 15);
-    if (inArenaChannel(x,z,1)||Math.hypot(x,z-7)<2.5||Math.hypot(x,z+24)<2.5) continue;
+    if (Math.hypot(x,z-ARENA_CENTER_Z)<ARENA_RADIUS+1.4||Math.hypot(x,z-7)<2.5||Math.hypot(x,z+24)<2.5) continue;
     rock([x, 0.18, z], [range(0.3, 1.1), range(0.25, 0.7), range(0.4, 1.2)], i % 3 ? "#9fae95" : "#b2bca1");
   }
   for (const side of [-1, 1]) for (let i = 0; i < 10; i++) {
@@ -142,16 +142,24 @@ export function createWorld() {
   // Combat ground cover is omitted; summoned Wood plants remain spell objects.
   const opponentSpawn = new T.Vector3(0, 0, ENEMY_Z);
   const plantReferenceHeight = 7.88; // Preserve the established size of summoned Wood plants.
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 10; i++) {
-      mesh("box", mats.wood, [side * 16, 0.85, -25 + i * 4], [0.25, 1.7, 0.25]).userData.snowSurface='fence';
-      mesh("sphere", mats.gold, [side * 16, 1.75, -25 + i * 4], [0.15, 0.15, 0.15]).userData.snowSurface='fence';
-    }
-    for (const y of [0.55, 1.25]) mesh("box", mats.wood, [side * 16, y, -7], [0.15, 0.12, 38]).userData.snowSurface='fence';
+  // Keep the training rails outside the playable circle, with two entry gaps.
+  const rails=[],caps=[],segments=32,angle=2*Math.PI/segments,radius=ARENA_RADIUS+1.2;
+  for(let i=0;i<segments;i++){
+    if(i%(segments/2)===0)continue;
+    const a=i*angle,x=radius*Math.sin(a),z=ARENA_CENTER_Z+radius*Math.cos(a);
+    rails.push(new T.BoxGeometry(.22,1.26,.22).rotateY(a).translate(x,.63,z));
+    caps.push(new T.BoxGeometry(.29,.11,.29).rotateY(a).translate(x,1.29,z));
+    if((i+1)%(segments/2)===0)continue;
+    const mid=a+angle/2,span=2*radius*Math.sin(angle/2),r=radius*Math.cos(angle/2);
+    for(const h of [.38,.91])rails.push(new T.BoxGeometry(span,.12,.12).rotateY(mid).translate(r*Math.sin(mid),h,ARENA_CENTER_Z+r*Math.cos(mid)));
+  }
+  for(const [parts,material] of [[rails,mats.wood],[caps,mats.gold]]){
+    mesh(mergeGeometries(parts),material,[0,0,0]).userData.snowSurface='fence';
+    parts.forEach(part=>part.dispose());
   }
   function update(time, dt) {
     windTime.value = time;
-    channel.update(time);
+
     for (const a of animated) {
       if (a.type === "cloud") a.object.position.x = a.origin.x + Math.sin(time * 0.025 + a.phase) * 3;
     }

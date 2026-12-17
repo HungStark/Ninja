@@ -8,14 +8,14 @@ import {SEGMENT_LENGTH,ARENA_HALF_WIDTH,ARENA_RANGE,PLAYER_Z,ENEMY_Z,roadLayout}
 import '../game-core.js';
 
 assert.equal(PLAYER_Z-ENEMY_Z,27);
-assert.ok(ARENA_RANGE>=Math.hypot(27,2*ARENA_HALF_WIDTH));
+assert.ok(ARENA_RANGE>=2*ARENA_HALF_WIDTH);
 for(const stage of STAGES){
   const layout=roadLayout(STAGES,stage.n),next=roadLayout(STAGES,stage.n+1);
   for(let d=0;d<=SEGMENT_LENGTH;d+=.5){
     // The same stretch must keep its shape after the origin moves to the next stop.
     assert.equal(layout.spread(d),next.spread(d-SEGMENT_LENGTH));
     assert.equal(layout.halfWidth(d),next.halfWidth(d-SEGMENT_LENGTH));
-    if(stage.kind==='fight'&&d<=27)assert.equal(layout.halfWidth(d),ARENA_HALF_WIDTH);
+    if(stage.kind==='fight'&&d<=29.5)assert.ok(layout.halfWidth(d)>=Math.sqrt(ARENA_HALF_WIDTH**2-(d-13.5)**2));
   }
   if(stage.kind==='fork'){
     assert.equal(layout.spread(0),0);

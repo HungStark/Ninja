@@ -47,57 +47,33 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spa
       if(type==='Move')await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
     };
     async function checkPositions(){
-      const dash=await page.locator('[data-dash="1"]').boundingBox();
-      const cast=await page.locator('#tacticalCast').boundingBox();
-      const flask=await page.locator('#tacticalPotion').boundingBox();
-      const mid=page.viewportSize().width/2;
-      assert.ok(dash.x+dash.width<cast.x&&cast.x+cast.width<mid&&flask.x>mid);
+      const boxes=await page.evaluate(()=>[...document.querySelectorAll('#combatStick,#mobileTacticalHUD>button:not([hidden]),.seal-pad')].map(b=>b.getBoundingClientRect().toJSON()));
+      for(const a of boxes)for(const b of boxes)if(a!==b)assert.ok(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top,'overlapping inputs');
+      assert.ok((await center('#combatStick')).x<page.viewportSize().width/2);
+      assert.ok((await center('#tacticalCast')).x>page.viewportSize().width/2);
     }
-    // Keep one continuous camera drag through a second finger's press and release.
-    const pan={x:570,y:196,id:1},fire=await center('#tacticalCast',2);
-    assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y).id,pan),'world');
-    const initial=await state();
-    await touch('Start',pan);
-    pan.x+=30;await touch('Move',pan);
-    const panned=await state();assert.ok(panned.yaw<initial.yaw);
-    await touch('Start',pan,fire);
-    assert.ok((await state()).shurikenCooldown>0,'fire immediately on contact');
-    assert.equal(await page.locator('#tacticalCancel,#tacticalAimPad').count(),0);
-    pan.x+=30;pan.y-=15;await touch('Move',pan,fire);
-    const held=await state();
-    assert.ok(held.yaw<panned.yaw&&held.pitch>panned.pitch,'pan while attacking');
-    await touch('End',fire);await advance(.03);
-    pan.x+=30;await touch('Move',pan);
-    assert.ok((await state()).yaw<held.yaw,'same finger keeps panning after attack');
-    await touch('End');await advance(1.1);
-    // Press attack first. Dragging it does not steer, holding and releasing
-    // after the cooldown do not fire again, and a new swipe still works.
-    const startAim=await state(),castFinger=await center('#tacticalCast'),swipe={x:600,y:196,id:2};
-    await touch('Start',castFinger);assert.ok((await state()).shurikenCooldown>0);
-    castFinger.x+=36;await touch('Move',castFinger);
-    assert.equal((await state()).yaw,startAim.yaw,'attack never steers');
-    await touch('Start',castFinger,swipe);
-    swipe.x-=40;await touch('Move',castFinger,swipe);
-    const freeAim=await state();assert.ok(freeAim.yaw>startAim.yaw,'pan after pressing attack');
-    await advance(1.1);await touch('End',castFinger);
-    assert.ok((await state()).shurikenCooldown<=0,'release does not fire again');
-    swipe.x-=30;await touch('Move',swipe);await touch('End');
-    assert.ok((await state()).yaw>freeAim.yaw,'pan survives attack release');
     await checkPositions();
-    async function tapWhileAiming(selector){
-      const finger={x:600,y:196,id:1},button=await center(selector,2),before=await state();
-      await touch('Start',finger);await touch('Start',finger,button);await touch('End',button);
-      finger.x+=20;await touch('Move',finger);
-      assert.ok((await state()).yaw<before.yaw,'pan survives '+selector);
-      await touch('End');
+    async function tapWhileMoving(selector){
+      const finger=await center('#combatStick'),button=await center(selector,2),before=await state();
+      await touch('Start',finger);finger.x-=32;finger.y-=24;await touch('Move',finger);
+      await touch('Start',finger,button);await touch('End',button);await advance(.22);
+      const moved=await state();
+      assert.ok(moved.playerPosition[0]<before.playerPosition[0]&&moved.playerPosition[2]<before.playerPosition[2],'stick survives '+selector);
+      await touch('End');await advance(.02);
+      assert.deepEqual((await state()).playerPosition,moved.playerPosition);
     }
     const before=await state();
-    await tapWhileAiming('[data-dash="-1"]');await advance(.06);
-    assert.equal((await state()).playerPosition[0],before.playerPosition[0]);
-    await advance(.32);
-    const after=await state();console.log('dash',before.playerPosition,after.playerPosition,after.chakra);
+    await tap('#tacticalDash');assert.equal((await state()).chakra,before.chakra);
+    await tapWhileMoving('#tacticalDash');
+    const after=await state();
     assert.ok(after.chakra<before.chakra&&after.playerPosition[0]<before.playerPosition[0]-3);
-    assert.equal(after.playerPosition[2],before.playerPosition[2]);
+    assert.ok(after.combatControls.aimAssist);
+    assert.equal(after.combatControls.targetId,'primary');
+    const [x,,z]=after.playerPosition,[ex,,ez]=after.enemyPosition;
+    assert.ok(Math.abs(after.yaw-Math.atan2(x-ex,z-ez))<1e-6);
+    await tapWhileMoving('#tacticalCast');
+    assert.ok((await state()).shurikenCooldown>0);
+    await advance(1.1);
     await tap('#tacticalScroll');await advance(.02);await snap('scroll');
     assert.equal((await state()).paused,true);
     assert.ok(await page.locator('#tacticalSettingsMenu #guide .spell-sequence').first().isVisible());
@@ -110,28 +86,28 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spa
       await snap('editor');
       await tap('#mobileLayoutCancel');
     }
+    await page.selectOption('#combatView','third-person');
     await tap('#tacticalCloseSettings');await advance(.05);
+    await snap('third');
+    assert.ok((await state()).playerAvatar.visible&&!(await state()).handsVisible);
     if(road){
       await page.evaluate(()=>__AN_HOA__.setHealth('player',50));await advance(.02);
-      await tapWhileAiming('#tacticalPotion');await advance(.05);
+      await tapWhileMoving('#tacticalPotion');await advance(.05);
       assert.ok((await state()).health>50||await page.locator('#tacticalPotion small').textContent()==='0');
     }else{
       const q=await center('[data-seal=q]'),w=await center('[data-seal=w]',2);
       await touch('Start',q);await touch('Start',q,w);await touch('End',q);await touch('End');await advance(.01);
       assert.deepEqual((await state()).sequence,['q','w']);await snap('ready');
       const attack=await center('#tacticalCast');
-      await tapWhileAiming('#tacticalClear');await advance(.01);assert.deepEqual((await state()).sequence,[]);
+      await tapWhileMoving('#tacticalClear');await advance(.01);assert.deepEqual((await state()).sequence,[]);
       await tap('#tacticalCast');await advance(.03);assert.ok((await state()).shurikenCooldown>0);
       await advance(1.1);
       const chain=await page.evaluate(()=>SealGameCore.spells.find(s=>s.id==='water-lance').sequence);
       for(const key of chain)await tap('[data-seal='+key+']');
       await advance(.03);assert.equal(await page.getAttribute('#tacticalCast','data-action'),'water-lance');
-      const start=await state(),aimFinger={x:600,y:190,id:2};
-      await touch('Start',aimFinger);aimFinger.x-=37;await touch('Move',aimFinger);
-      await snap('water-aim');await touch('Start',aimFinger,attack);
+      await touch('Start',attack);
       assert.deepEqual((await state()).sequence,[],'spell casts on contact');
-      await snap('water-cast');await touch('End',attack);await touch('End');await advance(.05);
-      assert.ok((await state()).yaw>start.yaw);
+      await snap('water-cast');await touch('End');await advance(.05);
       await advance(1.1);
       for(const key of ['r','a'])await tap('[data-seal='+key+']');
       await advance(.03);await tap('#tacticalCast');await advance(.05);

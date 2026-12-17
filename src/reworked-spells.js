@@ -10,7 +10,7 @@ const polar=(p,r,a,y=0)=>[p[0]+Math.sin(a)*r,p[1]+y,p[2]+Math.cos(a)*r];
 const schedules={'fire-volley':4,'fire-lance':1.2,'water-lance':.5,'lightning-volley':2,'lightning-thunder':6,'wind-barrier':5,'wood-barrier':8};
 
 
-export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fireOrb,releaseDragon,swordWave,strike,heading,splash=()=>{},flightRange=()=>30,arenaRange=base=>base}){
+export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fireOrb,releaseDragon,swordWave,strike,heading,splash=()=>{},flightRange=()=>30,flightPoint=(owner,p)=>p,arenaRange=base=>base}){
   const active=[],edges=new Map(),reusable=new Map();
   const bolts=[];
   const ringGeometry=new T.TorusGeometry(1,.045,5,32);
@@ -111,8 +111,8 @@ export function createReworkedSpells(scene,{models,actors,ground,canReach,hit,fi
   function birdPoint(effect,t){
     const u=Math.min(1,t/effect.lifetime),d=effect.dir,r=effect.range;
     const along=r*Math.sin(Math.PI*u),side=Math.min(4.5,r*.18)*Math.sin(2*Math.PI*u)*Math.sin(Math.PI*u)**12;
-    return [effect.origin[0]+along*d[0]-side*d[2],effect.origin[1]+.65*Math.sin(Math.PI*u),
-      effect.origin[2]+along*d[2]+side*d[0]];
+    return flightPoint(effect.owner,[effect.origin[0]+along*d[0]-side*d[2],effect.origin[1]+.65*Math.sin(Math.PI*u),
+      effect.origin[2]+along*d[2]+side*d[0]]);
   }
   function followBird(camera,fighter){
     const flight=effectFor('lightning-volley',fighter);

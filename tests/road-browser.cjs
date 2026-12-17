@@ -97,7 +97,7 @@ const {spawn}=require('node:child_process');
           await advance(.2);
           const fighting=await view();
           const duel=await combat();
-          assert.equal(duel.player[2]-duel.enemy[2],27,'combat gap at stage '+n);
+          assert.ok(Math.abs(duel.player[2]-duel.enemy[2]-27)<.35,'combat gap at stage '+n);
           assert.ok(!fighting.visible&&fighting.hands);
           if([3,20,40].includes(n))await shot('combat'+n);
           if(n===3){
@@ -118,30 +118,21 @@ const {spawn}=require('node:child_process');
             assert.equal(await page.locator('#combatSettingsDialog,#combatSettingsButton,#pauseCombatSettingsButton,#loadoutCombatSettingsButton').count(),0);
             const initial=await current();
             assert.equal(initial.cameraView,'first-person');
-            assert.equal(initial.combatControls.aimAssist,false);
+            assert.equal(initial.combatControls.aimAssist,true);
             assert.equal(initial.practiceOverhead.visible,false);
             await advance(.7);
             const after=await combat();
             assert.deepEqual(after.player,first.player);
-            assert.equal(after.enemy[2],first.enemy[2]);
-            assert.notEqual(after.enemy[0],first.enemy[0]);
-            assert.ok(Math.abs(after.enemy[0]-first.enemy[0])<=1.5*.7+1e-6);
-            assert.equal((await current()).yaw,initial.yaw);
-            await page.mouse.click(560,345,{button:'right'});await advance(.09);
-            assert.deepEqual((await combat()).player,first.player);
-            assert.ok((await current()).dashBoost.aura.visible);
-            await advance(.16);
-            const dash=await combat();assert.ok(Math.abs(dash.player[0]-first.player[0]-5.5)<1e-6);
+            const travelled=Math.hypot(after.enemy[0]-first.enemy[0],after.enemy[2]-first.enemy[2]);
+            assert.ok(travelled>0&&travelled<=1.5*.7+1e-6);
+            const locked=await current();
+            assert.ok(Math.abs(locked.yaw-Math.atan2(-after.enemy[0],after.player[2]-after.enemy[2]))<1e-5);
+            await page.keyboard.down('ArrowRight');await page.keyboard.press('g');
+            await page.keyboard.up('ArrowRight');await advance(.18);
+            const dash=await combat();
+            assert.ok(dash.player[0]>4.8);
             assert.equal((await current()).dashBoost.uses,1);
-            await page.mouse.click(560,345,{button:'left'});await advance(.36);
-            assert.deepEqual((await combat()).player,dash.player);
-            await page.mouse.down({button:'left'});await advance(.85);await page.mouse.up({button:'left'});
-            const left=await combat();assert.ok(Math.abs(dash.player[0]-left.player[0]-5.5)<1e-6);
-            assert.equal((await current()).dashBoost.uses,2);
-            for(const sample of [dash,left]){
-              assert.equal(sample.player[2],first.player[2]);assert.equal(sample.enemy[2],first.enemy[2]);
-            }
-            console.log('PASS quarter-width mouse dash and slow enemy movement',first,after,dash,left);
+            console.log('PASS road auto aim, directional dash and free enemy movement');
           }
           if(n===6){
             await page.evaluate(()=>window.__AN_HOA__.setHealth('player',140));
@@ -150,7 +141,7 @@ const {spawn}=require('node:child_process');
           }
           if(n===3)await page.evaluate(()=>{
             __AN_HOA__.setAIEnabled(false);
-            __AN_HOA__.combatTest.position('primary',[8,0,-20]);
+            __AN_HOA__.combatTest.position('primary',[8,0,-18]);
           });
           const before=(await state()).gold;
           for(let i=0;i<3;i++){
@@ -187,6 +178,7 @@ const {spawn}=require('node:child_process');
       }
       assert.ok((await state()).road.cleared.includes(n),'not complete '+n);
       if((await state()).road.n===n)await click(main);
+      if(n===3&&process.argv.includes('--first-fight')){assert.deepEqual(errors,[]);console.log('PASS first encounter and pickup');return;}
       if(n===10){
         await page.reload();await page.waitForFunction(()=>document.body.dataset.ready==='true',null,{timeout:90000});
         await click('#continueJourney');

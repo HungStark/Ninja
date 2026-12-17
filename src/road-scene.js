@@ -12,7 +12,7 @@ import {regionStyle,dressRegion} from './road-biomes.js';
 import {createEncounterCreature,encounterAppearance} from './encounter-appearance.js';
 import {currentPath} from './road-progress.js';
 
-import {SEGMENT_LENGTH as segmentLength,PLAYER_Z,ENEMY_Z,ARENA_HALF_WIDTH,roadLayout,forkOffset} from './road-layout.js';
+import {SEGMENT_LENGTH as segmentLength,PLAYER_Z,ENEMY_Z,ENCOUNTER_DISTANCE,ARENA_HALF_WIDTH,roadLayout,forkOffset} from './road-layout.js';
 
 // One continuous stretch of road. Recycle the scenery around the battle origin.
 export function createRoadScene(roadVillage){
@@ -329,14 +329,16 @@ export function createRoadScene(roadVillage){
     }else if(trail?.n===stage.n-1){
       // Continue from the pickup, keeping inside the narrowing road.
       const start=PLAYER_Z-trail.z;
-      const back=t=>trail.x*(1-T.MathUtils.smoothstep(t,start,segmentLength));
+      const exit=Math.max(start+.1,ENCOUNTER_DISTANCE+2.5);
+      const back=t=>trail.x*(1-T.MathUtils.smoothstep(t,start,exit));
       x=back(d);slope=(back(d+.05)-back(d-.05))/.1;
     }
     if(finale){x=0;z=32-25*T.MathUtils.smoothstep(endingTime,0,10);slope=0;}
     const vx=dt>0?(x-runner.root.position.x)/dt:0;
     const vz=dt>0?(z-runner.root.position.z)/dt:0;
     runner.root.position.set(x,0,z);
-    runner.root.rotation.y=Math.atan2(slope,-1);
+    const pickupAngle=drop?Math.atan2(drop.x-drop.startX,drop.startZ-drop.z):0;
+    runner.root.rotation.y=drop?Math.PI-pickupAngle:Math.atan2(slope,-1);
     footShadow.position.set(x,.006,z);
     footShadow.rotation.z=runner.root.rotation.y;
     runner.update(clock,Math.hypot(vx,vz)>.01,{x:vx,z:vz},dt,true,{pose,reducedMotion:reduced});
@@ -363,18 +365,17 @@ export function createRoadScene(roadVillage){
     const cameraX=drop||trail?T.MathUtils.clamp(x-behind+side,-limit,limit):x-behind+side;
     camera.position.set(cameraX,5.15-(stage.kind==='fork'?0:stop*.9)+lift,z+6.5+lift*.55);
     let lookX=x+T.MathUtils.clamp(slope*1.4,-camera.aspect*2,camera.aspect*2)+side*.48;
+    // The defeated enemy can now be behind the runner or anywhere on the ring.
+    let lookZ=z-1.72-junction*1.55;
     if(drop){
-      const heroAngle=Math.atan2(x-cameraX,camera.position.z-z);
-      const itemAngle=Math.atan2(drop.x-cameraX,camera.position.z-drop.z);
-      const angle=(heroAngle+itemAngle)/2;
-      const atItem=T.MathUtils.smoothstep(pickup,.78,1);
-      lookX=T.MathUtils.lerp(cameraX+Math.tan(angle)*(camera.position.z-z+1.72),x+side*.48,atItem);
-      const halfFov=Math.abs(itemAngle-heroAngle)/2+.16;
-      camera.zoom=Math.min(1,camera.aspect*Math.tan(T.MathUtils.degToRad(camera.fov/2))/Math.tan(halfFov));
+      const yaw=pickupAngle*(1-T.MathUtils.smoothstep(pickup,.78,1));
+      const dx=Math.sin(yaw),dz=-Math.cos(yaw);
+      camera.position.set(x-6.5*dx,4.6,z-6.5*dz);
+      lookX=x+1.72*dx;lookZ=z+1.72*dz;
     }
     camera.updateProjectionMatrix();
     const panorama=style&&!drop&&!branch&&stage.kind!=='fork'?(1-stop)*.67:0;
-    camera.lookAt(lookX,1.4+panorama+(stage.kind==='fork'?0:stop*.10)-junction*1.05,z-1.72-junction*1.55);
+    camera.lookAt(lookX,1.4+panorama+(stage.kind==='fork'?0:stop*.10)-junction*1.05,lookZ);
     if(finale){
       const a=T.MathUtils.smoothstep(endingTime,3,11)*Math.PI;
       const dist=(7+3*(1-camera.aspect/2));

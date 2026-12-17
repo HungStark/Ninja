@@ -32,7 +32,7 @@ export function createEnemyMovement(random=Math.random){
   let direction=choose(),directionTime=ENEMY_DIRECTION_INTERVAL,velocity=0,mode='circling',target=direction*ENEMY_MOVEMENT_LIMIT;
   let targetPoint=null,region=null,velocity2d=[0,0],stride=[0,0];
   function freeMove(dt,{position,bounds,moveSpeed,heavy,slow,constrain,cover,danger,frontGuard,smooth,attacker,approach}){
-    const limit=p=>[clamp(p[0],bounds.minX,bounds.maxX),position[1],clamp(p[2],bounds.minZ,bounds.maxZ)],distance=p=>Math.hypot(p[0]-position[0],p[2]-position[2]);
+    const limit=p=>bounds.limit?bounds.limit(p):[clamp(p[0],bounds.minX,bounds.maxX),position[1],clamp(p[2],bounds.minZ,bounds.maxZ)],distance=p=>Math.hypot(p[0]-position[0],p[2]-position[2]);
     const key=bounds.key??[bounds.minX,bounds.maxX,bounds.minZ,bounds.maxZ].join(':');
     if(region!==key){region=key;targetPoint=null;stride=[0,0];}
     if(frontGuard&&!danger){mode='sheltering';targetPoint=null;target=position[0];stride=[0,0];return position;}
@@ -53,7 +53,7 @@ export function createEnemyMovement(random=Math.random){
           const angle=bearing+choose()*(.55+random()*.8),radius=6.5+random()*5;
           targetPoint=limit([attacker[0]+Math.sin(angle)*radius,position[1],attacker[2]+Math.cos(angle)*radius]);
         }else targetPoint=limit([bounds.minX+random()*(bounds.maxX-bounds.minX),position[1],bounds.minZ+random()*(bounds.maxZ-bounds.minZ)]);
-        if(distance(targetPoint)<.5)targetPoint=[position[0]<(bounds.minX+bounds.maxX)/2?bounds.maxX:bounds.minX,position[1],position[2]<(bounds.minZ+bounds.maxZ)/2?bounds.maxZ:bounds.minZ];
+        if(distance(targetPoint)<.5)targetPoint=limit([position[0]<(bounds.minX+bounds.maxX)/2?bounds.maxX:bounds.minX,position[1],position[2]<(bounds.minZ+bounds.maxZ)/2?bounds.maxZ:bounds.minZ]);
         directionTime=ENEMY_DIRECTION_INTERVAL;
       }
       directionTime=Math.max(0,directionTime-dt);

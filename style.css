@@ -233,7 +233,7 @@ body:not(.playing)>header,body:not(.playing)>#hud{visibility:hidden}
 }
 :root #dashBoostButton{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;padding:8px 12px;border:1px solid #b3d7ca66;border-radius:4px;background:#193535d9;color:#c9e5d4;font-size:10px;pointer-events:auto}
 body:not(.android-ui) #hud #dashBoostButton{pointer-events:none}
-body:not(.android-ui) #dashBoostButton kbd{display:none}
+body:not(.android-ui) #dashBoostButton kbd{display:inline}
 #dashBoostButton:disabled{cursor:default;color:#b2bcb4;border-color:#79968b55}#dashBoostButton kbd{font-size:11px}#dashBoostButton:focus-visible{outline:2px solid #d8e9c8;outline-offset:3px}
 @media(max-width:620px){:root #dashBoostButton{bottom:80px;font-size:9px;padding:6px 9px}}
 
@@ -425,3 +425,6 @@ header>#helpButton{margin-left:auto}
 .combat-aim-toggle{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:40px;cursor:pointer;user-select:none;white-space:nowrap;touch-action:manipulation}.combat-aim-toggle input{width:17px;height:17px;margin:0;flex:none;accent-color:var(--orange);cursor:pointer}.combat-aim-toggle span{margin:0;font-size:inherit}.combat-aim-toggle:focus-within{outline:2px solid var(--orange);outline-offset:3px}.pause-card>.combat-aim-toggle{display:flex;width:100%;margin-top:16px;padding:14px;font-size:16px}.android-pause-settings>.combat-aim-toggle{flex:1 0 100%;min-height:44px}.pause-card{max-height:90dvh;overflow-y:auto}
 
 /* Combat settings share one panel on desktop and touch screens. */
+
+.combat-view{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;font-size:14px;color:#eedcb7}
+.combat-view select{min-width:0;background:#142c33;border:1px solid #a48b5e;border-radius:6px;color:#fff0d3;padding:9px 10px;font:inherit;cursor:pointer}

@@ -4,7 +4,7 @@
 
 Chạy `npm start` rồi mở [bản web trên máy](http://127.0.0.1:4173/). Nếu dùng Node đi kèm dự án trên Windows, chạy `.\.tools\node.exe server.cjs` tại thư mục gốc. Cần mở qua máy chủ để trình duyệt tải nhạc và mô hình 3D.
 
-Chọn **Hành trình mới**. Camera bám cao sau lưng nhân vật khi tự chạy giữa hai điểm dừng trong 6 giây. Giao chiến chuyển sang góc nhìn thứ nhất. Rê chuột để ngắm. Bấm chuột trái hoặc phải để gồng **0,1 giây** rồi lướt ngang **¼ chiều rộng sân** về phía tương ứng. Mỗi lần lướt tốn **5 mana** và hồi chiêu trong **0,5 giây**. Nút **1x** chuyển sang tốc độ gấp đôi. Mở **Hành trang** để mặc giáp, xem sách và cộng điểm. Nhấn **Esc** để tạm dừng. Chọn **Giao chiến** để dùng bộ chiêu hiện tại hoặc **Chọn bộ chiêu** để đổi trước trận. Trong trận đầu, nhấn **Q**, **W**, **Space** để tung Hỏa Vũ Liên Châu. Dùng **T** để uống thuốc.
+Chọn **Hành trình mới**. Camera bám cao sau lưng nhân vật khi tự chạy giữa hai điểm dừng trong 6 giây. Khi giao chiến, tâm ngắm tự bám theo địch. Dùng **↑ ↓ ← →** để di chuyển và nhấn **G** khi đang di chuyển để lướt 5 m theo hướng đó. Mỗi lần lướt tốn **5 mana** và hồi chiêu trong **0,5 giây**. Nút **1x** chuyển sang tốc độ gấp đôi. Mở **Hành trang** để mặc giáp, xem sách và cộng điểm. Nhấn **Esc** để tạm dừng. Chọn **Giao chiến** để dùng bộ chiêu hiện tại hoặc **Chọn bộ chiêu** để đổi trước trận. Trong trận đầu, nhấn **Q**, **W**, **Space** để tung Hỏa Vũ Liên Châu. Dùng **T** để uống thuốc.
 
 | Chặng | Địa phận | Mục tiêu |
 | --- | --- | --- |
@@ -342,12 +342,11 @@ Tuyết Táng kết thúc trận khi chôn vùi và cuốn đối thủ đi. V�
 
 - **Q W E R A S D F Z X C V:** 12 ấn. Xem chuỗi phím trên quyển trục mang theo; banner hình ấn được ẩn.
 - **Space** thi triển chiêu đã kết đủ ấn. Khi chưa kết đủ ấn, nhấn Space để ném phi tiêu mà vẫn giữ chuỗi ấn đang kết. Khi Vô Ảnh Phong Đao còn lượt, Space chém kiếm thay cho ném phi tiêu. **Backspace** xóa chuỗi.
-- **Lia chuột:** xoay hướng ngắm. Con trỏ được khóa và thay bằng tâm ngắm chính giữa màn hình khi vào trận. Hướng bắn luôn đi qua tâm ngắm.
-- Bấm chuột trái để lướt trái, chuột phải để lướt phải. Giữ nút chỉ lướt một lần. Hướng lướt độc lập với hướng ngắm.
-- Không còn di chuyển tiến/lùi hoặc di chuyển bằng phím mũi tên. Q/W/A/S/D dành cho kết ấn.
-- Trên màn hình cảm ứng, kéo trên sân đấu để ngắm.
+- Tâm ngắm luôn bám theo đối thủ. **↑** tiến lại gần, **↓** lùi ra xa, **←** và **→** di chuyển quanh đối thủ. Có thể giữ hai phím để đi chéo.
+- Nhấn **G** khi đang di chuyển để lướt theo hướng đó. Trên điện thoại, giữ cần bên trái và chạm **G** bên phải. Chạm nút đánh để tung chiêu ngay.
+- Trong trận, mở **Esc** hoặc **Ⅱ** rồi vào **Cài đặt chung** để chọn góc nhìn thứ nhất hoặc góc nhìn thứ ba sau lưng. Game lưu lựa chọn trên máy.
 - **1–5:** xem công thức chiêu mang theo. **H:** ẩn/hiện quyển trục trong trận. **M:** bật/tắt âm thanh.
-- **Enter:** vào trận, tiếp tục sau tạm dừng, hoặc về quyển trục sau kết thúc. **Esc:** tạm dừng và thả con trỏ để thao tác giao diện. Bấm vào sân đấu để khóa lại nếu trình duyệt chưa khóa con trỏ.
+- **Enter:** vào trận, tiếp tục sau tạm dừng, hoặc về quyển trục sau kết thúc. **Esc** tạm dừng và mở cài đặt.
 - Chuyển khỏi tab hoặc cửa sổ tự tạm dừng. Màn hình tạm dừng có nút đấu lại cùng bộ chiêu hoặc trở về chọn chiêu.
 
 12 hình ấn từ bốn hàng đầu của ket_an.jpg, đọc trái sang phải, trên xuống dưới. Tên mô tả thế tay và chuỗi chiêu là thiết kế của game, không phải công thức chính thức trong Naruto.
@@ -384,7 +383,7 @@ Node.js 20 trở lên; **npm ci** để cài dependency.
 - **npm run test:elemental:** sát thương Thủy, buff phi tiêu, choáng thuyền, Lôi trận 5%, từng tầng bỏng/tĩnh điện hết hạn riêng sau 10 giây, các mức kích hoạt, từ tính sau choáng, đổi hướng khi mục tiêu né, hiệu ứng/số tầng, AI, tạm dừng và reset.
 - **npm run test:impact-motion:** kiểm tra hàng ba viên đạn, điểm ngắm cố định, quỹ đạo thiên thạch thẳng và phản ứng camera khi tích lực/phóng/trúng/chặn đòn, tạm dừng, reset và giảm chuyển động.
 - **npm run test:incantation:** kiểm tra đọc tên đồng thời tung chiêu công/thủ, trừ chakra ngay, hồi chiêu, nhập chuỗi tiếp khi đang đọc, tạm dừng/hủy giọng đọc, lỗi giọng nói, hiện đủ 5 chiêu ở 8 kích thước màn hình và ẩn banner hình ấn.
-- **npm run test:controls:** kiểm tra khóa con trỏ, hướng bắn trùng tâm ngắm, click trái/phải độc lập vị trí chuột, giữ nút không đi tiếp và giới hạn sân đấu.
+- **npm run test:controls** kiểm tra tự ngắm, di chuyển, lướt, đổi camera, biên sân, ba lãnh địa và thao tác đa điểm trên điện thoại.
 - **npm run test:layout:** kiểm tra nút vào trận trên cửa sổ nhỏ và điện thoại, tâm ngắm ở giữa màn hình, khóa/thả con trỏ, nút HUD không gây né và đổi kích thước cửa sổ.
 - **npm run test:graphics:** kiểm tra pixel môi trường ở ba mức đồ họa và chụp thế tay/giao diện.
 - **npm run test:anime:** chụp dáng nghỉ và đủ 12 thế tay, viền theo khung xương, vòng Hỏa–Thủy–Lôi, camera Lôi điểu, ba mức đồ họa, cửa sổ nhỏ/điện thoại và giảm chuyển động; kiểm tra lỗi shader.
@@ -427,9 +426,9 @@ Node.js 20 trở lên; **npm ci** để cài dependency.
 
 Trong bảng **C**, nhân vật, hành trang dạng ô ảnh và thuộc tính/tu luyện nằm ở ba phần riêng. Giáp thân và giáp tay đổi độc lập; mọi trang bị đã mua được giữ trong hành trang. Giáp thường kháng một hệ 8% hoặc hai hệ 5%; tinh anh kháng một hệ 14%, hai hệ 11%/8%, hoặc ba hệ 8%. Giáp tay bán tại mỗi làng có cùng mốc thưởng nhưng tăng sát thương thuật đúng hệ, cộng với sức mạnh trên sát thương gốc, không tăng phi tiêu. Giáp tay tinh anh kèm găng phủ bàn tay kết ấn; bỏ găng sẽ khôi phục da tay. Save cũ tự nhận băng tay khởi đầu, giữ nguyên giáp đã mua. Chạy `npm run test:armguards` để kiểm tra dữ liệu, hình ảnh trang bị, các cỡ màn hình và sát thương trong trận.
 
-Trên máy tính, mỗi lần bấm chuột sẽ tự gồng 0,1 giây rồi lướt trong khoảng 0,133 giây. Quãng đường là 5,5 m trong hành trình hoặc 8 m trong sân tập, tối đa đến mép sân. Khi bắt đầu lướt, nhân vật mất 5 mana và bắt đầu hồi chiêu 0,5 giây. Thiếu mana, đang bị khống chế hoặc đang hồi chiêu thì không thể lướt. Kết ấn được giữ nguyên. Lôi trận tồn tại 6 giây và hồi chiêu sau 12 giây.
+Khi đang di chuyển, nhấn G để lướt 5 m hoặc dừng ở mép sân. Khi bắt đầu lướt, nhân vật mất 5 mana và bắt đầu hồi chiêu 0,5 giây. Thiếu mana, đang bị khống chế hoặc đang hồi chiêu thì không thể lướt. Kết ấn được giữ nguyên. Lôi trận tồn tại 6 giây và hồi chiêu sau 12 giây.
 
-**Tập luyện trên web máy tính** dùng góc nhìn thứ nhất và cách lướt giống hành trình. Lối gạch dọc đã được bỏ; vùng giữa hai hàng rào là dòng sông dùng vật liệu nước trong, bắt sáng như Làng Thủy, có bờ đất thoải, sỏi và lau ven bờ. Hai hàng rào ngang chia chiều dài sân thành ba phần bằng nhau: người chơi bắt đầu ở phần gần, đối thủ ở phần xa. Hàng rào chỉ chặn đi bộ và lướt; chiêu nhảy, lao tới, đẩy/kéo và đạn được vượt qua. Sau khi bị chiêu đưa sang phần sân khác, nhân vật giữ vị trí đó, không bị ép về sân cũ; đi bộ và lướt vẫn không được xuyên qua hàng rào kế tiếp. Đạn tiếp tục bay theo hướng ngắm, không dừng tại con trỏ; các chiêu đặt vùng giữ điểm ngắm. **Space** thi triển. Không phủ đỏ màn hình khi trúng đòn. Hai lá cờ phía đối thủ đã được bỏ ở cả hai góc nhìn. Bản Android tiếp tục vào trận bằng góc nhìn thứ nhất.
+**Phòng tập và Hành trình** dùng chung sân tròn bán kính 16 m, tương ứng với các lãnh địa Ám, Mộc và Băng. Hai bên xuất phát cách nhau 27 m và có thể di chuyển khắp sân.
 
 Nhật ký **I** tập trung vào tuyến truyện chính và các địa danh. Các nhân vật của từng chương xuất hiện ở nơi nhiệm vụ diễn ra. Chọn **Theo tuyến truyện chính** để đánh dấu chặng kế tiếp.
 

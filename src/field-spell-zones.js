@@ -1,7 +1,8 @@
 import * as T from 'three';
 import {buildSpellArena} from './spell-arena-vfx.js';
 
-export const FIELD_ZONE_RADIUS=16;
+import {ARENA_RADIUS} from './road-layout.js';
+export const FIELD_ZONE_RADIUS=ARENA_RADIUS;
 const colors={woodseed:'#72bd58',snowstorm:'#c7eaff',domain:'#543370',icefog:'#d3edee'};
 export const isDomainSpell=style=>style==='woodseed'||style==='snowstorm'||style==='domain';
 

@@ -20,8 +20,10 @@ Cũng có thể mở thư mục `android-apk` bằng Android Studio và chọn *
 - Trong tập luyện, sau khi chọn chiêu của bạn sẽ có bước chọn đối thủ: **Ninja** cần đúng **5 chiêu**, hoặc **Linh thú hộ vệ** cho chọn một trong chín linh thú Hỏa, Thủy, Lôi, Phong, Thổ, Quang, Ám, Mộc, Băng. Chạm **Tiếp tục** để vào trận; đấu lại giữ lựa chọn, quay về chọn chiêu để đổi đối thủ.
 - Màn hình ngang, toàn màn hình; xoay ngược ngang vẫn được hỗ trợ. Màn hình dọc hiện hướng dẫn xoay máy.
 - Trong trận, chạm từng chữ trên hai cụm **Q W / A S / Z X** và **E R / D F / C V**. Các phím viền xanh là những ấn có thể kết tiếp. Chuỗi ở giữa phía dưới gợi ý một chiêu phù hợp. Nút xóa bên cạnh bình máu xóa toàn bộ chuỗi.
-- Vuốt vùng trống bằng ngón phải để chỉnh tâm. Chạm nút lớn cạnh hai nút lướt bằng ngón trái để đánh ngay theo tâm. Mỗi lần chạm đánh một lần. Có thể tiếp tục ngắm trong khi giữ hoặc thả nút. Khi chưa đủ ấn, nút này ném phi tiêu hoặc chém kiếm nếu còn lượt Vô Ảnh Phong Đao. Khi đủ ấn, nút hiện hình và chi phí của chiêu.
-- Mỗi lần chạm **‹ / ›** gồng 0,1 giây rồi lướt ngang 1/4 sân, tối đa đến biên. Lướt tiêu hao 5 mana. Chạm bình thuốc ở góc dưới bên phải để hồi máu trong hành trình.
+- Dùng cần bên trái để di chuyển. Đẩy lên để tiến về phía đối thủ, kéo xuống để lùi. Tâm ngắm luôn bám theo mục tiêu. Hai bên di chuyển trong sân tròn bán kính 16 m.
+- Chạm nút đánh lớn bên phải để tung chiêu ngay. Khi chưa đủ ấn, nút này ném phi tiêu hoặc chém kiếm nếu còn lượt Vô Ảnh Phong Đao.
+- Khi đang giữ cần, chạm **G** để lướt tối đa 5 m theo hướng di chuyển, tiêu hao 5 mana. Bình máu ở cạnh cần trái. Bạn có thể vừa di chuyển vừa đánh hoặc hồi máu.
+- Mở **Ⅱ → Cài đặt chung** để chọn góc nhìn thứ nhất hoặc thứ ba khi chiến đấu. Game lưu lựa chọn trên máy.
 - Chạm **Quyển trục** để tạm dừng và xem công thức các chiêu đang mang. Dùng nút **Ⅱ** để mở thẳng cài đặt. Khi tùy chỉnh bố cục chiến đấu, mỗi cụm sáu ấn có thể di chuyển và thay đổi kích cỡ cùng nhau.
 - Bộ chọn **Phi tiêu** liệt kê bốn loại cùng số lượng; loại không còn trong túi bị vô hiệu hóa. Luật tự đổi loại khi ném hết được giữ nguyên.
 - **Ⅱ** tạm dừng, đổi chất lượng và bật/tắt âm thanh. Mặc định Android dùng mức Thấp.

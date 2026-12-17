@@ -8,7 +8,7 @@ export function createTerrainGrid(){
   xs.push(20,35,50);zs.push(50,60);
   const vertices=[],uvs=[],indices=[],width=xs.length;
   for(const z of zs)for(const x of xs){
-    const y=Math.abs(x)<15?-.07:Math.sin(x*.21+z*.1)*.35+Math.sin(z*.16)*.22-.2;
+    const y=Math.abs(x)<=20?-.07:Math.sin(x*.21+z*.1)*.35+Math.sin(z*.16)*.22-.2;
     vertices.push(x,y,z);uvs.push((x+50)/100,(60-z)/120);
   }
   for(let z=0;z<zs.length-1;z++)for(let x=0;x<width-1;x++){

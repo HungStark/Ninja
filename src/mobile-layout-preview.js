@@ -21,7 +21,7 @@ export async function createMobileLayoutPreview(frame,mode,specs,{handsImage,isC
     doc.querySelector('.tactical-enemy-seals').innerHTML='<kbd>R</kbd><kbd>A</kbd><kbd>X</kbd><kbd>V</kbd>';
     for(const selector of ['.health','.mana'])doc.querySelector('#tacticalVitals '+selector+' span').textContent=selector==='.health'?'300 / 300':'100 / 100';
     doc.querySelector('#tacticalPotion small').textContent='3';
-    doc.querySelector('#tacticalSteps small').textContent='5 MP';
+    doc.querySelector('#tacticalDash small').textContent='5 MP';
   }else{
     const adventure=doc.createElement('div');adventure.id='adventure';const hud=clone('#journeyHud');hud.hidden=false;adventure.append(hud);body.append(adventure);
     const controls=clone('#androidControls');controls.querySelector('#androidExploreControls').hidden=false;controls.querySelector('#androidCombatControls').remove();body.append(controls);
@@ -36,7 +36,7 @@ export async function createMobileLayoutPreview(frame,mode,specs,{handsImage,isC
     el.classList.remove('floating-active','pressed','unavailable');
   }
   doc.querySelectorAll('button').forEach(b=>{b.disabled=false;b.removeAttribute('aria-describedby');});
-  doc.querySelectorAll('#tacticalAmmoMenu,#tacticalTrajectory,#tacticalNotice,#campaignContent,#androidSprintLock').forEach(el=>el.hidden=true);
+  doc.querySelectorAll('#tacticalAmmoMenu,#tacticalNotice,#campaignContent,#androidSprintLock').forEach(el=>el.hidden=true);
   await Promise.all([...doc.images].map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=img.onerror=resolve;})));
   return doc;
 }

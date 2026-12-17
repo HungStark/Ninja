@@ -251,7 +251,7 @@ html,body{width:100%;height:100%;overscroll-behavior:none;-webkit-user-select:no
   --gap:clamp(5px,1.8dvh,12px);--side:clamp(12px,2.6vw,42px);
   --l:calc(var(--safe-left) + var(--side));--r:calc(var(--safe-right) + var(--side));
   --b:calc(var(--safe-bottom) + max(10px,3.8dvh));--top:calc(var(--safe-top) + max(8px,2.5dvh));
-  --action:calc(var(--seal)*1.57);--pad-bottom:calc(var(--b) + var(--action) + var(--gap)*2);
+  --action:calc(var(--seal)*1.57);--pad-bottom:calc(var(--b) + var(--seal)*2.1 + var(--gap));
   --ink:#0c1c24ed;--gold:#f1ce8b;--jade:#8be5d3;color:#fff5db;
   font:600 12px/1.2 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;
 }
@@ -262,7 +262,6 @@ html,body{width:100%;height:100%;overscroll-behavior:none;-webkit-user-select:no
   pointer-events:auto;touch-action:none!important;-webkit-tap-highlight-color:transparent;transition:background-color .1s,border-color .1s;
 }
 #mobileTacticalHUD button:disabled{opacity:.53;cursor:default}
-#mobileTacticalHUD #tacticalSteps button:disabled{opacity:.48}
 #mobileTacticalHUD button:focus:not(:focus-visible){outline:none}
 #mobileTacticalHUD button>*{pointer-events:none}
 #mobileTacticalHUD button svg{width:66%;height:66%}
@@ -272,15 +271,17 @@ html,body{width:100%;height:100%;overscroll-behavior:none;-webkit-user-select:no
 #leftSeals{left:var(--l)}#rightSeals{right:var(--r)}
 #mobileTacticalHUD .seal-pad button.next:not(.pressed){border-color:var(--jade);color:#d0fff3;box-shadow:0 0 8px #53dec85e,inset 0 0 12px #60e1c44f,inset 0 0 0 3px #152728}
 .seal-pad .next:after{content:'';position:absolute;bottom:9%;width:11%;aspect-ratio:1;background:var(--jade);transform:rotate(45deg)}
-#tacticalSteps{position:absolute;display:flex;gap:var(--gap);bottom:calc(var(--b) + var(--seal)*.25);left:var(--l)}
-#tacticalSteps button{border-radius:26%}
-#tacticalSteps [data-dash="1"] svg{transform:rotate(180deg)}
-#tacticalSteps small{position:absolute;top:103%;width:100%;text-align:center;font-size:10px;text-shadow:0 1px 3px #09141c,0 0 3px #09141c}
-#tacticalPotion{bottom:calc(var(--b) + var(--seal)*.25);right:calc(var(--r) + (var(--action) - var(--seal))*.5)}
+#combatStick{position:absolute;left:var(--l);bottom:var(--b);width:calc(var(--seal)*2.1);aspect-ratio:1;display:grid;place-items:center;pointer-events:auto;touch-action:none;border-radius:50%;border:1px solid #ffe2b68c;background:radial-gradient(circle,#14293491 45%,#081824c9 72%);box-shadow:inset 0 0 0 5px #13242a88,0 2px 7px #0006}
+#combatStick:before{content:"";position:absolute;inset:11%;border:2px dashed #e7d5a56b;border-radius:50%}
+#combatStick i{width:43%;aspect-ratio:1;border:2px solid #f0d39d;border-radius:50%;background:radial-gradient(circle at 44% 30%,#52716e,#152a34 75%);box-shadow:0 3px 6px #071924c9,inset 0 0 0 3px #17313a;pointer-events:none}
+#tacticalPotion,#tacticalClear{left:calc(var(--l) + var(--seal)*2.1 + var(--gap)*2)}
+#tacticalPotion{bottom:var(--b)}
+#mobileTacticalHUD #tacticalDash{right:calc(var(--r) + var(--action) + var(--gap)*2.2);bottom:calc(var(--b) + var(--seal)*.28);width:calc(var(--seal)*1.14);height:calc(var(--seal)*1.14);border-color:var(--jade);color:var(--jade)}
+#mobileTacticalHUD #tacticalDash small:not(:empty){right:50%;transform:translateX(50%);white-space:nowrap;color:var(--jade)}
 #mobileTacticalHUD #tacticalPotion svg{width:79%;height:79%}
 #mobileTacticalHUD button small:not(:empty){position:absolute;bottom:-3px;right:0;min-width:17px;background:#0c1923;border:1px solid #bbaa7f;padding:2px 4px;border-radius:6px;color:#ffe6ac;font:700 10px/1 'Segoe UI',sans-serif}
 #mobileTacticalHUD #tacticalCast{
-  --aura:#f5ca81;left:calc(var(--l) + 2*var(--seal) + 2.6*var(--gap));bottom:var(--b);width:var(--action);height:var(--action);
+  --aura:#f5ca81;right:var(--r);bottom:var(--b);width:var(--action);height:var(--action);
   border:2px solid var(--aura);box-shadow:inset 0 0 0 3px #19303b,0 0 0 2px #081e28da,0 0 0 4px #efc97d66,0 4px 16px #0008;
   background:radial-gradient(circle,#416066,#15272c 70%);color:var(--aura)
 }
@@ -289,7 +290,7 @@ html,body{width:100%;height:100%;overscroll-behavior:none;-webkit-user-select:no
 #tacticalCast span img{width:100%;height:100%;object-fit:cover}
 #mobileTacticalHUD #tacticalCast svg{width:87%;height:87%}
 #mobileTacticalHUD #tacticalCast small:not(:empty){right:50%;transform:translateX(50%);white-space:nowrap;color:#aff3ff}
-#tacticalClear{bottom:calc(var(--b) + var(--seal)*.24);right:calc(var(--r) + var(--action) + var(--gap)*2.4)}
+#tacticalClear{bottom:calc(var(--b) + var(--seal)*1.1 + 2px)}
 #mobileTacticalHUD #tacticalClear{border-radius:26%}
 #mobileTacticalHUD :is(#tacticalSettings,#tacticalScroll,#tacticalAmmo){top:var(--top);width:clamp(36px,10.9dvh,52px);height:clamp(36px,10.9dvh,52px);border-radius:24%}
 #tacticalSettings{right:var(--r)}#tacticalScroll{right:calc(var(--r) + clamp(36px,10.9dvh,52px) + var(--gap))}
@@ -319,8 +320,6 @@ html,body{width:100%;height:100%;overscroll-behavior:none;-webkit-user-select:no
 #tacticalCombo .done{background:#ebca8b;border-color:#fff0b9;color:#192b30}
 #tacticalCombo.complete strong{color:var(--gold)}
 #tacticalNotice{position:absolute;bottom:calc(var(--b) + var(--action) + 5px);left:50%;transform:translateX(-50%);font-size:11px;text-align:center;padding:5px 10px;border-radius:6px;background:var(--ink);color:#ffcc90;max-width:48vw}
-#tacticalTrajectory{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#afffee;stroke-width:1.7;filter:drop-shadow(0 1px 2px #071929)}
-#tacticalTrajectory path{stroke-dasharray:3 7;stroke-linecap:round}
 .android-ui.mobile-tactical :is(#androidCombatControls,#hud>.status,#guide,.score,#guardianAllyHud,#encounterSquad,#practiceHandInset,.center-status,#targetInfo){display:none!important}
 .mobile-tactical-menu-open #pauseScreen{display:none!important}
 @media(max-height:350px){

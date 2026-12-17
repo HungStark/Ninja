@@ -4,7 +4,7 @@ import '../game-core.js';
 import {planNinjaTelegraph,createNinjaTelegraphs,NINJA_WARNING_TIME} from '../src/ninja-telegraphs.js';
 import {createSpellAimGuide} from '../src/spell-aim-vfx.js';
 import {createCombatWarningVfx,COMBAT_PREDICTION_LAYER} from '../src/combat-warning-vfx.js';
-import {readCombatControls,mouseDirection} from '../src/combat-controls.js';
+import {readCombatControls,combatDirection} from '../src/combat-controls.js';
 const scene=new T.Scene(),origin=[0,1.72,-20],point=[2,1.72,7],extra={bounds:{minX:-14,maxX:14,minZ:1,maxZ:10},bamboo:[[0,0,4]],flowers:[[2,0,6]],clones:[[-3,0,-12]],direction:[0,0,1]},scheduler=createNinjaTelegraphs(scene);let casts=0;
 for(const spell of SealGameCore.spells){
  const shapes=planNinjaTelegraph(spell,origin,point,extra);assert.ok(shapes.length,spell.id);assert.ok(shapes.every(s=>Object.values(s).every(v=>typeof v!=='number'||Number.isFinite(v))),spell.id+' finite geometry');
@@ -15,8 +15,9 @@ assert.equal(casts,45);let alive=true;scheduler.queue({spell:SealGameCore.spells
 const normal=createSpellAimGuide(scene),danger=createSpellAimGuide(scene,{danger:true});
 for(const kind of ['area','direction','sector']){const params={kind,position:[0,0,0],center:[0,0,20],direction:[0,0,1],width:2,radius:4,arc:2,heightAt:()=>0,available:true};normal.update(params);danger.update(params);const vertices=g=>{const result=[];g.root.traverse(m=>{if(m.isMesh)result.push([...m.geometry.getAttribute('position')?.array||[]]);});return result;};assert.deepEqual(vertices(normal),vertices(danger));assert.equal(danger.materials[2].color.getHexString(),'ff4254');assert.equal(normal.materials[2].color.getHexString(),'60ffe4');}
 normal.dispose();danger.dispose();const pool=createCombatWarningVfx(scene);for(let i=0;i<500;i++){const root=pool.area([0,0,0],2);pool.release(root);}assert.equal(pool.state().allocated,1);pool.dispose();
-assert.deepEqual([0,1,2].map(mouseDirection),[-1,0,1]);
-assert.deepEqual(readCombatControls({getItem:()=>JSON.stringify({aimAssist:true,predictionLines:false,view:'overhead',adventureView:'third-person'})}),{aimAssist:false,predictionLines:true,view:'first-person',adventureView:'first-person',movement:'mouse'});
+assert.deepEqual(combatDirection(['arrowup','arrowdown'],[0,0],0),null);
+assert.ok(Math.abs(Math.hypot(...combatDirection(['arrowright','arrowup'],[0,0],0))-1)<1e-9);
+assert.deepEqual(readCombatControls(),{aimAssist:true,predictionLines:true,view:'first-person',adventureView:'first-person',movement:'arrows'});
 const hiddenScene=new T.Scene(),hiddenWarnings=createNinjaTelegraphs(hiddenScene),camera=new T.PerspectiveCamera();let released=0;
 hiddenScene.userData.predictionLines=false;hiddenWarnings.queue({spell:SealGameCore.spells[0],origin,target:point,execute:()=>released++});assert.equal(hiddenWarnings.state()[0].visible,false);
 const meshes=[];hiddenScene.traverse(o=>{if(o.isMesh)meshes.push(o);});assert.ok(meshes.length);assert.ok(meshes.every(o=>!camera.layers.test(o.layers)));camera.layers.enable(COMBAT_PREDICTION_LAYER);assert.ok(meshes.every(o=>camera.layers.test(o.layers)));

@@ -22,7 +22,7 @@ export function setupMobileLayout({getState,pause,release,handsImage}){
     ['vitals','combat','#tacticalVitals','Máu và mana','♥'],['opponent','combat','#tacticalEnemy','Mục tiêu đang ghim','⌖'],
     ['chain','combat','#tacticalCombo','Chuỗi kết ấn','印'],['attack','combat','#tacticalCast','Thi triển / Tấn công','✦'],
     ['left-seals','combat','#leftSeals','Ấn tay trái','Q'],['right-seals','combat','#rightSeals','Ấn tay phải','E'],
-    ['steps','combat','#tacticalSteps','Lướt','↔'],['flask','combat','#tacticalPotion','Dùng bình máu','＋'],
+    ['combat-stick','combat','#combatStick','Cần di chuyển chiến đấu','✥'],['dash','combat','#tacticalDash','Lướt','G'],['flask','combat','#tacticalPotion','Dùng bình máu','＋'],
     ['clear','combat','#tacticalClear','Xóa chuỗi kết ấn','×'],['scroll','combat','#tacticalScroll','Quyển trục','▤'],
     ['throwing','combat','#tacticalAmmo','Chọn phi tiêu','✦'],['pause','combat','#tacticalSettings','Tạm dừng','Ⅱ']
   ].map(([id,mode,selector,label,glyph])=>({id,mode,selector,label,glyph,el:document.querySelector(selector)})).filter(s=>s.el);

@@ -9,10 +9,10 @@ const potion=icon('<path d="M12 4h8v4h-8zm1 4v4a9 9 0 1 0 6 0V8"/><path d="M9 19
 const sword='<img src="assets/ui/attack-button.png" alt="" draggable="false">';
 const keys=letters=>[...letters].map(k=>`<button data-seal="${k}">${k.toUpperCase()}</button>`).join('');
 const meter=(type,label)=>`<div class="tactical-meter ${type}"><b>${label}</b><i></i><span></span></div>`;
-const arrow=icon('<path d="M18 7 9 16l9 9M25 9l-7 7 7 7" stroke-width="3"/>');
+
 const shuriken=shurikenIcon();
 
-export function setupMobileTacticalControls({canvas,getState,look,cast,dash,seal,clear,heal,selectAmmo,pause,resume}){
+export function setupMobileTacticalControls({getState,move,cast,dash,seal,clear,heal,selectAmmo,pause,resume}){
   const root=document.createElement('section');root.id='mobileTacticalHUD';root.hidden=true;
   root.innerHTML=`
     <section id="tacticalVitals" class="tactical-panel">${meter('health','HP')}${meter('mana','MP')}<div id="tacticalStatus"></div></section>
@@ -21,24 +21,24 @@ export function setupMobileTacticalControls({canvas,getState,look,cast,dash,seal
     <button id="tacticalSettings" aria-label="Tạm dừng">${icon('<path d="M11 8v16M21 8v16" stroke-width="5"/>')}</button>
     <div class="seal-pad" id="leftSeals">${keys('qwaszx')}</div>
     <div class="seal-pad" id="rightSeals">${keys('erdfcv')}</div>
-    <div id="tacticalSteps"><button data-dash="-1" aria-label="Lướt trái">${arrow}</button><button data-dash="1" aria-label="Lướt phải">${arrow}</button><small></small></div>
+    <div id="combatStick" role="group" aria-label="Cần di chuyển chiến đấu"><i></i></div>
+    <button id="tacticalDash" aria-label="Lướt">G<small></small></button>
     <button id="tacticalPotion" aria-label="Dùng bình máu">${potion}<small></small></button>
     <section id="tacticalCombo"><strong></strong><div></div></section>
     <button id="tacticalClear" aria-label="Xóa chuỗi kết ấn">${icon('<path d="M12 6h16v20H12L3 16zm3 6 8 8m0-8-8 8"/>')}</button>
     <button id="tacticalCast" aria-label="Ném phi tiêu"><span>${shuriken}</span><small></small></button>
     <button id="tacticalAmmo" aria-label="Chọn phi tiêu">${shurikenIcon({tinted:true})}<small></small></button>
     <div id="tacticalAmmoMenu" hidden></div>
-    <svg id="tacticalTrajectory" hidden aria-hidden="true"><path/><circle r="6"/></svg>
     <div id="tacticalNotice" hidden></div>`;
   document.body.append(root);
   const menu=document.createElement('section');menu.id='tacticalSettingsMenu';menu.hidden=true;menu.setAttribute('role','dialog');menu.setAttribute('aria-modal','true');menu.setAttribute('aria-label','Cài đặt');
   menu.innerHTML='<nav><button data-tactical-tab="scroll" aria-pressed="true">Quyển trục</button><button data-tactical-tab="general" aria-pressed="false">Cài đặt chung</button></nav><div class="tactical-settings-body"><div data-tactical-pane="scroll"></div><div data-tactical-pane="general" hidden></div></div><button id="tacticalCloseSettings" aria-label="Đóng cài đặt">×</button>';
   document.body.append(menu);
-  const get=id=>document.getElementById(id),attack=get('tacticalCast'),trajectory=get('tacticalTrajectory');
+  const get=id=>document.getElementById(id),attack=get('tacticalCast'),stick=get('combatStick');
   const guide=get('guide'),guideHome=guide.parentElement,pauseCard=document.querySelector('#pauseScreen .pause-card'),pauseHome=pauseCard.parentElement;
   const ammoMenu=get('tacticalAmmoMenu'),ammo=get('tacticalAmmo'),combo=get('tacticalCombo');
   const taps=new Map(),buttons=[...root.querySelectorAll('[data-seal]')];
-  let enabled=false,menuOpen=false,wasExpanded=false,worldPointer=null,lastState=null;
+  let enabled=false,menuOpen=false,wasExpanded=false,stickId=null,lastState=null;
   let comboKey='',attackKey='',enemyKey='',noticeTimer;
   const live=()=>enabled&&!menuOpen&&!root.hidden&&!document.body.classList.contains('mobile-layout-editing');
   const capture=(el,e)=>{e.preventDefault();e.stopPropagation();try{el.setPointerCapture(e.pointerId);}catch{}};
@@ -50,13 +50,25 @@ export function setupMobileTacticalControls({canvas,getState,look,cast,dash,seal
     });
     button.addEventListener('click',e=>{e.preventDefault();if(!e.detail&&live()&&!button.disabled)callback();});
   }
-  function stopLook(){
-    worldPointer=null;
-    trajectory.setAttribute('hidden','');
+  function stopStick(){
+    stickId=null;stick.firstElementChild.style.transform='';move(0,0);
   }
+  function steer(e){
+    if(stickId!==e.pointerId||!live())return;
+    const r=stick.getBoundingClientRect(),dx=e.clientX-r.x-r.width/2,dy=e.clientY-r.y-r.height/2;
+    const len=Math.hypot(dx,dy),radius=r.width*.31,scale=Math.min(1,radius/(len||1));
+    stick.firstElementChild.style.transform='translate('+dx*scale+'px,'+dy*scale+'px)';
+    const speed=Math.max(0,Math.min(1,(len/radius-.14)/.86));
+    move(dx*speed/(len||1),dy*speed/(len||1));
+  }
+  stick.addEventListener('pointerdown',e=>{
+    if(!live()||stickId!==null)return;
+    capture(stick,e);stickId=e.pointerId;steer(e);
+  });
+  stick.addEventListener('pointermove',steer);
   function release(){
     for(const b of taps.values())b.classList.remove('pressed');
-    taps.clear();stopLook();ammoMenu.hidden=true;
+    taps.clear();stopStick();ammoMenu.hidden=true;
   }
   function showTab(tab){
     menu.querySelectorAll('[data-tactical-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tacticalTab===tab)));
@@ -87,7 +99,7 @@ export function setupMobileTacticalControls({canvas,getState,look,cast,dash,seal
   get('tacticalCloseSettings').onclick=e=>{if(e.detail===0)closeMenu();};
   tap(get('tacticalSettings'),()=>openMenu('general'));tap(get('tacticalScroll'),()=>openMenu('scroll'));
   tap(get('tacticalPotion'),heal);tap(get('tacticalClear'),()=>{clear();update();});
-  root.querySelectorAll('[data-dash]').forEach(b=>tap(b,()=>dash(Number(b.dataset.dash))));
+  tap(get('tacticalDash'),dash);
   for(const b of buttons)tap(b,()=>{
     if(seal(b.dataset.seal)&&!matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate?.(18);
     update();
@@ -97,31 +109,15 @@ export function setupMobileTacticalControls({canvas,getState,look,cast,dash,seal
   ammoMenu.querySelectorAll('button').forEach(b=>tap(b,()=>{selectAmmo(b.dataset.tacticalAmmo);ammoMenu.hidden=true;}));
   window.addEventListener('pointerdown',e=>{if(!ammoMenu.hidden&&!ammoMenu.contains(e.target)&&!ammo.contains(e.target))ammoMenu.hidden=true;},true);
 
-  // Cast once on contact. Only a drag started on the world steers the camera.
   tap(attack,()=>{cast();update();});
-  canvas.addEventListener('pointerdown',e=>{
-    if(!live()||worldPointer)return;
-    capture(canvas,e);worldPointer={id:e.pointerId,x:e.clientX,y:e.clientY};
-  });
-  canvas.addEventListener('pointermove',e=>{
-    const p=worldPointer;if(p?.id!==e.pointerId||!live())return;
-    look((e.clientX-p.x)*2,(e.clientY-p.y)*2);p.x=e.clientX;p.y=e.clientY;
-  });
   function end(e){
     const b=taps.get(e.pointerId);taps.delete(e.pointerId);
     if(b&&![...taps.values()].includes(b))b.classList.remove('pressed');
-    if(worldPointer?.id===e.pointerId)stopLook();
+    if(stickId===e.pointerId)stopStick();
   }
   for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,end);
   window.addEventListener('blur',release);window.addEventListener('resize',release);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});
-  function drawAim(points){
-    if(!worldPointer||!points.length)return;
-    trajectory.removeAttribute('hidden');
-    trajectory.firstElementChild.setAttribute('d','M'+points.map(p=>p.join(',')).join(' L'));
-    const [x,y]=points.at(-1);
-    trajectory.lastElementChild.setAttribute('cx',x);trajectory.lastElementChild.setAttribute('cy',y);
-  }
   function notice(message){
     if(!live())return;
     const n=get('tacticalNotice');n.textContent=message;n.hidden=false;
@@ -134,7 +130,7 @@ export function setupMobileTacticalControls({canvas,getState,look,cast,dash,seal
     if(!enabled)return;
     if(s.paused&&!s.won&&!menuOpen)openMenu('general',false);
     else if(menuOpen&&(!s.paused||s.won))closeMenu(false);
-    if(root.hidden){if(worldPointer||taps.size)release();get('tacticalNotice').hidden=true;return;}
+    if(root.hidden){if(stickId!==null||taps.size)release();get('tacticalNotice').hidden=true;return;}
     for(const [selector,value,max] of [['.health',s.health,s.maxHealth],['.mana',s.chakra,s.maxChakra]]){
       const bar=root.querySelector('#tacticalVitals '+selector);
       bar.querySelector('i').style.width=Math.max(0,Math.min(100,value/(max||1)*100))+'%';
@@ -151,7 +147,6 @@ export function setupMobileTacticalControls({canvas,getState,look,cast,dash,seal
       if(k!==enemyKey){enemyKey=k;renderEnemySeals(enemy.querySelector('.tactical-enemy-seals'),target.sequence,target.casting);}
     }
     const {sequence,ready,candidate}=s;
-    if(ready?.style!=='prison'&&!trajectory.hasAttribute('hidden'))trajectory.setAttribute('hidden','');
     const key=sequence.join('')+'|'+candidate?.id+'|'+s.next.join('');
     if(comboKey!==key){
       comboKey=key;
@@ -174,8 +169,8 @@ export function setupMobileTacticalControls({canvas,getState,look,cast,dash,seal
     attack.querySelector('small').textContent=ready?(s.cooldown>.01?s.cooldown.toFixed(1)+'s':ready.cost+' MP'):s.charges||'';
     attack.disabled=!s.canAttack;
     get('tacticalClear').disabled=!sequence.length;
-    for(const b of root.querySelectorAll('[data-dash]'))b.disabled=!s.canDash;
-    get('tacticalSteps').querySelector('small').textContent=s.dashCooldown>.01?s.dashCooldown.toFixed(1)+'s':'5 MP';
+    get('tacticalDash').disabled=!s.canDash;
+    get('tacticalDash').querySelector('small').textContent=s.dashCooldown>.01?s.dashCooldown.toFixed(1)+'s':'5 MP';
     ammo.hidden=!s.equipment;
     if(s.equipment){
       ammo.style.color=s.equipment.shuriken.color;
@@ -187,5 +182,5 @@ export function setupMobileTacticalControls({canvas,getState,look,cast,dash,seal
       });
     }else ammoMenu.hidden=true;
   }
-  return {update,release,notice,drawAim,get aiming(){return !!worldPointer;},state:()=>({enabled,menuOpen,selectedTarget:lastState?.target?.id||null,manualAim:!!worldPointer,moving:false})};
+  return {update,release,notice,state:()=>({enabled,menuOpen,selectedTarget:lastState?.target?.id||null,manualAim:false,moving:stickId!==null})};
 }
