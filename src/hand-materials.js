@@ -18,13 +18,11 @@ export function handMaterials() {
   cached = {
     skin: cel('skin', '#ffd0ac'),
     nail: cel('nail', '#dca5a0'),
-    cloth: flat('cloth', '#20273c'),
-    glove: flat('glove', '#262c43'),
-    trim: flat('trim', '#e7be7f'),
-    edge: flat('edge', '#181e30'),
+    cloth: cel('cloth', '#383542'),
+    glove: cel('glove', '#383542'),
+    edge: flat('edge', '#231e2d'),
     crease: flat('crease', '#bd8b7e'),
   };
-  cached.trim.side = T.DoubleSide;
   cached.crease.side = T.DoubleSide;
   return cached;
 }

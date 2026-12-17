@@ -39,11 +39,11 @@ def material(name, rgb):
     tree.links.new(emission.outputs[0], output.inputs['Surface'])
     return m
 
-# Linear RGB, corresponding to the warm peach/pink and navy reference palette.
+# Linear RGB, corresponding to the Sunburst jacket and collar palette.
 mats = {n: material(n, rgb) for n, rgb in {
     'skin': (.95, .61, .43), 'nail': (.68, .35, .34),
-    'cloth': (.013, .019, .040), 'glove': (.018, .025, .054),
-    'trim': (.74, .49, .22), 'edge': (.008, .012, .026),
+    'cloth': (.03955, .0356, .05448), 'glove': (.03955, .0356, .05448),
+    'edge': (.0168, .013, .0262),
     'crease': (.52, .29, .24),
 }.items()}
 
@@ -331,68 +331,44 @@ for f in FINGERS:
             g=obj.vertex_groups.new(name=name);g.add(list(range(len(verts))),weight,'REPLACE')
         mod=obj.modifiers.new('Crease skinning','ARMATURE');mod.object=rig;obj.parent=rig
 
-def lathe(name,profile,mat,depth=.90,n=48):
-    verts=[];polys=[]
-    for y,r in profile:
+# The jacket and its ribbing share the Sunburst collar palette. Keep the
+# silhouette under the bracer narrow, and let the fabric billow at the elbow.
+def garment(name, rows, mat, ribs=0):
+    verts, polys = [], []
+    n = ribs*6 if ribs else 64
+    for y, rx, rz, bulge in rows:
         for j in range(n):
-            a=j*math.tau/n;verts.append((r*math.cos(a),y,r*math.sin(a)*depth))
-    for k in range(len(profile)-1):
-        for j in range(n):polys.append([k*n+j,k*n+(j+1)%n,(k+1)*n+(j+1)%n,(k+1)*n+j])
-    polys.append(list(reversed(range(n))));polys.append(list(range((len(profile)-1)*n,len(profile)*n)))
-    o=mesh(name,verts,polys,mat);skin_to(o,'wrist');return o
+            a = math.tau*j/n
+            if ribs:
+                fold = (.5+.5*math.cos(a*ribs))**.65
+            else:
+                fold = .55*math.cos(7*a+8*y)+.35*math.sin(4*a-6*y)+.1*math.sin(11*a)
+            verts.append((.003+(rx+bulge*fold)*math.cos(a),y,
+                          .001+(rz+bulge*fold)*math.sin(a)))
+    for k in range(len(rows)-1):
+        for j in range(n):
+            i = k*n+j
+            b = k*n+(j+1)%n
+            polys.append((i,i+n,b+n,b))
+    # The inner rim terminates inside the wrist so no cap spans the palm.
+    polys.extend([list(range(n)),list(reversed(range(len(verts)-n,len(verts))))])
+    obj = mesh(name,verts,polys,mat)
+    skin_to(obj,'wrist')
+    return obj
 
-lathe('sleeve',[(-.52,.081),(-.42,.078),(-.30,.073),(-.20,.063),(-.145,.053)],'cloth')
-lathe('wrist_cuff',[(-.182,.061),(-.173,.063),(-.115,.054),(-.109,.052)],'glove')
-lathe('gold_binding',[(-.187,.061),(-.184,.064),(-.176,.064),(-.173,.061)],'trim')
-
-# Rounded shield silhouette and circular gold emblem from the supplied reference.
-curves=[[(0,.075),(.043,.075),(.069,.035),(.067,-.006)],
-        [(.067,-.006),(.065,-.045),(.041,-.080),(.018,-.085)],
-        [(.018,-.085),(.006,-.091),(-.006,-.091),(-.018,-.085)],
-        [(-.018,-.085),(-.041,-.080),(-.065,-.045),(-.067,-.006)],
-        [(-.067,-.006),(-.069,.035),(-.043,.075),(0,.075)]]
-shield=[]
-for c in curves:
-    pts=interpolate_bezier(*[Vector((x,y,0)) for x,y in c],18)
-    shield.extend([(p.x,p.y) for p in pts[:-1]])
-def plate(name,shape,mat,z,y,scale=1):
-    verts=[];polys=[];n=len(shape)
-    for level in (0,1):
-        for x,py in shape:
-            verts.append((x*scale,py*scale+y,z+level*.003+.010*(1-(x/.075)**2)))
-    for j in range(n):polys.append([j,(j+1)%n,n+(j+1)%n,n+j])
-    polys.append(list(reversed(range(n))));polys.append(list(range(n,2*n)))
-    o=mesh(name,verts,polys,mat);skin_to(o,'wrist');return o
-plate('guard_outline',shield,'edge',.031,-.047,1.025)
-plate('glove_back',shield,'glove',.035,-.047)
-circle=[(math.cos(j*math.tau/64)*.038,math.sin(j*math.tau/64)*.038) for j in range(64)]
-plate('wrist_plate',circle,'edge',.050,-.028)
-
-def ring(name,radius,tube,center,mat):
-    verts=[];polys=[];n=64;m=8
-    for j in range(n):
-        a=j*math.tau/n
-        for k in range(m):
-            b=k*math.tau/m;r=radius+tube*math.cos(b)
-            verts.append((center[0]+r*math.cos(a),center[1]+r*math.sin(a),center[2]+tube*math.sin(b)))
-    for j in range(n):
-        for k in range(m):polys.append([j*m+k,((j+1)%n)*m+k,((j+1)%n)*m+(k+1)%m,j*m+(k+1)%m])
-    o=mesh(name,verts,polys,mat);skin_to(o,'wrist');return o
-# Broad flat gold annulus, rather than a thick round torus.
-verts=[];polys=[]
-for r in (.039,.028):
-    for j in range(64):
-        a=j*math.tau/64;verts.append((r*math.cos(a),-.028+r*math.sin(a),.067))
-for j in range(64):polys.append([j,(j+1)%64,64+(j+1)%64,64+j])
-o=mesh('gold_emblem',verts,polys,'trim');skin_to(o,'wrist')
-ring('chakra_rune',.012,.00165,(0,-.028,.068),'trim')
-o=mesh('chakra_line',[(-.0034,-.009,.070),(-.0010,-.008,.070),(.004,-.048,.070),(.0015,-.049,.070)],[[0,1,2,3]],'trim');skin_to(o,'wrist')
-for side in (-1,1):
-    # Two flat gold seams taper down the forearm, as in the reference.
-    verts=[]
-    for y,x,z in [(-.20,.041,.042),(-.31,.049,.050),(-.50,.057,.052)]:
-        verts.extend([(side*x-.0016,y,z),(side*x+.0016,y,z)])
-    o=mesh('sleeve_seam',verts,[[0,1,3,2],[2,3,5,4]],'trim');skin_to(o,'wrist')
+garment('sleeve',[
+    (-.58,.094,.085,.002),(-.445,.086,.076,.005),(-.37,.079,.07,.005),
+    (-.29,.074,.065,.004),(-.206,.069,.059,.004),(-.161,.073,.061,.005),
+    (-.146,.072,.061,.005),(-.135,.065,.052,.003),(-.129,.054,.043,0)
+],'cloth')
+garment('wrist_cuff',[
+    (-.143,.053,.044,0),(-.137,.058,.048,.001),(-.132,.059,.048,.0038),
+    (-.121,.058,.046,.0042),(-.082,.054,.04,.0042),(-.072,.053,.039,.0038),
+    (-.068,.053,.039,.001),(-.065,.051,.036,0),(-.066,.043,.027,0)
+],'glove',26)
+garment('cuff_seam',[
+    (-.141,.061,.05,0),(-.137,.064,.053,0),(-.133,.064,.052,0),(-.131,.059,.048,0)
+],'edge')
 
 rig['authoring']='Blender Python, reference anatomy adaptation' if using_reference else 'Blender Python, volumetric loft subdivision level 2'
 rig['reference']='anime_style_hand.glb supplied by user' if using_reference else 'User supplied anime hand image'

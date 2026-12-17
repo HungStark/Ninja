@@ -24,7 +24,7 @@ export async function createHands() {
   fireLight.position.set(0, 0.1, -0.8);
   scene.add(fireLight);
   const hands = [], materials = Object.fromEntries(Object.entries(handMaterials()).map(([k,m])=>[k,m.clone()]));
-  const baseColors=Object.fromEntries(Object.entries(materials).map(([k,m])=>[k,m.color.clone()]));
+  const skinColor=materials.skin.color.clone();
   const ink = characterInkMaterial(.35, '#60484a'), nailInk = characterInkMaterial(.18, '#916c70'), armorInk = characterInkMaterial(.40, '#111827');
   const inkMaterials = [ink, nailInk, armorInk], outlines = [];
   for (const side of [-1, 1]) {
@@ -49,23 +49,42 @@ export async function createHands() {
     for(const surface of surfaces) {
       if(surface.name==='hand_skin')outlines.push(addInkOutline(surface,ink));
       else if(surface.name.endsWith('_nail'))outlines.push(addInkOutline(surface,nailInk));
-      else if(['sleeve','wrist_cuff','glove_back','wrist_plate'].includes(surface.name))outlines.push(addInkOutline(surface,armorInk));
+      else if(['sleeve','wrist_cuff','cuff_seam'].includes(surface.name))outlines.push(addInkOutline(surface,armorInk));
     }
     const wristAnchor=new T.Object3D();wristAnchor.name='combat-wrist-anchor';wristAnchor.position.y=-.145;joints.wrist.add(wristAnchor);
     hands.push({ side, wrapper, joints, surfaces, wristAnchor, fromPosition: wrapper.position.clone(), fromRotation: wrapper.quaternion.clone(), fromJoints: Object.fromEntries(Object.entries(joints).map(([name, joint]) => [name, joint.quaternion.clone()])) });
   }
   let equippedArmguard={id:'bare-wrists',gloves:false};
   function setArmguard(item){
-    item=item||{id:'bare-wrists',color:'#403640',gloves:false};equippedArmguard={id:item.id,gloves:!!item.gloves};
-    for(const [k,m] of Object.entries(materials))m.color.copy(baseColors[k]);
-    if(item.id!=='bare-wrists'){
-      materials.cloth.color.set('#24212b');materials.glove.color.set(item.color);materials.trim.color.set(item.elite?'#d8b67a':'#aaa99d');
-      if(item.gloves){materials.skin.color.set('#26232d');materials.nail.color.set(item.color);materials.crease.color.set('#17151d');}
-    }
+    const bare=!item||item.id==='bare-wrists';
+    const gloves=!bare&&!!item.gloves;
+    equippedArmguard={id:bare?'bare-wrists':item.id,gloves};
+    materials.skin.color.copy(skinColor);
+    if(gloves)materials.skin.color.set('#323448');
     for(const hand of hands){
       if(hand.armguard)disposeArmguard(hand.armguard);
-      // The seal model's wrist origin is at the palm; its forearm extends down -Y.
-      const model=createArmguardModel({...item,gloves:false});model.scale.setScalar(.7);model.position.set(0,-.075,-.015);hand.joints.wrist.add(model);hand.armguard=model;
+      hand.armguard=null;
+      for(const surface of hand.surfaces){
+        if(surface.name.endsWith('_nail')||surface.name.includes('_crease_'))surface.visible=!gloves;
+        if(surface.name==='wrist_cuff'||surface.name==='cuff_seam')surface.visible=bare;
+      }
+      if(bare)continue;
+      // Keep the insignia upright in the player's view. Adapt the taper
+      // on each private geometry to fit the wrist at the top of the sleeve.
+      const model=createArmguardModel({...item,gloves:false});
+      for(const mesh of model.children){
+        const geo=mesh.geometry,p=geo.attributes.position;
+        for(let i=0;i<p.count;i++){
+          const y=p.getY(i),t=T.MathUtils.clamp((-y-.02)/.35,0,1);
+          const radius=.445+.325*t;
+          p.setXYZ(i,p.getX(i)*radius,y*.48,p.getZ(i)*radius*.91);
+        }
+        geo.computeVertexNormals();
+        geo.computeBoundingSphere();
+      }
+      model.rotation.y=-.26;
+      model.position.set(.003,-.05,.001);
+      hand.joints.wrist.add(model);hand.armguard=model;
       const layer=hand.surfaces[0].layers.mask;model.traverse(o=>o.layers.mask=layer);
     }
   }

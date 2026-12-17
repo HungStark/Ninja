@@ -17,6 +17,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spa
       const {newRoad,nextStage,resolveStage,collectDrop}=await import('../src/road-progress.js');
       const save=newRoad('Ninja');
       while(save.road.n<3){resolveStage(save,0,()=>.1);collectDrop(save);nextStage(save);}
+      save.equipment.ownedArmguards.push('water-bracers-elite');
+      save.equipment.armguard='water-bracers-elite';
       await page.evaluate(save=>{
         __AN_HOA__.explore.launchRoad(save);__AN_HOA__.advance(6.2);
         document.querySelector('.road-actions .main').click();__AN_HOA__.advance(.2);
@@ -34,6 +36,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spa
     const snap=name=>page.screenshot({path:out+'/'+(road?'road-':'')+name+'.png'});
     const tap=selector=>page.locator(selector).tap();
     await advance(.1);await snap('hud');
+    const {handArmguard,avatarArmguard}=await state();
+    assert.equal(handArmguard.id,road?'water-bracers-elite':'bare-wrists');
+    assert.equal(handArmguard.gloves,road);
+    assert.deepEqual(handArmguard,avatarArmguard);
     console.log('equipment',(await state()).equipped);
     assert.equal(await page.locator('[data-seal]:visible').count(),12);
     const cdp=await page.context().newCDPSession(page);

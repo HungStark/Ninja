@@ -4,7 +4,7 @@ import { createHands } from "../src/hands.js";
 import { sealShadowCells, sealShadowFacing, shadowDuration, shadowOpacity } from '../src/hand-vfx.js';
 
 const hands = await createHands();
-assert.equal(hands.outlines.length,20,'Each hand has skin, five nails and four armor contours');
+assert.equal(hands.outlines.length,18,'Each hand has skin, five nails and three jacket contours');
 for(const hand of hands.hands){
   const skin=hand.wrapper.getObjectByName('hand_skin'),ink=hand.wrapper.getObjectByName('hand_skin_ink');
   assert.equal(ink.geometry,skin.geometry);assert.equal(ink.skeleton,skin.skeleton,'Ink follows the live hand skeleton');
@@ -16,12 +16,14 @@ const advance = (pose, frames) => {
   for (let i = 0; i < frames; i++) hands.update(1 / 60, 0, pose, false, false, 0, false);
 };
 advance(-1, 1);
-advance(2, 40);
-const start = Math.abs(hands.hands[0].wrapper.position.x);
-advance(6, 6);
+// The current 300 ms cycle closes first, then reopens by the same amount.
+advance(2, 9);
+const clasp = Math.abs(hands.hands[0].wrapper.position.x);
+assert.ok(Math.abs(clasp-.08)<.001, 'The third seal reaches its target halfway through the cycle');
+advance(2, 9);
 const apart = Math.abs(hands.hands[0].wrapper.position.x);
-assert.ok(apart > start + 0.07 && apart < start + 0.12, "Hands must separate briefly over a compact distance");
-advance(6, 10);
+assert.ok(apart > clasp && apart <= .34, 'Hands reopen within the idle span');
+advance(6, 9);
 assert.ok(Math.abs(hands.hands[0].wrapper.position.x) < 0.04, "Hands must close into D");
 advance(0, 6);
 const before = hands.hands[0].wrapper.position.clone();
