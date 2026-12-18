@@ -2,8 +2,10 @@
 Build a new skinned outfit on the actual Sunburst bind pose. Units are glTF
 metres (+Y height, +Z forward). The editable .blend is imported from the GLB
 after writing, so Blender's bone-axis conversions never change the game rig.
+Append -- --officers to build the three heads and the editable officer lineup
+using the previously built crescent-leader.blend.
 """
-import bpy, runpy, math
+import bpy, runpy, math, sys
 from pathlib import Path
 from math import sin, cos, pi, tau, sqrt, asin
 from mathutils import Vector, Matrix
@@ -235,6 +237,159 @@ lock([(0,1.353,-.16,.001,.001),(0,1.423,-.173,.023,.018),(0,1.478,-.177,.031,.02
 for s in [-1,1]:
     lock([(s*.026,1.389,-.16,.001,.001),(s*.021,1.467,-.174,.01,.015),(s*.012,1.535,-.164,.006,.009)],black)
     lock([(s*.01,1.397,-.18,.0003,.0004),(s*.012,1.455,-.196,.004,.002),(s*.005,1.512,-.188,.001,.002)],shine)
+# Build just the interchangeable parts. All three use the same head joint and
+# blink channel as the leader. The runtime keeps his original hands and robe.
+def officer(element):
+    global part,face,bone
+    bone='C_Head'
+    wood=element=='wood'
+    light=element=='light'
+    ice=element=='ice'
+    part='Face_'+element
+    base,mid,top,iris,brow={
+        'light':('81442b','d38a3d','fbcb6e','f7bc38','713820'),
+        'wood':('231b20','432c29','684131','53c79a','321e20'),
+        'ice':('657ca1','b6cfe7','f5fbff','269fe1','374969')
+    }[element]
+    # Three different jawlines and brow ridges. Skin at the neck matches the robe.
+    widths=([.037,.06,.082,.092,.101,.106,.106,.103] if wood else
+            [.012,.026,.048,.073,.093,.103,.107,.104] if ice else
+            [.018,.04,.061,.084,.098,.105,.107,.105])
+    face=[(y,widths[i] if i<len(widths) else w,d,z) for i,(y,w,d,z) in enumerate(original_face)]
+    oval(face,skin,56)
+    def mark(x,y,w,h,c,offset):
+        grid([[onface(x+dx,y+dy,offset) for dx,dy in row] for row in
+              [[(0,-h),(w,0)],[(-w,0),(0,h)]]],c,False)
+    for s in [-1,1]:
+        ball(s*.101,1.62,-.02,.019,.034,.017,skin)
+        ball(s*.109,1.621,-.009,.009,.02,.01,'d58f78')
+        browline=([(.012,1.646),(.026,1.65),(.046,1.657),(.07,1.664),(.085,1.662)] if wood else
+                  [(.013,1.649),(.03,1.653),(.051,1.666),(.066,1.668),(.082,1.664)] if light else
+                  [(.014,1.65),(.032,1.655),(.051,1.657),(.069,1.658),(.08,1.66)])
+        line([(s*x,y) for x,y in browline],[.0007,.005,.006,.004,.0002] if wood else [.0004,.0025,.0035,.002,.0002],brow,.003)
+        line([(s*.006,1.592),(s*.011,1.594),(s*.014,1.596)],[.0002,.001,.0001],'8b4937')
+        if wood:
+            line([(s*.02,1.621),(s*.039,1.616),(s*.061,1.619)],[.0002,.0013,.0002],'955340')
+            line([(s*.021,1.596),(s*.035,1.579),(s*.041,1.566)],[.0001,.001,.0002],'92523c')
+        if light:
+            line([(s*.052,1.62),(s*.071,1.611),(s*.082,1.613)],[.0002,.002,.0003],'954b2f')
+        if ice and s==1:
+            line([(.035,1.68),(.048,1.647),(.06,1.617),(.062,1.605),(.074,1.586)],[.0002,.002,.002,.002,.0001],'ad5660')
+            line([(.052,1.612),(.069,1.618)],[.0005,.0009],'aa5661')
+        part='Blink_'+element
+        tilt=.003 if light else -.002 if wood else .001
+        hi=[(.016,1.634),(.025,1.64),(.037,1.643),(.05,1.645),(.063,1.645+tilt),(.075,1.645+tilt)]
+        lo=[(.016,1.634),(.025,1.631),(.037,1.628),(.05,1.628),(.063,1.631+tilt),(.075,1.645+tilt)]
+        grid([[onface(s*x,y,.003) for x,y in points] for points in [lo,hi]],'fff9f3',False,s<0)
+        line([(s*x,y) for x,y in hi+[(.081,1.65+tilt)]],[.0002,.0016,.002,.0021,.0023,.0025,.0001],ink,.004)
+        line([(s*x,y) for x,y in lo],[.0001,.0006,.0007,.0007,.001,.0011],ink,.004)
+        disk(s*.0435,1.636,.0107,.0088,ink,.005)
+        disk(s*.0435,1.635,.008,.007,iris,.0057)
+        disk(s*.0435,1.637,.0045,.006,ink,.0063)
+        disk(s*.0435-.004,1.64,.002,.0018,'ffffff',.007)
+        part='Face_'+element
+    ball(0,1.599,.089,.008 if wood else .006,.01,.006,'efb292')
+    line([(-.025,1.57),(-.013,1.572),(0,1.572),(.013,1.573),(.026,1.578 if light else 1.57)],[.0003,.0011,.0011,.001,.0003],'612e30')
+    line([(-.011,1.562),(0,1.561),(.01,1.562)],[.0001,.0012,.0001],'c27d66')
+    if light:
+        mark(0,1.674,.009,.014,'914329',.004)
+        mark(0,1.674,.005,.009,'ffce55',.005)
+    if wood:
+        # Short boxed beard, separated moustache and sideburns.
+        for s in [-1,1]:
+            line([(s*x,y) for x,y in [(.003,1.586),(.014,1.584),(.025,1.579),(.035,1.574)]],[.001,.004,.003,.0003],base,.004)
+            # Follow the curved jaw at the chin and out towards both ears.
+            def beard(a,y):
+                w,d,z=interp(face,y)
+                return ((w+.003)*sin(a)*s,y,z+(d+.003)*cos(a))
+            def beardline(a):
+                return 1.552+.052*(a/1.45)**3
+            grid([[beard(i*.05,1.535+(beardline(i*.05)-1.535)*j/14) for i in range(30)]
+                  for j in range(15)],base,False,s<0)
+        lock([(0,1.514,.06,.002,.002),(0,1.537,.063,.04,.017),(0,1.549,.074,.036,.012),(0,1.561,.079,.012,.005)],mid)
+    part='Hair_'+element
+    # Scalp follows a higher hairline at the temples, lower behind the ears.
+    rows=[]
+    for k in range(14):
+        row=[]
+        for j in range(48):
+            a=tau*j/48
+            q=(1.62-.53*cos(a))*(1-.999*k/13)
+            row.append((.116*sin(q)*sin(a),1.651+.157*cos(q),-.021+.124*sin(q)*cos(a)))
+        rows.append(row)
+    grid(rows,base)
+    for s in [-1,1]:
+        for i in range(7):
+            a=.94+.34*i
+            x=s*sin(a);z=cos(a)
+            y=1.54+.079*max(0,z) if ice else 1.597+.067*max(0,z)
+            lock([(x*.108,y,z*.115-.028,.001,.001),
+                  (x*.106,1.666,z*.12-.022,.017,.019),
+                  (x*.098,1.715,z*.105-.025,.022,.023),
+                  (x*.062,1.777,z*.063-.031,.011,.012)],mid if ice else base)
+    if light:
+        # Swept gold crest with bronze roots, stacked blades above each ear.
+        for s in [-1,1]:
+            for i in range(4):
+                x=.089-i*.023
+                h=1.808+i*.019
+                lock([(s*x,1.669+.01*i,.05+.011*i,.003,.004),
+                      (s*x,1.726,.052+.01*i,.027,.026),
+                      (s*x*1.15,1.757+.013*i,.036,.033,.05),
+                      (s*x*1.35,h-.021,-.029,.023,.048),
+                      (s*x*1.65,h,-.096,.0004,.0005)],mid if i%2==0 else top)
+        lock([(0,1.693,.104,.0002,.001),(0,1.738,.086,.035,.029),(.011,1.803,.058,.04,.046),(.032,1.854,-.007,.022,.044),(.064,1.887,-.068,.001,.001)],top)
+        lock([(-.046,1.653,.101,.0004,.001),(-.028,1.704,.105,.01,.011),(-.012,1.75,.098,.027,.02),(.013,1.814,.056,.012,.015)],mid)
+    elif wood:
+        for i in range(11):
+            a=(i-5)*.264
+            x=sin(a);z=cos(a)
+            lock([(.106*x,1.666+.04*z,.105*z-.018,.001,.001),
+                  (.101*x,1.721,.108*z-.02,.022,.017),
+                  (.077*x,1.774,.078*z-.028,.026,.031),
+                  (.026*x,1.822,.022*z-.062,.012,.016)],mid if i%3 else top)
+        ball(0,1.826,-.072,.046,.018,.043,'8b3433')
+        ball(0,1.859,-.078,.067,.053,.063,mid)
+        for i in range(8):
+            a=i*tau/8
+            lock([(0,1.82,-.072,.009,.009),(.048*sin(a),1.85,-.079+.048*cos(a),.023,.023),
+                  (.042*sin(a),1.891,-.084+.038*cos(a),.022,.022),(0,1.913,-.082,.002,.002)],top if i%3==0 else mid)
+        for s in [-1,1]:
+            lock([(s*.085,1.574,.027,.001,.001),(s*.1,1.644,.021,.012,.017),(s*.1,1.707,.024,.02,.018),(s*.06,1.778,.012,.015,.015)],base)
+    else:
+        # Frost-white, asymmetric fringe and a high, wind-swept tail.
+        for i in range(6):
+            u=i/5
+            lock([(-.112+.153*u,1.539+.15*u,.073+.037*u,.0003,.0004),
+                  (-.103+.17*u,1.662+.046*u,.069+.036*u,.017,.016),
+                  (-.068+.145*u,1.737,.078+.013*u,.033,.032),
+                  (-.027+.085*u,1.792,.033,.039,.044),
+                  (.048,1.833,-.04,.001,.001)],top if i%3 else mid)
+        for i in range(3):
+            lock([(.08+.024*i,1.542+.053*i,.062-.025*i,.001,.001),
+                  (.097+.008*i,1.66,.05-.022*i,.015,.018),
+                  (.083+.01*i,1.749,.034-.024*i,.031,.032),
+                  (.039,1.818,-.035,.018,.03)],mid if i==0 else top)
+        for i in range(5):
+            x=(i-2)*.017
+            lock([(x*3-.067,1.385+.04*cos(i*2),-.202,.001,.001),
+                  (x*1.6-.038,1.548,-.211,.024,.028),
+                  (x,1.734,-.183,.033,.046),
+                  (x,1.784,-.116,.013,.026)],mid if i%2 else top)
+
+officers='--officers' in sys.argv
+if officers:
+    original_face=face
+    groups.clear()
+    # The officer file has no body meshes. These stay in crescent-leader.glb.
+    assert g['meshes']==[hand] and scene['nodes'][-1]==len(nodes)-1
+    scene['nodes'].pop()
+    nodes.pop()
+    g['meshes'].clear()
+    scene['name']='CrescentOfficers'
+    for element in ('light','wood','ice'):
+        officer(element)
+
 # Blender computes the normals. Copy the skin and bind matrices exactly.
 for name,(v,f,col,weights) in groups.items():
     geo=bpy.data.meshes.new(name)
@@ -247,21 +402,21 @@ for name,(v,f,col,weights) in groups.items():
     g['accessors'][-1]['normalized']=True
     attr['JOINTS_0']=asset.append([w[0] for w in weights],'VEC4',5121)
     attr['WEIGHTS_0']=asset.append([w[1] for w in weights],'VEC4')
-    primitive=dict(attributes=attr,material=int(name=='Blink'),indices=asset.append([(i,) for tri in f for i in tri],'SCALAR',5123,34963))
+    primitive=dict(attributes=attr,material=int(name.startswith('Blink')),indices=asset.append([(i,) for tri in f for i in tri],'SCALAR',5123,34963))
     m=dict(name=name,primitives=[primitive])
-    if name=='Blink':
+    if name.startswith('Blink'):
         primitive['targets']=[dict(POSITION=asset.append([(0,(1.637-y)*.97,0) for x,y,z in v],'VEC3'))]
         m.update(weights=[0],extras={'targetNames':['Fcl_EYE_Close']})
     attach(m)
     print(name,len(v),'vertices',len(f),'triangles')
-out=root/'assets/crescent-leader.glb'
+out=root/'assets'/('crescent-officers.glb' if officers else 'crescent-leader.glb')
 asset.save(out)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(out),bone_heuristic='BLENDER')
 armature=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE')
 armature.show_in_front=False
 armature.data.display_type='STICK'
-armature.name='Crescent Leader • Sunburst'
+armature.name='Crescent Leader • Sunburst' if not officers else 'Officers • Sunburst'
 for bone in armature.pose.bones:
     bone.custom_shape=None
 for o in list(bpy.context.scene.objects):
@@ -279,6 +434,23 @@ for side,sign in [('L',1),('R',-1)]:
     pivot=Matrix.Translation(arm.head)
     arm.matrix=pivot @ Matrix.Rotation(sign*1.21,4,'Y') @ pivot.inverted() @ arm.matrix
 bpy.context.view_layer.update()
+if officers:
+    # Each editable character gets an independent pose and shares the same clothing mesh.
+    with bpy.data.libraries.load(str(out.with_name('crescent-leader.blend'))) as (source,dest):
+        dest.objects=['Hands','Suit']
+    heads=[o for o in bpy.context.scene.objects if o.type=='MESH']
+    for i,element in enumerate(('light','wood','ice')):
+        rig=armature if i==0 else armature.copy()
+        if i:bpy.context.scene.collection.objects.link(rig)
+        rig.name='Crescent '+element
+        rig.location.x=(i-1)*1.23
+        for obj in [o for o in heads if o.name.startswith(('Face_'+element,'Hair_'+element,'Blink_'+element))]+[o.copy() for o in dest.objects]:
+            if not obj.users_collection:bpy.context.scene.collection.objects.link(obj)
+            obj.parent=rig
+            for mod in obj.modifiers:
+                if mod.type=='ARMATURE':mod.object=rig
+        assert len([o for o in bpy.context.scene.objects if o.type=='MESH' and o.find_armature()==rig])>=5
+    bpy.context.view_layer.update()
 for area in bpy.context.screen.areas:
     if area.type=='VIEW_3D':
         space=area.spaces.active
@@ -286,7 +458,7 @@ for area in bpy.context.screen.areas:
         space.shading.color_type='VERTEX'
         space.shading.light='STUDIO'
         space.region_3d.view_location=(0,0,.94)
-        space.region_3d.view_distance=2.55
+        space.region_3d.view_distance=4.1 if officers else 2.55
         space.region_3d.view_rotation=(.70710678,.70710678,0,0)
         space.region_3d.view_perspective='ORTHO'
 bpy.context.preferences.filepaths.save_version=0

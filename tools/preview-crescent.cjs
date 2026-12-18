@@ -9,7 +9,7 @@ const js=require('esbuild').buildSync({stdin:{contents:`
  try{
   const page=await browser.newPage({viewport:{width:1100,height:960}});
   page.on('pageerror',console.error);
-  page.on('console',m=>{if(m.type()!=='warning')console.log(m.text())});
+  page.on('console',m=>{if(m.type()!=='warning'||m.text().includes('Could not load'))console.log(m.text())});
   await page.route('http://preview.local/**',route=>{
     const path=new URL(route.request().url()).pathname;
     if(path==='/')return route.fulfill({contentType:'text/html',body:'<style>body{margin:0;display:flex;background:linear-gradient(#dedbd6,#f5f1eb 78%,#e0dad3)}img{background:radial-gradient(ellipse 39% 1.5% at 50% 94.5%,#38243142,transparent)}</style><body></body>'});
@@ -19,7 +19,7 @@ const js=require('esbuild').buildSync({stdin:{contents:`
   await page.goto('http://preview.local/');
   await page.addScriptTag({content:js});
   await page.evaluate(async()=>{
-    const actor=createHero({crescentLeader:true,outlineWidth:.85});
+    let actor=createHero({crescentModel:'crescent-leader',outlineWidth:.85});
     await actor.ready;
     if(!actor.modelReady)throw Error('Leader did not load');
     const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
@@ -33,6 +33,18 @@ const js=require('esbuild').buildSync({stdin:{contents:`
       renderer.render(scene,camera);
       const image=document.createElement('img');image.src=renderer.domElement.toDataURL();document.body.appendChild(image);
     }
+    window.lineup=async(close)=>{
+      document.body.replaceChildren();
+      for(const [i,crescentModel] of ['crescent-deputy-light','crescent-deputy-wood','crescent-deputy-ice','crescent-leader'].entries()){
+        scene.remove(actor.root);
+        actor=createHero({crescentModel,outlineWidth:.8});
+        await actor.ready;
+        if(!actor.modelReady)throw Error('Cannot render '+crescentModel);
+        scene.add(actor.root);actor.update(0,false,null,0);
+        if(close)render(.13-i*.08,380,480,2.5,1.11);
+        else render(0,380,780,1.48,3.32);
+      }
+    };
     actor.update(0,false,null,0);render(0);render(Math.PI);
     window.poses=()=>{
       document.body.replaceChildren();
@@ -44,6 +56,14 @@ const js=require('esbuild').buildSync({stdin:{contents:`
       render(1.17,480,780);
     };
   });
+  if(process.argv.includes('--officers')){
+    for(const close of [true,false]){
+      await page.setViewportSize({width:1520,height:close?480:780});
+      await page.evaluate(close=>window.lineup(close),close);
+      await page.screenshot({path:'assets/crescent-officers-'+(close?'faces':'lineup')+'.png'});
+    }
+    return;
+  }
   await page.screenshot({path:'assets/crescent-leader-preview.png'});
   await page.setViewportSize({width:1440,height:780});await page.evaluate(()=>window.poses());
   await page.screenshot({path:'assets/crescent-leader-motion.png'});

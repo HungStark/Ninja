@@ -11,7 +11,7 @@ const chiefNames={water:'Hải Châu',fire:'Xích Nham',lightning:'Chấn Thiên
 export function campaignChief(id){return {id:'chief-'+id,name:chiefNames[id]||'Trưởng làng',role:id,appearance:villagerAppearance(id,{kind:'chief'}),sceneCharacter:true};}
 const person=(id,name,village,kind='lore',appearance={})=>({id,name,role:village,sceneCharacter:true,appearance:villagerAppearance(village,{id,kind,appearance})});
 const ninja=(id,name,village,look={},extra={})=>{
-  const appearance=ninjaProfile({id,village,kind:'ninja',...look,faction:extra.faction||look.faction});
+  const appearance=look.crescentModel?{...look,job:'ninja'}:ninjaProfile({id,village,kind:'ninja',...look,faction:extra.faction||look.faction});
   return {id,name,role:village,sceneCharacter:true,appearance,portraitId:'story/ninja/'+id+'/'+appearance.id+(extra.portraitPose==='wounded'?'/wounded':''),...extra};
 };
 export function campaignSpeakers(save,id=save.village){
@@ -23,7 +23,7 @@ export function campaignSpeakers(save,id=save.village){
     id==='wood'?{female:true,job:'healer',hairStyle:'bun'}:id==='ice'?{female:true,hairStyle:'braid'}:id==='dark'?{female:true,hairStyle:'long',hat:'hood'}:{});
   if(id==='earth')guide={...guide,appearance:villagerAppearance(id,REGIONS.earth.npcs.find(p=>p.id==='earth-son'))};
   if(id==='nameless')guide={...HA_LY,appearance:ninjaProfile(HA_LY),sceneCharacter:true};
-  const commanderLook=encounterAppearance(event?.storyBoss?{kind:'boss',village:family}:{kind:'village-event',village:id,element:id});
+  const commanderLook=encounterAppearance(event?.storyBoss?{kind:'boss',village:family,storyBattle:event.battle}:{kind:'village-event',village:id,element:id});
   const traitorFamily=event?.guardianVillage||'ice';
   return {
     chief:campaignChief(id),guide,
@@ -34,7 +34,7 @@ export function campaignSpeakers(save,id=save.village){
     lotusKeeper:{...lotusKeeper,appearance:villagerAppearance('fire',lotusKeeper),sceneCharacter:true},
     commander:ninja('crescent-commander-'+family,event?.enemy||'Phó đoàn Trăng Khuyết',family,commanderLook,{faction:'crescent'}),
     captor:ninja('crescent-captor','Nội gián Trăng Khuyết','fire',encounterAppearance({kind:'infiltrator',element:'fire'}),{faction:'crescent'}),
-    traitor:ninja('crescent-traitor-'+traitorFamily,event?.storyBoss?event.enemy:'Kẻ phản bội Làng Băng',traitorFamily,encounterAppearance({kind:'boss',village:traitorFamily}),{faction:'crescent'}),
+    traitor:ninja('crescent-traitor-'+traitorFamily,event?.storyBoss?event.enemy:'Kẻ phản bội Làng Băng',traitorFamily,encounterAppearance({kind:'boss',village:traitorFamily,storyBattle:'crescent-'+traitorFamily}),{faction:'crescent'}),
     gatekeeper:ninja('crescent-gatekeeper','Thủ lĩnh Trăng Khuyết','dark',encounterAppearance({kind:'boss',village:'dark',storyBattle:'crescent-gatekeeper'}),{faction:'crescent',portraitPose:id==='dark'&&event?.step===8?'wounded':'standing'}),
     mage:person('story-refugee-mage','Thiếu nữ bên kia cánh cổng','ice','healer',{female:true,hairStyle:'long',coat:'#6485ad'}),
     child:person('story-ice-child','Đứa trẻ được cứu','ice','lore',{height:1.8,width:.72,hairStyle:'short'}),

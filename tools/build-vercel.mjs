@@ -22,6 +22,7 @@ const files = [
   "assets/ha-ly-simple.glb",
   "assets/hero-sunburst.glb",
   "assets/crescent-leader.glb",
+  "assets/crescent-officers.glb",
   "assets/village-ninja.glb",
   "assets/npc_nam-simple.vrm",
   "assets/npc_nu-simple.vrm",

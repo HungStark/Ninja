@@ -32,14 +32,35 @@ for(const n of leader.data.nodes.filter(n=>n.mesh!==undefined)){
     for(const key of ['POSITION','JOINTS_0','WEIGHTS_0'])assert.deepEqual(leader.buffer(attr[key]),hero.buffer(hand.attributes[key]));
   }
 }
-for(const n of [250,260,270,280]){
+const officers=model('crescent-officers');
+assert.deepEqual(officers.skin.joints,hero.skin.joints);
+assert.deepEqual(officers.buffer(officers.skin.inverseBindMatrices),hero.buffer(hero.skin.inverseBindMatrices));
+assert.equal(officers.data.meshes.length,9);
+const portraits=new Set();
+for(const [n,element] of [[250,'light'],[260,'wood'],[270,'ice'],[280,'dark']]){
+  const human=n===280?'crescent-leader':'crescent-deputy-'+element;
+  if(n!==280)for(const part of ['Face','Blink','Hair']){
+    const head=officers.data.meshes.find(m=>m.name===part+'_'+element);
+    assert.ok(head);
+    if(part==='Blink')assert.equal(head.extras.targetNames[0],'Fcl_EYE_Close');
+  }
   const save={road:{n}},boss=routeBattle(roadStage(save),0,save);
   for(const guardianForm of ['human','beast','avatar']){
     const look=encounterAppearance({...boss,guardianForm});
-    const special=n===280&&guardianForm!=='beast';
-    assert.equal(look.id==='crescent-leader',special);
-    if(special)assert.ok(PORTRAIT_IMAGES[ninjaPortraitKey(look)]);
-    if(guardianForm==='beast')assert.equal(look.kind,'creature');
+    if(guardianForm==='beast'){
+      assert.equal(look.kind,'creature');
+      assert.equal(look.id,element);
+    }else{
+      assert.equal(look.crescentModel,human);
+      const portrait=PORTRAIT_IMAGES[ninjaPortraitKey(look)];
+      assert.ok(portrait);
+      portraits.add(portrait);
+    }
   }
+}
+assert.equal(portraits.size,4);
+for(const stage of [240,248,256,269,278]){
+  const save={road:{n:stage}};
+  assert.equal(encounterAppearance(routeBattle(roadStage(save),0,save)).crescentModel,undefined);
 }
 console.log('Crescent Leader matches Sunburst rig, inverse binds, scale and hand skinning. Boss forms OK.');

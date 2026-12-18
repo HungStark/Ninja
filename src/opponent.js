@@ -28,8 +28,9 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
       if(shared){creature=shared;releaseCreature=shared.borrow(group);}
       else if(next.kind==='monster'){creature=createRoadMonster(next.type,next.element);group.add(creature.root);}
       else if(next.kind==='creature'){creature=createEncounterCreature(next.id);group.add(creature.root);}
-      else if(next.crescentLeader){
-        leader=leaderModel??=createHero({crescentLeader:true});
+      else if(next.crescentModel){
+        if(leaderModel?.root.name!==next.crescentModel)leaderModel=createHero({crescentModel:next.crescentModel});
+        leader=leaderModel;
         leader.resetCombat();castingLast=false;lastSealPose=-1;group.add(leader.root);
       }
       else{
