@@ -10,7 +10,7 @@ import {WOOD_SACRED_TREE} from './sacred-tree.js';
 import {endingEvent} from './phoenix-blessing.js';
 import {fieldMission,fieldObjective,FIELD_ROUTE,FIELD_ROUTE_REVISION} from './field-route.js';
 
-export const HA_LY={id:'ha-ly',name:'Hạ Ly',role:'Nữ ninja Làng Hỏa · Bạn đồng hành',village:'fire',kind:'ninja',female:true,coat:'#922638',hair:'#28160f',hairStyle:'long'};
+export const HA_LY={id:'ha-ly',name:'Hạ Ly',role:'Nữ ninja Làng Hỏa · Bạn đồng hành',village:'fire',kind:'ninja',female:true,coat:'#b7a5c3',hair:'#333143',hairStyle:'long'};
 export const HA_LY_MOTHER={id:'fire-ha-ly-mother',name:'Bà Hồng',role:'Mẹ nuôi của Hạ Ly',kind:'healer',female:true,age:'elder',hair:'#bdb5a2',hairStyle:'bun',coat:'#7c594d',accent:'#b79e75',height:2.7,width:.94,shawl:true};
 export const FIRE_PRISON=FIRE_PRISON_SITE;
 export const VILLAGE_EVENTS=PLOT.villages;

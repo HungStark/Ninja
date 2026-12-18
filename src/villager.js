@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createVillageActivity} from './village-activities.js';
+import {attachFamilyModel,LIEN_ASSET,LIEN_ID} from './ha-ly-model.js';
 import {attachNpcModel} from './male-npc-model.js';
 import {characterInkMaterial,addInkOutline} from './ink-outline.js';
 import {trackCharacterLoad} from './character-assets.js';
@@ -141,7 +142,8 @@ export function createVillager(profile,{procedural=typeof document==='undefined'
     const obsolete=new Set();root.traverse(parent=>{if(parent.isMesh)return;const batches=new Map();for(const child of [...parent.children])if(child.isMesh){child.updateMatrix();const geo=(child.geometry.index?child.geometry.toNonIndexed():child.geometry.clone()).applyMatrix4(child.matrix);if(!batches.has(child.material))batches.set(child.material,[]);batches.get(child.material).push(geo);obsolete.add(child.geometry);parent.remove(child);}for(const [mat,geos] of batches){const geo=mergeGeometries(geos);geos.forEach(g=>g.dispose());const o=new T.Mesh(geo,mat);o.castShadow=o.receiveShadow=true;parent.add(o);}});obsolete.forEach(g=>g.dispose());
   }
   const activity=profile.activity?createVillageActivity({root,body,head,arms,legs,profile,material}):null;
-  const npcModelUpdate=!procedural&&profile.job!=='ninja'?attachNpcModel(root,profile):null;
+  const lien=!procedural&&profile.id===LIEN_ID?attachFamilyModel(root,profile,body):null;
+  const npcModelUpdate=!lien&&!procedural&&profile.job!=='ninja'?attachNpcModel(root,profile):null;
   const bodyMeshes=[];body.traverse(o=>{if(o.isMesh&&!o.userData.inkOutline)bodyMeshes.push(o);});for(const o of bodyMeshes)addInkOutline(o,contour);
   // Hand-held tools follow the elbow, while workbenches remain on the ground.
   root.updateMatrixWorld(true);
@@ -178,8 +180,9 @@ export function createVillager(profile,{procedural=typeof document==='undefined'
     const acting=root.userData.storyActing;
     if(acting){head.rotation.x+=acting.nod;body.rotation.x+=acting.lean;arms[0].rotation.x-=acting.reach;forearms[0].rotation.x-=acting.reach*.65;}
     root.userData.expression={blink,lookYaw,lookPitch};
+    lien?.update(time,moving,velocity,dt);
     npcModelUpdate?.(time,moving,{body,head,arms,forearms,legs});
   }
-  function dispose(){npcModelUpdate?.dispose?.();const geometries=new Set(),materials=new Set();root.traverse(o=>{if(o.geometry&&!o.isSkinnedMesh)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])materials.add(m);});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());colors.forEach(m=>m.dispose());contour.dispose();root.userData.villager=null;}
-  return {root,body,head,arms,forearms,legs,cloth,hair,update,dispose,ready:trackCharacterLoad(root,procedural?'procedural':profile.female?'npc_nu-simple.vrm':'npc_nam-simple.vrm',(npcModelUpdate?.ready||Promise.resolve(procedural)).then(loaded=>{if(loaded)update(0,false,null,0);return loaded;})),get modelReady(){return root.userData.characterModel?.ready===true;},setInkViewport(width,height){contour.uniforms.viewport.value.set(width,height);npcModelUpdate?.setInkViewport(width,height);},workstation:activity?.station||null};
+  function dispose(){lien?.dispose();npcModelUpdate?.dispose?.();const geometries=new Set(),materials=new Set();root.traverse(o=>{if(o.geometry&&!o.isSkinnedMesh)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])materials.add(m);});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());colors.forEach(m=>m.dispose());contour.dispose();root.userData.villager=null;}
+  return {root,body,head,arms,forearms,legs,cloth,hair,update,dispose,ready:trackCharacterLoad(root,procedural?'procedural':lien?LIEN_ASSET:profile.female?'npc_nu-simple.vrm':'npc_nam-simple.vrm',(lien?.ready||npcModelUpdate?.ready||Promise.resolve(procedural)).then(loaded=>{if(loaded)update(0,false,null,0);return loaded;})),get modelReady(){return root.userData.characterModel?.ready===true;},setInkViewport(width,height){contour.uniforms.viewport.value.set(width,height);lien?.setInkViewport(width,height);npcModelUpdate?.setInkViewport(width,height);},workstation:activity?.station||null};
 }

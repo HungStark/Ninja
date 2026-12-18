@@ -9,7 +9,7 @@ export async function pruneUnusedBuildAssets(output){
   await fs.rm(speechDirectory,{recursive:true,force:true});
   const directory=path.resolve(output,'assets');
   // These source models stay in the workspace. Runtime uses derived variants.
-  for(const name of ['hero-ninja.glb','hero-ninja-simple.glb','hero-ninja-reference.glb','npc.vrm','npc_nam.vrm','npc_nu.vrm','ha-ly.glb']){
+  for(const name of ['hero-ninja.glb','hero-ninja-simple.glb','hero-ninja-reference.glb','npc.vrm','npc_nam.vrm','npc_nu.vrm','ha-ly.glb','ha-ly-simple.glb']){
     const target=path.resolve(directory,name);if(path.dirname(target)!==directory)throw Error('Unexpected asset path');
     await fs.unlink(target).catch(e=>{if(e.code!=='ENOENT')throw e;});
   }

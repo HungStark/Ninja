@@ -7,6 +7,7 @@ import {createVillager} from './villager.js';
 import {villagerAppearance} from './villager-appearance.js';
 import {STAGES,routeBattle} from './road-stages.js';
 import {createNinja} from './ninja.js';
+import {LIEN_ID} from './ha-ly-model.js';
 import {HA_LY} from './village-events.js';
 import {regionStyle,dressRegion} from './road-biomes.js';
 import {createEncounterCreature,encounterAppearance} from './encounter-appearance.js';
@@ -300,8 +301,9 @@ export function createRoadScene(roadVillage){
       const role=stage.actor||stage.rank;
       const key=foe?foe.id+(foe.faction||''):stage.village+role+(role==='speaker'?n:'');
       if(!people.has(key)){
-        const profile=villagerAppearance(stage.village,{kind:['chief','boss'].includes(role)?'chief':'lore',id:'road-'+role});
-        if(['mother','nurse'].includes(role))Object.assign(profile,{female:true,hairStyle:'bun',job:'healer'});
+        const profile=villagerAppearance(stage.village,{kind:['chief','boss'].includes(role)?'chief':'lore',id:role==='mother'?LIEN_ID:'road-'+role});
+        if(role==='mother')Object.assign(profile,{female:true,hairStyle:'long',hair:'#af293e',coat:'#405747',job:'mourner'});
+        if(role==='nurse')Object.assign(profile,{female:true,hairStyle:'bun',job:'healer'});
         if([41,51,85,161,181,191,201,211].includes(n))profile.female=true;
         if(n===41||n===85)Object.assign(profile,{age:'elder',hair:'#d5c1a8',job:'elder',hairStyle:'bun'});
         people.set(key,beast?createEncounterCreature(enemy.village):n===51?createNinja(HA_LY):foe?.crescentModel?createHero({crescentModel:foe.crescentModel}):foe?createNinja(foe):createVillager(profile,{procedural:role==='speaker'}));
@@ -348,7 +350,7 @@ export function createRoadScene(roadVillage){
       companion.root.position.set(x+side*1.32,0,z+(finale?0:.77));
       companion.root.rotation.y=runner.root.rotation.y;
       allyShadow.position.copy(companion.root.position);allyShadow.position.y=.008;
-      companion.update(clock,Math.hypot(vx,vz)>.01,null,dt);
+      companion.update(clock,Math.hypot(vx,vz)>.01,{x:vx,z:vz},dt,{sprinting:true});
     }
     camera.aspect=innerWidth/innerHeight;
     runner.setInkViewport(innerWidth,innerHeight);

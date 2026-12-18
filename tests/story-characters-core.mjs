@@ -26,7 +26,7 @@ for(const [id,chapter] of Object.entries(PLOT.villages))for(const [step] of chap
   for(const line of thoughts){assert.equal(line.speaker.id,'hero');assert.ok(line.speaker.thought);assert.equal(portraitKey(line.speaker),portraitKey(heroSpeaker(save)));}
   assert.equal(thoughts[0].speaker.name,'Suy nghĩ nội tâm');
 }
-const mother=campaignSpeakers(fixtures.homecoming,'nameless').mother;
+const mother=campaignSpeakers(fixtures.opening,'nameless').mother;
 assert.equal(mother.appearance.id,'nameless-resident-war-cemetery');assert.equal(mother.appearance.female,true);
 assert.equal(campaignSpeakers(fixtures['wood:1'],'wood').guide.appearance.female,true);
 assert.equal(campaignSpeakers(fixtures['ice:2'],'ice').mage.appearance.female,true);

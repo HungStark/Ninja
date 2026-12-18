@@ -1,6 +1,6 @@
 import {trackCharacterLoad} from './character-assets.js';
 import * as T from 'three';
-import {attachHaLy} from './ha-ly-model.js';
+import {attachFamilyModel,HA_LY_ASSET} from './ha-ly-model.js';
 import {createVillager} from './villager.js';
 import {villagerAppearance} from './villager-appearance.js';
 import {attachVillageNinja} from './village-ninja-model.js';
@@ -21,7 +21,7 @@ export function ninjaProfile(look){
 export function createNinja(look){
   const profile=ninjaProfile(look),base=createVillager(profile),{root,body,head}=base;
   root.name='ninja-'+profile.id;root.userData.ninja={id:profile.id,village:profile.village,faction:profile.faction,hood:profile.hood,variant:profile.variant,height:profile.height};if(profile.faction)root.userData.faction=profile.faction;
-  const avatar=profile.id==='ha-ly'?attachHaLy(root,profile,body):attachVillageNinja(root,profile,body);
+  const avatar=profile.id==='ha-ly'?attachFamilyModel(root,profile,body):attachVillageNinja(root,profile,body);
   const procedural=root.userData.proceduralCharacter;
   const shoulderGuards=[],bracers=[],arms=base.arms.map((pivot,i)=>({side:i===0?-1:1,pivot})),legs=base.legs.map((pivot,i)=>({side:i===0?-1:1,pivot}));let scarf;
   const mats=new Map(),M=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.86,flatShading:true}));return mats.get(c);};
@@ -102,5 +102,5 @@ export function createNinja(look){
     if(sword){sword.removeFromParent();const materials=new Set();for(const mesh of sword.children){mesh.geometry.dispose();materials.add(mesh.material);}materials.forEach(m=>m.dispose());}
     avatar?.dispose();base.dispose();mats.forEach(m=>m.dispose());
   }
-  return {root,profile,height:profile.height,cloth:base.cloth,hair:base.hair,arms,legs,shoulderGuards,bracers,update,combatPose,meleePose,ready:trackCharacterLoad(root,profile.id==='ha-ly'?'ha-ly-simple.glb':'village-ninja.glb',avatar?.ready||Promise.resolve(false)),get modelReady(){return avatar?.loaded||false;},get model(){return avatar?.model||null;},get bones(){return avatar?.bones||null;},motionState:()=>avatar?.state(),setStoryPose:value=>avatar?.setStoryPose?.(value),setCombatMode:value=>avatar?.setCombatMode(value),syncCombatHands:hands=>avatar?.syncCombatHands(hands)||false,setInkViewport(w,h){base.setInkViewport(w,h);avatar?.setInkViewport(w,h);},dispose};
+  return {root,profile,height:profile.height,cloth:base.cloth,hair:base.hair,arms,legs,shoulderGuards,bracers,update,combatPose,meleePose,ready:trackCharacterLoad(root,profile.id==='ha-ly'?HA_LY_ASSET:'village-ninja.glb',avatar?.ready||Promise.resolve(false)),get modelReady(){return avatar?.loaded||false;},get model(){return avatar?.model||null;},get bones(){return avatar?.bones||null;},motionState:()=>avatar?.state(),setStoryPose:value=>avatar?.setStoryPose?.(value),setCombatMode:value=>avatar?.setCombatMode(value),syncCombatHands:hands=>avatar?.syncCombatHands(hands)||false,setInkViewport(w,h){base.setInkViewport(w,h);avatar?.setInkViewport(w,h);},dispose};
 }
