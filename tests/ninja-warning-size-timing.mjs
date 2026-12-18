@@ -16,9 +16,11 @@ for(const art of SealGameCore.spells){
  const shape=spellAimShape(art,origin,target);player.update({...shape,heightAt:()=>0,available:true});const plan=planNinjaTelegraph(art,origin,target);assert.equal(plan.length,1);
  const danger=warnings.show(plan[0]);assert.deepEqual(footprint(danger),footprint(player.root),art.id+' exact player geometry, width, length, radius and placement');warnings.release(danger);compared++;
 }
+const bird=planNinjaTelegraph(spell('lightning-volley'),origin,target)[0];
+assert.equal(bird.kind,'circle');assert.equal(bird.radius,1.5);
 const fire=planNinjaTelegraph(spell('fire-volley'),origin,target)[0];
 assert.equal(fire.kind,'circle');assert.deepEqual(fire.position,[origin[0],0,origin[2]]);
-for(const [id,width] of [['fire-lance',spell('fire-lance').size*2],['water-volley',10.4],['lightning-volley',3]]){
+for(const [id,width] of [['fire-lance',spell('fire-lance').size*2],['water-volley',10.4]]){
  const warning=planNinjaTelegraph(spell(id),origin,target)[0];
  assert.equal(warning.kind,'lane');assert.equal(warning.width,width);
  assert.ok(Math.hypot(warning.to[0]-origin[0],warning.to[2]-origin[2])>=27);

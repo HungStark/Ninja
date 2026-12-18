@@ -156,7 +156,7 @@ async function main() {
   const roadBattle=()=>!!adventure?.encounter?.road;
   function enemyRunSpeed(fighter,base){
     if(roadBattle())return revisedArts.speed(fighter,battleOpponent.moveSpeed);
-    return fieldBattle()?revisedArts.speed(fighter,base):ENEMY_STRAFE_SPEED;
+    return revisedArts.speed(fighter,fieldBattle()?base:ENEMY_STRAFE_SPEED);
   }
   const strafeSpeed=()=>roadBattle()?ROAD_PLAYER_STRAFE_SPEED:PRACTICE_MOVE_SPEED;
   const battleSpawn=()=>roadBattle()?adventure.road.view.spawn:world.opponentSpawn;
@@ -220,7 +220,7 @@ async function main() {
   let meteorView = null;
   let waveView = null;
   let earthView = null;
-  const boatRiseTime = .5, waveGrowthTime = 1;
+  const waveGrowthTime = 1;
   let loadout = [...defaultLoadout], filterElement = 'all', filterLearning = 'all', loadoutMessage = '';
   const learnedSpells=readLearnedSpells(spells);
   let journeyLearning=false,duelLoadout=null,bossEnraged=false,adminLoadoutSnapshot=null;
@@ -385,7 +385,7 @@ async function main() {
   const swordMotion=()=>airSword||swordCombo.motion();
   let windCastTime=-Infinity,lastWindCut=-Infinity;
   function windPower(){
-    if(won||player.hp<=0||player.lightningBird)return 0;
+    if(won||player.hp<=0||player.birdCasting||player.lightningBird)return 0;
     if(revisedArts.charges(player))return reducedMotion?1:T.MathUtils.smoothstep(animationTime-windCastTime,0,.14);
     // The final charge is spent at contact. Finish the visible cut before fading.
     return swordMotion()?1-T.MathUtils.smoothstep(animationTime-lastWindCut,.03,.15):0;
@@ -423,7 +423,7 @@ async function main() {
     const state=swordCombo.state();
     if(!state.active&&state.pending===null){swordCombo.update(dt);return;}
     const field=fieldActions();
-    if(player.lightningBird||airSword||cinematicActive()||player.controlTime>0||natureArts.buried('player')||earthArts.captured('player')||darkDomain.transition||
+    if(player.birdCasting||player.lightningBird||airSword||cinematicActive()||player.controlTime>0||natureArts.buried('player')||earthArts.captured('player')||darkDomain.transition||
       (field?adventure.world.riding||fieldDash.state().dashing>0||!adventure.world.physicsState().grounded:dashBoost.state().dashing>0)){
       cancelSword();return;
     }
@@ -582,12 +582,13 @@ async function main() {
     return revisedArts.charges(player)>0||(!rules.shurikenCooldown&&(!(adventure?.inBattle||roamingCast())||adventure.ammoAvailable));
   }
   function spaceHint(){
+    if(revisedArts.boatTime(player)>0)return 'G · '+roadText('throwBoat');
     if(mobileTactical())return roadText('touchMove');
     if(rules.ready())return 'SPACE thi triển';
     return revisedArts.charges(player)?'SPACE chém bằng tay · kết ấn theo quyển trục':'SPACE ném phi tiêu · kết ấn theo quyển trục';
   }
   function useSpace(){
-    if(player.lightningBird||airSword||cinematicActive()||!playerActions()||paused||won||darkDomain.transition||player.controlTime>0)return;
+    if(player.birdCasting||player.lightningBird||airSword||cinematicActive()||!playerActions()||paused||won||darkDomain.transition||player.controlTime>0)return;
     if(rules.ready()){cancelSword();cast();return;}
     if(!revisedArts.charges(player)){throwPlayerShuriken();return;}
     swordCombo.request(directionalSword.id);
@@ -667,18 +668,40 @@ async function main() {
     wind:windArts,
     arenaRange,
     flightPoint:(owner,p)=>ringCombat()?projectIntoSpellZone(COMBAT_RING,p,ringMargin(owner)):p,
-    flightRange(actor,dir){
-      let distance=30;
-      if(ringCombat()){
-        const x=actor.pos[0],z=actor.pos[2]-COMBAT_RING.center[2],r=COMBAT_RING.radius-ringMargin(actor.owner);
-        const along=x*dir[0]+z*dir[2];
-        distance=Math.max(0,Math.sqrt(Math.max(0,along*along+r*r-x*x-z*z))-along);
+    flightInput:dir=>combatDirection(heldStepSources.values(),combatStick,Math.atan2(-dir[0],-dir[2])),
+    moveBird(actor,p){
+      if(actor.owner==='player'){
+        camera.p[0]=moveTargetX=p[0];camera.p[2]=p[2];
+        if(fieldActions()){
+          const root=adventure.world.hero.root;
+          root.position.x=p[0];root.position.z=p[2];
+        }
+      }else{
+        const root=actor.id==='primary'?opponent.group:squad.root(actor.id);
+        if(root){root.position.x=p[0];root.position.z=p[2];}
       }
-      const end=traceCombatTerrain(actor.pos,vadd(actor.pos,vmul(dir,distance)),.2);
-      return end?Math.min(distance,vlen(vsub(end,actor.pos))):distance;
+    },
+    transform(actor){
+      const p=actor.pos;
+      const ground=[p[0],p[1]-1.62,p[2]];
+      sealEffects.emit('lightning-barrier',ground,2.2,.42);
+      effects.lightningArts.blast(ground,2,quality);
+      burst(ground,36,4,'#acdeff');
+      gameAudio.cue('static-charge');
+    },
+    launchBoat(spell,actor,dir){
+      const forward=vnorm([dir[0],0,dir[2]]),origin=[actor.pos[0],actor.pos[1]-.62,actor.pos[2]];
+      const range=arenaRange(31),target=vadd(origin,vmul(forward,range));
+      const shot={p:[...origin],old:[...origin],origin,target,v:vmul(forward,spell.speed),travelTime:range/spell.speed,
+        phase:'flying',flightAge:0,size:spell.size,damage:spell.damage,controlDuration:spell.controlDuration,
+        blastRadius:spell.blastRadius,style:spell.style,element:spell.element,color:spell.color,owner:actor.owner,
+        sourceId:actor.id,fieldEnd:target,sweepBoat:true,hitActors:new Set(),unreflectable:true,reflected:false,
+        life:flightTimeAt(range,spell.speed)+.1,trail:0,age:0};
+      shots.push(shot);gameAudio.startBoatRush(shot);
+      if(actor.owner==='player')cameraImpacts.trigger('orb',1.3);
     },
     splash:p=>burst(p,26,3,'#92eaff'),
-    models:{dragon:()=>effects.arts.orbitDragon(),waterOrb:()=>effects.waterArts.orb(),bird:()=>effects.lightningArts.bird(),
+    models:{boat:()=>effects.waterArts.boat(),dragon:()=>effects.arts.orbitDragon(),waterOrb:()=>effects.waterArts.orb(),bird:()=>effects.lightningArts.bird(),
       windWard:()=>createWindWardVisual(spellModels.get('WindWard'))},
     actors:damageActors,ground:(x,z)=>earthArts.heightAt(x,z),
     canReach:(from,to)=>!traceCombatTerrain(from,to,.08)&&!walls.some(w=>w.hp>0&&w.life>0&&intersectFireWall(from,to,w,.04)),
@@ -886,7 +909,7 @@ async function main() {
     $('comboSlots').parentElement.classList.toggle('long-chain',spell.sequence.length>8);
     const ready = rules.ready();
     $('comboLabel').textContent = ready ? 'ẤN HOÀN CHỈNH · ' + ready.name.toUpperCase() : spell.name.toUpperCase() + ' / ' + seq.length + ' / ' + spell.sequence.length + ' ẤN';
-    $('castButton').disabled = player.lightningBird||cinematicActive()||!started||paused||won||!!darkDomain.transition||player.controlTime>0||(ready?!canCastPlayerSpell(ready):!canUseBasicAttack());
+    $('castButton').disabled = player.birdCasting||player.lightningBird||cinematicActive()||!started||paused||won||!!darkDomain.transition||player.controlTime>0||(ready?!canCastPlayerSpell(ready):!canUseBasicAttack());
     const attackStatus=ready?(rules.remaining(ready.id)>0?'HỒI '+rules.remaining(ready.id).toFixed(1)+'s':'THI TRIỂN'):revisedArts.charges(player)?'CHÉM BẰNG TAY':'NÉM PHI TIÊU';
     $('castButton').querySelector('span').textContent=attackStatus;
     if($('androidAttack')){$('androidAttack').disabled=$('castButton').disabled;$('androidCastStatus').textContent=attackStatus;}
@@ -909,7 +932,7 @@ async function main() {
   function seal(key) {
     if(cinematicActive())return;
     if (!playerActions() || paused || won || darkDomain.transition || player.controlTime > 0) return;
-    const result = rules.seal(key); activePose = keys.indexOf(key); hands.seal(activePose);playerAvatar.seal(); poseAge = 0;
+    const result = rules.seal(key); activePose = keys.indexOf(key); hands.seal(activePose);if(!player.birdCasting)playerAvatar.seal(); poseAge = 0;
     if(fieldActions())adventure.world.hero.playCombatAction('seal');
     battleMetrics.seal(result.valid,rules.sequence.length);
     $('currentSeal').textContent = key.toUpperCase() + ' / Ấn ' + String(activePose + 1).padStart(2, '0') + ' · ' + names[activePose];
@@ -1055,7 +1078,7 @@ async function main() {
     if(owner==='player'&&spell.style==='windslash')windCastTime=animationTime;
     const replacement=revisedArts.create(spell,caster,()=>owner==='player'?practiceAimPoint():(enemyCastPoint||playerPos()),dir);
     if(replacement!==null){
-      if(replacement&&owner==='player'&&spell.id==='lightning-volley'){
+      if(replacement&&owner==='player'&&['lightning-volley','water-volley'].includes(spell.id)){
         cancelSword();practiceOverhead.stop();dashBoost.cancelDash();
       }
       return replacement;
@@ -1166,7 +1189,10 @@ async function main() {
       if (owner === 'player') cameraImpacts.trigger('defense');
       if(spell.style==='stormfield') {
         for(let i=fields.length-1;i>=0;i--)if(fields[i].owner===owner)fields.splice(i,1);
-        const normal=vnorm([dir[0],0,dir[2]]),p=owner!=='player'?[...(enemyCastPoint||playerPos())]:vadd(pos,vmul(normal,4));p[1]=.08;
+        const center=damageActors().find(a=>a.fighter===caster.fighter)?.pos||pos;
+        const target=owner==='player'?aimedEnemy()?.pos||vadd(center,dir):playerPos();
+        const p=spellAimShape(spell,center,target).center;
+        p[1]=earthArts.heightAt(p[0],p[2])+.08;
         fields.push({owner,p,radius:spell.fieldRadius,height:spell.fieldHeight,slowFactor:spell.slowFactor,life:spell.duration,age:0});
         return;
       }
@@ -1179,18 +1205,6 @@ async function main() {
         burst([p[0], .15, p[2]], 24, 1.5, spell.color); return;
       }
       (owner === 'player' ? player : enemy).defend(spell); burst(pos, 20, .9, spell.color); return;
-    }
-    if (spell.style === 'boat') {
-      const forward=vnorm([dir[0],0,dir[2]]),start=[pos[0],pos[1]-.62,pos[2]];
-      const origin=vadd(start,vmul(forward,3.5)),target=vadd(start,vmul(forward,arenaRange(31)));
-      const p = [...origin]; p[1] = -5.5;
-      const travelTime = Math.max(.2, vlen(vsub(target, origin)) / spell.speed);
-      shots.push({ p, old: [...p], origin, target, v: vmul(vsub(target, origin), 1 / travelTime), travelTime,
-        phase: 'emerging', riseTime: boatRiseTime, flightAge: 0,
-        size: spell.size, damage: spell.damage, controlDuration:spell.controlDuration, blastRadius: spell.blastRadius, style: spell.style, element: spell.element,
-        color: spell.color, owner, fieldEnd:target,sweepBoat:true,hitActors:new Set(), unreflectable: true, reflected: false, life: flightTimeAt(travelTime*spell.speed,spell.speed) + .1, trail: 0, age: 0 });
-      if (owner === 'player') cameraImpacts.trigger('orb', 1.3);
-      return;
     }
     if (spell.style === 'tsunami') {
       const normal = vnorm([dir[0], 0, dir[2]]), p = [pos[0], (fieldActions()?earthArts.heightAt(pos[0],pos[2]):0)+.03, pos[2]];
@@ -1575,7 +1589,7 @@ async function main() {
     activePose=-1;poseAge=0;recoil=.08;hands.throwWeapon(weapon);playerAvatar.rig.clearEffects();playFieldAction('throw',undefined,direction);announce('Phi tiêu · '+weapon.damage+' sát thương · không tốn mana');updateUI();return;
   }
   function cast() {
-    if(player.lightningBird||airSword||cinematicActive()||!playerActions()||paused||won)return;
+    if(player.birdCasting||player.lightningBird||airSword||cinematicActive()||!playerActions()||paused||won)return;
     if(darkDomain.transition){announce('Đang chuyển vào hoặc ra khỏi lãnh địa.',true);return;}
     if (player.controlTime > 0) { announce('Đang bị khóa bởi '+player.controlSource+'!', true); return; }
     if(!rules.ready())return;
@@ -2108,7 +2122,7 @@ async function main() {
   }
   function updateAI(dt) {
     enemyMoving=false;
-    if(testAIDisabled||enemy.lightningBird){enemyMelee.reset();return;}
+    if(testAIDisabled||enemy.birdCasting||enemy.lightningBird){enemyMelee.reset();return;}
     const monster=ROAD_MONSTERS[adventure?.encounter?.monsterType];
     const visible=!fieldBattle()||adventure.world.vision.sees(opponent.group.position,adventure.world.hero.root.position);
     const guardian=fieldBattle()&&activeBoss()&&guardianPhases.phase===2&&guardianAnchor;
@@ -2336,7 +2350,7 @@ async function main() {
       advancePlayerArts(dt);
 
       updateSword(dt);
-      if(player.lightningBird){moveDirection=0;dashBoost.tick(dt);}
+      if(player.birdCasting||player.lightningBird){moveDirection=0;dashBoost.tick(dt);}
       else if(fieldBattle())updateFieldMovement(dt);
       else if(swordMotion())moveDirection=0;
       else if(freeCombatMovement()){
@@ -2393,17 +2407,17 @@ async function main() {
       recoil = Math.max(0, recoil - dt * .7); flashTimer = Math.max(0, flashTimer - dt); hitTimer = Math.max(0, hitTimer - dt); enemyHit = Math.max(0, enemyHit - dt);
       updateParticles(dt);if(!fieldBattle())world.update(animationTime, dt);
       hands.update(dt, animationTime, activePose, !!rules.ready()&&!$('castButton').disabled, !!moveDirection, Math.min(1, shots.filter(s => s.phase !== 'staged').length * .2 + recoil * 3), reducedMotion,swordMotion(),windPower());
-      opponent.update(dt, animationTime, enemyPose, !!aiRules.ready(), enemy, enemyHit, aiCastAge < .35, enemyMoving, reducedMotion, enemyVelocity, enemyMelee.pose());
-      opponent.group.position.y=darkDomain.depth('enemy')+earthFloor('enemy',opponent.group.position.x,opponent.group.position.z)+(flightOffsets.get('primary')?.height||0);
+      opponent.update(dt, animationTime, enemyPose, !!aiRules.ready(), enemy, enemyHit, aiCastAge < .35, enemyMoving&&!revisedArts.boatTime(enemy), reducedMotion, enemyVelocity, enemyMelee.pose());
+      opponent.group.position.y=revisedArts.deckHeight(enemy)+darkDomain.depth('enemy')+earthFloor('enemy',opponent.group.position.x,opponent.group.position.z)+(flightOffsets.get('primary')?.height||0);
       if(activeBoss()&&guardianPhases.phase>1){const offset=guardianPhases.offset;if(guardianPhases.phase===2&&guardianAnchor){opponent.group.position.set(guardianAnchor.x+offset.x,guardianAnchor.y+offset.y,guardianAnchor.z+offset.z);opponent.group.rotation.x=offset.lean;if(offset.yaw!==undefined)opponent.group.rotation.y=offset.yaw;}else if(opponent.guardianAura){opponent.guardianAura.position.set(offset.x,.35+offset.y-darkDomain.depth('enemy'),-.8+offset.z);}}
       opponent.setGuardianArtPose(guardianPhases.offset);
       if(activeBoss())opponent.setGuardianCombatState(guardianPhases.state());
       enforceRing();
-      playerAvatar.group.position.set(camera.p[0],darkDomain.depth('player')+earthFloor('player',camera.p[0],camera.p[2])+(flightOffsets.get('player')?.height||0),camera.p[2]);
+      playerAvatar.group.position.set(camera.p[0],revisedArts.deckHeight(player)+darkDomain.depth('player')+earthFloor('player',camera.p[0],camera.p[2])+(flightOffsets.get('player')?.height||0),camera.p[2]);
       faceTarget();
       const motion=swordMotion();
       playerAvatar.group.rotation.set(0,motion?Math.atan2(motion.facing[0],motion.facing[2]):Math.PI+camera.yaw,0);
-      playerAvatar.update(dt,animationTime,activePose,!!rules.ready()&&!$('castButton').disabled,player,flashTimer,recoil>.05,!!moveDirection,reducedMotion,motion,windPower());
+      playerAvatar.update(dt,animationTime,activePose,!!rules.ready()&&!$('castButton').disabled,player,flashTimer,recoil>.05,!!moveDirection&&!revisedArts.boatTime(player),reducedMotion,motion,windPower());
       const air=windArts.airborne.find(a=>a.victim==='enemy');opponent.group.rotation.z=air?Math.sin(air.age*8)*.10:activeBoss()&&guardianPhases.phase===2?(guardianPhases.offset.roll||0):0;opponent.group.rotation.x=air?-.12:activeBoss()&&guardianPhases.phase===2?guardianPhases.offset.lean:0;
       updateSwordReactions(dt);
     }
@@ -2428,11 +2442,11 @@ async function main() {
     if(guardianInfo.stacks)$('shieldStatus').textContent+=' · '+(activeBoss()?.village==='ice'?'Hàn Khí ':'Lôi Tích ')+guardianInfo.stacks+'/'+guardianInfo.passiveParameters.stackCount;
     if(activeBoss()&&guardianInfo.armor>0)$('enemyShield').textContent+=guardianInfo.thirdPerson?' · Giáp đá '+Math.ceil(guardianInfo.armor)+' HP':' · Giáp hộ vệ −35% sát thương · '+guardianInfo.armor.toFixed(1)+'s';
     if(guardianInfo.thirdPerson){const s=guardianInfo.statuses?.find(s=>s.id==='player'),labels={fire:'Hỏa Ấn',water:'Ướt',light:'Kim Ấn',ice:'Hàn Khí'};if(s?.stacks)$('shieldStatus').textContent+=' · '+labels[activeBoss()?.village]+' '+s.stacks;if(s?.markTime>0)$('shieldStatus').textContent+=' · '+(activeBoss()?.village==='dark'?'U Minh Ấn':'Lôi Ấn');if(s?.slowTime>0)$('shieldStatus').textContent+=' · Chậm '+Math.round(s.slow*100)+'%';if(s?.rootTime>0)$('shieldStatus').textContent+=' · Trói chân '+s.rootTime.toFixed(1)+'s';if(s?.freezeImmune>0)$('shieldStatus').textContent+=' · Kháng đóng băng '+s.freezeImmune.toFixed(1)+'s';if(guardianInfo.enraged)$('enemyAction').textContent+=' · Cuồng nộ';}
-    const boost=dashBoost.state();
-    $('moveHint').textContent=roadText(mobileTactical()?'touchMove':'sideMove');
-    $('dashBoostButton').disabled=cinematicActive()||!started||paused||won||player.controlTime>0||natureArts.buried('player')||lightArts.blocksDash('player',playerPos())||boost.ready>0||boost.dashing>0||boost.cooldown>0||rules.chakra+1e-8<DASH_MANA_COST;
-    $('dashBoostStatus').textContent=boost.cooldown>0?'Lướt · '+boost.cooldown.toFixed(1)+'s':boost.ready>0?roadText('chargingSide'):rules.chakra+1e-8<DASH_MANA_COST?'Thiếu mana · cần 5':'Lướt · 5 mana';
-    $('dashBoostButton').title=roadText(mobileTactical()?'touchMove':'sideMove');
+    const boost=dashBoost.state(),boatTime=revisedArts.boatTime(player);
+    $('moveHint').textContent=boatTime>0?'G · '+roadText('throwBoat'):roadText(mobileTactical()?'touchMove':'sideMove');
+    $('dashBoostButton').disabled=boatTime>0?cinematicActive()||!started||paused||won:player.birdCasting||player.lightningBird||cinematicActive()||!started||paused||won||player.controlTime>0||natureArts.buried('player')||lightArts.blocksDash('player',playerPos())||boost.ready>0||boost.dashing>0||boost.cooldown>0||rules.chakra+1e-8<DASH_MANA_COST;
+    $('dashBoostStatus').textContent=boatTime>0?roadText('throwBoat')+' · '+boatTime.toFixed(1)+'s':boost.cooldown>0?'Lướt · '+boost.cooldown.toFixed(1)+'s':boost.ready>0?roadText('chargingSide'):rules.chakra+1e-8<DASH_MANA_COST?'Thiếu mana · cần 5':'Lướt · 5 mana';
+    $('dashBoostButton').title=boatTime>0?roadText('throwBoat'):roadText(mobileTactical()?'touchMove':'sideMove');
     $('flash').style.opacity = 0; $('hitMarker').style.opacity = !overheadPractice()&&hitTimer > 0 ? 1 : 0;
     const targetEntity=aimedEnemy(),delta = vsub(adventure?.encounter?.squad?(targetEntity?.pos||playerPos()):natureArts.perceivedPosition('player',windActors()), playerPos()), d = aim(), onTarget = guardianPhases.lockable()&&vlen(vsub(delta, vmul(d, dot(delta, d)))) < .7*characterScale();
     $('targetInfo').style.opacity = onTarget && running && !waveView ? 1 : 0; $('targetName').textContent = adventure?.inBattle?(adventure.encounter.squad?[adventure.encounter.squad[0],...squad.state()].find((a,i)=>combatEnemies()[i]?.id===targetEntity?.id)?.name||adventure.encounter.name:adventure.encounter.name):'ĐỐI THỦ'; $('targetHP').style.width = (targetEntity?targetEntity.fighter.hp/targetEntity.fighter.maxHp:0) * 100 + '%';
@@ -2442,7 +2456,7 @@ async function main() {
     // Frame the view from the eyes, above the fixed 1.72 m combat origin.
     if(started&&ringCombat()&&combatOptions.view==='first-person'&&!airSword&&!player.lightningBird){
       const scale=characterScale();
-      camera3d.position.y+=(playerAvatar.group.userData.eyeHeight??2.60)*scale-1.72;
+      camera3d.position.y+=revisedArts.deckHeight(player)+(playerAvatar.group.userData.eyeHeight??2.60)*scale-1.72;
       const target=lockTarget();
       if(target){
         const [x,y,z]=target.pos;
@@ -2502,10 +2516,10 @@ async function main() {
     camera3d.layers.disable(COMBAT_PREDICTION_LAYER);
     world.setCombatBrightness(started);
     document.body.classList.toggle('practice-overhead',overheadPractice()&&started);
-    const birdView=started&&!won&&!!player.lightningBird&&!guardianPhases.transitioning;
+    const birdView=started&&!won&&(player.birdCasting||player.lightningBird)&&!guardianPhases.transitioning;
     document.body.classList.toggle('bird-camera',birdView);
     if(birdView){
-      handsPass.enabled=false;playerAvatar.group.visible=false;
+      handsPass.enabled=false;playerAvatar.group.visible=!!player.birdCasting;
       revisedArts.followBird(camera3d,player);
       return;
     }
@@ -2514,12 +2528,14 @@ async function main() {
       camera3d.copy(adventure.world.camera,false);camera3d.layers.disable(COMBAT_PREDICTION_LAYER);
       return;
     }
-    if(started&&combatOptions.view==='third-person'&&!guardianPhases.transitioning&&!natureArts.buried('player')&&!dragonView&&!windView&&!meteorView&&!earthView&&!waveView){
+    const riding=revisedArts.boatTime(player)>0;
+    if(started&&(riding||combatOptions.view==='third-person')&&!guardianPhases.transitioning&&!natureArts.buried('player')&&!dragonView&&!windView&&!meteorView&&!earthView&&!waveView){
       const position=playerPos(),focus=lockTarget()?.pos||vadd(position,vmul(aim(),12));
       const scale=characterScale(),distance=Math.hypot(position[0]-focus[0],position[2]-focus[2]);
-      const back=7.9*scale,shoulder=scale*(1.65+1.1*(1-T.MathUtils.smoothstep(distance,2,10)));
-      camera3d.position.set(position[0]+Math.sin(camera.yaw)*back+Math.cos(camera.yaw)*shoulder,position[1]+3.1*scale,position[2]+Math.cos(camera.yaw)*back-Math.sin(camera.yaw)*shoulder);
-      camera3d.lookAt(...focus);
+      const back=(riding?9:7.9)*scale,shoulder=scale*((riding?3.2:1.65)+1.1*(1-T.MathUtils.smoothstep(distance,2,10)));
+      camera3d.position.set(position[0]+Math.sin(camera.yaw)*back+Math.cos(camera.yaw)*shoulder,position[1]+(riding?4.8:3.1)*scale,position[2]+Math.cos(camera.yaw)*back-Math.sin(camera.yaw)*shoulder);
+      if(riding)camera3d.lookAt(position[0]-Math.sin(camera.yaw)*6,position[1]+.55,position[2]-Math.cos(camera.yaw)*6);
+      else camera3d.lookAt(...focus);
       handsPass.enabled=false;playerAvatar.group.visible=!natureArts.hidden('player')&&!revisedArts.bird(player);
       return;
     }
@@ -2822,7 +2838,7 @@ async function main() {
     if (document.pointerLockElement === canvas) document.exitPointerLock?.();
   }
   function dashBlocked(pos){
-    return player.lightningBird||player.controlTime>0||natureArts.buried('player')||earthArts.captured('player')||
+    return player.birdCasting||player.lightningBird||player.controlTime>0||natureArts.buried('player')||earthArts.captured('player')||
       lightArts.blocksDash('player',pos)||guardianPhases.slowAt(pos)===0||airSword||!swordCombo.canCancel();
   }
   function holdStep(direction,source){
@@ -2831,9 +2847,13 @@ async function main() {
     return true;
   }
   function releaseStep(source){heldStepSources.delete(source);}
-  function armDash(){if(airSword||!swordCombo.canCancel()||cinematicActive())return;
+  function armDash(){
+    if(!started||paused||won||cinematicActive())return;
+    // The mount replaces the dash action, including when out of mana.
+    if(revisedArts.releaseBoat(player)){updateUI();return;}
+    if(player.birdCasting||player.lightningBird||airSword||!swordCombo.canCancel())return;
     if(fieldBattle())return tryFieldDash();
-    if(!ringCombat()||!started||paused||won||rules.chakra+1e-8<DASH_MANA_COST)return;
+    if(!ringCombat()||rules.chakra+1e-8<DASH_MANA_COST)return;
     const pos=playerPos(),stick=combatMoveVector();
     if(!stick||dashBlocked(pos))return;
     const target=practiceActorPoint('player',vadd(pos,vmul(vnorm(stick),DASH_DISTANCE)),pos);
@@ -2997,7 +3017,7 @@ async function main() {
       status:[charges?'Phong đao ×'+charges:'',status==='Chưa có khiên'?'':status].filter(Boolean).join(' · '),
       cooldown:ready?rules.remaining(ready.id):0,flask:adventure.inBattle?adventure.flask:null,
       canHeal:!!adventure.inBattle&&!tournamentBattle()&&!cinematicActive()&&adventure.flask.charges>0&&player.hp<player.maxHp,
-      canAttack:!$('castButton').disabled,canDash:!$('dashBoostButton').disabled&&!dashBlocked(playerPos()),dashCooldown:dashBoost.state().cooldown,
+      canAttack:!$('castButton').disabled,boatTime:revisedArts.boatTime(player),canDash:!$('dashBoostButton').disabled&&(revisedArts.boatTime(player)>0||!dashBlocked(playerPos())),dashCooldown:dashBoost.state().cooldown,
       target:target?{id:target.id,hp:target.fighter.hp,maxHp:target.fighter.maxHp,name:member?.name||(adventure.inBattle?adventure.encounter.squad?.[0]?.name||adventure.encounter.name:practiceEncounter?.name||'Ninja tập luyện'),sequence,casting:member?.traceCast||(target.id==='primary'&&aiCastAge<.35)}:null};
   }
   $('cycleAmmo').onclick=()=>{if(started&&!paused&&!won&&adventure?.inBattle){adventure.cycleShuriken();updateUI();}};

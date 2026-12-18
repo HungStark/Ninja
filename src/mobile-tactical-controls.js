@@ -169,8 +169,13 @@ export function setupMobileTacticalControls({getState,move,cast,dash,seal,clear,
     attack.querySelector('small').textContent=ready?(s.cooldown>.01?s.cooldown.toFixed(1)+'s':ready.cost+' MP'):s.charges||'';
     attack.disabled=!s.canAttack;
     get('tacticalClear').disabled=!sequence.length;
-    get('tacticalDash').disabled=!s.canDash;
-    get('tacticalDash').querySelector('small').textContent=s.dashCooldown>.01?s.dashCooldown.toFixed(1)+'s':'5 MP';
+    const riding=s.boatTime>0,dashButton=get('tacticalDash');
+    dashButton.disabled=!s.canDash;
+    if(dashButton.firstChild.nodeValue!==(riding?'↗':'G')){
+      dashButton.firstChild.nodeValue=riding?'↗':'G';
+      dashButton.setAttribute('aria-label',riding?'Phóng thuyền':'Lướt');
+    }
+    dashButton.querySelector('small').textContent=riding?s.boatTime.toFixed(1)+'s':s.dashCooldown>.01?s.dashCooldown.toFixed(1)+'s':'5 MP';
     ammo.hidden=!s.equipment;
     if(s.equipment){
       ammo.style.color=s.equipment.shuriken.color;

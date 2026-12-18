@@ -58,6 +58,7 @@ export function createSealEffects(scene){
     if(id==='fire-volley'){
       for(const orb of root.children)if(orb.visible)draw(id,orb.getWorldPosition(position),.433,.85*fade);
     }else if(id==='fire-lance'||id==='lightning-volley'){
+      if(!root.children[0].visible)return;
       const m=draw(id,p,id==='fire-lance'?.85:1.039,.75*fade);
       if(m)m.quaternion.copy(root.quaternion);
     }else if(id==='water-lance'){

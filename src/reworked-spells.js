@@ -7,10 +7,11 @@ const rangeXZ=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 const delta=(a,b)=>a.map((v,i)=>v-b[i]);
 const flatUnit=v=>{const length=Math.hypot(v[0],v[2])||1;return [v[0]/length,0,v[2]/length];};
 const polar=(p,r,a,y=0)=>[p[0]+Math.sin(a)*r,p[1]+y,p[2]+Math.cos(a)*r];
-const schedules={'fire-volley':4,'fire-lance':1.2,'water-lance':.5,'lightning-volley':2,'lightning-thunder':6,'wind-barrier':5,'wood-barrier':8};
+export const BIRD_WINDUP=.4, BIRD_SPEED=16, BOAT_DURATION=5, BOAT_SPEED=10;
+const schedules={'fire-volley':4,'fire-lance':1.2,'water-lance':.5,'water-volley':BOAT_DURATION,'lightning-volley':BIRD_WINDUP+2,'lightning-thunder':6,'wind-barrier':5,'wood-barrier':8};
 
 
-export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,hit,fireOrb,releaseDragon,swordWave,strike,heading,splash=()=>{},flightRange=()=>30,flightPoint=(owner,p)=>p,arenaRange=base=>base}){
+export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,hit,fireOrb,releaseDragon,swordWave,strike,heading,splash=()=>{},launchBoat,flightInput=()=>null,moveBird=()=>{},transform=()=>{},flightPoint=(owner,p)=>p,arenaRange=base=>base}){
   const active=[],edges=new Map(),reusable=new Map();
   const bolts=[];
   const ringGeometry=new T.TorusGeometry(1,.045,5,32);
@@ -45,6 +46,14 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
         for(let i=0;i<8;i++)mesh(root,volumeGeometry,i%2?'#69d6ff':'#d8faff',.78-i*.07);
         break;
       }
+      case 'water-volley':{
+        const boat=models.boat();
+        boat.scale.setScalar(.72);
+        root.add(boat);
+        const ripple=ring(root,'#92efff',1.4);
+        ripple.scale.y=1.95;
+        break;
+      }
       case 'lightning-volley':{
         const bird=models.bird();bird.scale.setScalar(.62);root.add(bird);break;
       }
@@ -69,7 +78,11 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
     const index=active.indexOf(effect);if(index<0)return;
     active.splice(index,1);
     if(effect.spell.id==='wind-barrier')effect.fighter.windWard=false;
-    if(effect.spell.id==='lightning-volley'){effect.fighter.lightningBird=false;delete effect.fighter.birdPosition;}
+    if(effect.spell.id==='lightning-volley'){
+      effect.fighter.birdCasting=false;
+      effect.fighter.lightningBird=false;
+      delete effect.fighter.birdPosition;
+    }
     effect.root.removeFromParent();
     if(!reusable.has(effect.spell.id))reusable.set(effect.spell.id,[]);
     reusable.get(effect.spell.id).push(effect.root);
@@ -78,6 +91,7 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
     const id=spell.id;
     if(id==='wind-orb'){edges.set(actor.fighter,{remaining:3,spell});return true;}
     if(!(id in schedules))return null;
+    if(id==='lightning-volley')releaseBoat(actor.fighter);
     const previous=effectFor(id,actor.fighter);if(previous)remove(previous);
     if(id==='wood-barrier')spell={...spell,duration:8};
     const effect={spell,actorId:actor.id,owner:actor.owner,fighter:actor.fighter,root:visual(id,spell.color),age:0,ticks:0,
@@ -92,9 +106,8 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
     }
     if(id==='lightning-volley'){
       effect.dir=flatUnit(dir);
-      effect.range=flightRange(actor,effect.dir);
-      actor.fighter.lightningBird=true;
-      actor.fighter.birdPosition=[...actor.pos];
+      effect.facing=effect.dir;
+      actor.fighter.birdCasting=true;
     }
     if(id==='wind-barrier')actor.fighter.windWard=true;
     if(id==='wood-barrier')actor.fighter.defend(spell);
@@ -107,42 +120,52 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
     return opponents(effect).filter(a=>rangeXZ(a.pos,point)<=radius&&Math.abs(a.pos[1]-point[1])<=height&&canReach(point,a.pos))
       .sort((a,b)=>rangeXZ(a.pos,point)-rangeXZ(b.pos,point));
   }
-  // Turn just beyond the enemy line. Both passes cross the aiming line.
-  function birdPoint(effect,t){
-    const u=Math.min(1,t/effect.lifetime),d=effect.dir,r=effect.range;
-    const along=r*Math.sin(Math.PI*u),side=Math.min(4.5,r*.18)*Math.sin(2*Math.PI*u)*Math.sin(Math.PI*u)**12;
-    return flightPoint(effect.owner,[effect.origin[0]+along*d[0]-side*d[2],effect.origin[1]+.65*Math.sin(Math.PI*u),
-      effect.origin[2]+along*d[2]+side*d[0]]);
+  function releaseBoat(fighter){
+    const ride=effectFor('water-volley',fighter);
+    if(!ride)return false;
+    const actor=actorFor(ride.actorId,fighter);
+    remove(ride);
+    if(!actor)return false;
+    launchBoat(ride.spell,actor,heading(actor));
+    return true;
   }
   function followBird(camera,fighter){
     const flight=effectFor('lightning-volley',fighter);
     if(!flight)return;
-    // Ease the half-turn over the bank instead of snapping the camera at the apex.
-    const {dir,age,lifetime,root}=flight;
-    const turn=T.MathUtils.smoothstep(age/lifetime,.30,.70);
-    const yaw=Math.atan2(dir[0],dir[2])+Math.PI*turn;
-    // Equal horizontal and vertical offsets give a 45° view without copying wing roll.
-    const distance=3.25/Math.min(1,camera.aspect);
-    const p=root.position;
-    camera.position.set(p.x-Math.sin(yaw)*distance,p.y+distance,p.z-Math.cos(yaw)*distance);
-    camera.lookAt(p);
+    // Keep the control axes stable even when crossing the locked target.
+    const {dir,root}=flight;
+    const distance=3.8/Math.min(1,camera.aspect),p=root.position;
+    const lift=2.1+(distance-2.1)*T.MathUtils.smoothstep(flight.age,BIRD_WINDUP,BIRD_WINDUP+.23);
+    camera.position.set(p.x-dir[0]*distance,p.y+lift,p.z-dir[2]*distance);
+    const lead=T.MathUtils.smoothstep(flight.age,BIRD_WINDUP,BIRD_WINDUP+.23)*2.3;
+    camera.lookAt(p.x+dir[0]*lead,p.y,p.z+dir[2]*lead);
   }
-  function fly(effect,oldAge){
-    let from=effect.fighter.birdPosition;
-    // Split a long frame at the turn so each leg has its own contact ledger.
-    for(let t=oldAge;t<effect.age-1e-9;){
-      const back=t>=effect.lifetime/2;
-      t=Math.min(t+1/60,effect.age,back?effect.lifetime:effect.lifetime/2);
-      const to=birdPoint(effect,t);
-      for(const victim of opponents(effect)){
-        const key=Number(back)+':'+victim.id;
-        if(effect.hit.has(key)||Math.abs(victim.pos[1]-to[1])>2.4||
-           !nearSegment(victim.pos,from,to,1.5)||!canReach(from,victim.pos))continue;
-        effect.hit.add(key);hit(effect,victim,effect.spell.damage*(back?1:2)/3);
-      }
-      from=to;
+  function fly(effect,actor,oldAge){
+    const fighter=effect.fighter;
+    if(oldAge<.29&&effect.age>=.29)transform(actor);
+    if(effect.age+1e-8<BIRD_WINDUP)return;
+    if(!fighter.lightningBird){
+      fighter.birdCasting=false;
+      fighter.lightningBird=true;
+      fighter.birdPosition=[...actor.pos];
     }
-    effect.fighter.birdPosition=from;
+    const from=fighter.birdPosition,dt=Math.max(0,effect.age-Math.max(oldAge,BIRD_WINDUP));
+    const input=effect.owner==='player'?flightInput(effect.dir):flatUnit(heading(actor));
+    const goal=[...from];
+    if(input){
+      effect.facing=flatUnit(input);
+      goal[0]+=input[0]*dt*BIRD_SPEED;
+      goal[2]+=input[2]*dt*BIRD_SPEED;
+    }
+    const to=flightPoint(effect.owner,goal);
+    fighter.birdPosition=to;
+    moveBird(actor,to);
+    for(const victim of opponents(effect)){
+      if(effect.hit.has(victim.fighter)||Math.abs(victim.pos[1]-to[1])>2.4||
+        !nearSegment(victim.pos,from,to,1.5))continue;
+      effect.hit.add(victim.fighter);
+      hit(effect,victim,effect.spell.damage);
+    }
   }
   function updateVisual(effect,actor){
     const {spell,root,age,point}=effect,id=spell.id;
@@ -191,10 +214,23 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
     }
     root.position.set(actor.pos[0],ground(actor.pos[0],actor.pos[2]),actor.pos[2]);
     if(id==='lightning-volley'){
-      const p=actor.fighter.birdPosition,v=delta(birdPoint(effect,age+.005),p);
+      const p=actor.fighter.birdPosition||actor.pos;
       root.position.fromArray(p);
-      root.rotation.set(0,Math.atan2(v[0],v[2]),.55*Math.sin(age*Math.PI/2)**8);
+      root.children[0].visible=!!actor.fighter.lightningBird;
+      root.rotation.set(0,Math.atan2(effect.facing[0],effect.facing[2]),0);
+      if(!actor.fighter.lightningBird)return;
+      root.position.y+=.12*Math.sin((age-BIRD_WINDUP)*9);
       root.children[0].userData.wings.forEach((wing,i)=>{wing.rotation.z=(i===0?-1:1)*Math.sin(age*19)*.46;});
+    }
+    if(id==='water-volley'){
+      const d=heading(actor),[boat,ripple]=root.children;
+      root.rotation.y=Math.atan2(d[0],d[2]);
+      const rise=T.MathUtils.smoothstep(age,0,.28);
+      // Seat the caster on the aft deck, behind both sails.
+      boat.position.set(0,-1.1+1.72*rise,1.36);
+      ripple.position.set(0,.06,1.36);
+      ripple.material.opacity=.34+.17*Math.sin(age*8);
+      boat.userData.wake.userData.ribbonMaterial.uniforms.uTime.value=age;
     }
     if(id==='wind-barrier'){
       root.position.y=Math.max(root.position.y,actor.pos[1]-1.72);
@@ -260,7 +296,7 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
       const actor=actorFor(effect.actorId,effect.fighter);if(!actor){remove(effect);continue;}
       const id=effect.spell.id,oldAge=effect.age;
       effect.age=Math.min(effect.lifetime,effect.age+dt);
-      if(id==='lightning-volley')fly(effect,oldAge);
+      if(id==='lightning-volley')fly(effect,actor,oldAge);
       if(id==='water-lance'&&oldAge<effect.flight){
         if(wind?.spirits.length)repelWaterOrb(effect,oldAge);
         if(effect.age>=effect.flight)splash(effect.point);
@@ -282,6 +318,7 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
         const p=effect.root.position.toArray();p[1]+=1.25;
         const victim=radiusTargets(effect,p,2.2)[0];if(victim)hit(effect,victim,effect.spell.damage);
       }
+      if(id==='water-volley'){releaseBoat(effect.fighter);continue;}
       if(id==='fire-lance')releaseDragon(effect,actor,heading(actor));
       if(id==='wind-barrier')swordWave(effect.spell,actor,heading(actor),2.15);
       remove(effect);
@@ -292,8 +329,17 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
     }
   }
   return {create,advance,followBird,get active(){return active;},get swordRange(){return arenaRange(18);},
-    bird:fighter=>!!effectFor('lightning-volley',fighter),
-    speed:(fighter,base)=>fighter.lightningBird?0:base,
+    releaseBoat,
+    boatTime(fighter){
+      const ride=effectFor('water-volley',fighter);
+      return ride?ride.lifetime-ride.age:0;
+    },
+    deckHeight(fighter){
+      const ride=effectFor('water-volley',fighter);
+      return ride ? .98*T.MathUtils.smoothstep(ride.age,0,.28) : 0;
+    },
+    bird:fighter=>!!fighter.lightningBird,
+    speed:(fighter,base)=>fighter.birdCasting?0:fighter.lightningBird?BIRD_SPEED:effectFor('water-volley',fighter)?BOAT_SPEED:base,
     charges:fighter=>edges.get(fighter)?.remaining||0,
     useSword(fighter,actor,direction){
       const edge=edges.get(fighter);if(!edge)return false;

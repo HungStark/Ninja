@@ -1,0 +1,51 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
+(async()=>{
+ const server=spawn(process.execPath,['server.cjs'],{env:{...process.env,PORT:'4398'},windowsHide:true});
+ let browser;
+ try{
+  await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('exit',reject)});
+  browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  const page=await browser.newPage({viewport:{width:915,height:412},hasTouch:true,isMobile:true});
+  const errors=[];page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
+  page.setDefaultTimeout(12000);
+  await page.goto('http://127.0.0.1:4398/?test=1&mode=duel',{timeout:90000});
+  await page.waitForFunction(()=>document.body.dataset.ready==='true',null,{timeout:90000});
+  await page.evaluate(()=>{
+    document.getElementById('clearLoadout').click();
+    for(const id of ['water-volley','lightning-volley','lightning-reflect'])document.querySelector('[data-equip="'+id+'"]').click();
+  });
+  const tap=sel=>page.locator(sel).tap();
+  await tap('#startButton');await tap('#practiceOpponentConfirm');
+  await page.evaluate(()=>__AN_HOA__.setAIEnabled(false));
+  const advance=t=>page.evaluate(t=>__AN_HOA__.advance(t),t),state=()=>page.evaluate(()=>__AN_HOA__.state());
+  await advance(.15);
+  for(const key of 'weasdf')await tap('[data-seal="'+key+'"]:visible');
+  await advance(.05);await tap('#tacticalCast');await advance(.34);
+  console.log('boat',await page.locator('#tacticalDash').textContent(),(await state()).chakra);
+  assert.equal(await page.locator('#tacticalDash').getAttribute('aria-label'),'Phóng thuyền');
+  const mana=(await state()).chakra;
+  assert.ok(mana<80);await tap('#tacticalDash');const after=await state();
+  assert.ok(after.projectiles.some(s=>s.style==='boat'));assert.equal(after.chakra,mana);
+  await advance(2.1);
+  await page.evaluate(()=>__AN_HOA__.combatTest.resetArts());
+  for(const key of 'erzxf')await tap('[data-seal="'+key+'"]:visible');
+  await advance(.05);await tap('#tacticalCast');
+  await advance(.31);assert.equal((await state()).playerAvatar.action.phase,'ground');
+  await advance(.12);
+  const box=await page.locator('#combatStick').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+  const touch=await page.context().newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+  await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-56,id:1}]});
+  await page.waitForTimeout(90);
+  const before=(await state()).playerPosition;
+  await advance(1.8);
+  const next=(await state()).playerPosition;
+  console.log('bird',before,next);
+  assert.ok(before[2]-next[2]>26);
+  await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await advance(.25);
+  assert.ok((await state()).handsVisible);
+  assert.deepEqual(errors,[]);
+  console.log('PASS touch seals, boat launch without MP, bird pose, joystick and camera restore');
+ }finally{await browser?.close();server.kill()}
+})().catch(e=>{console.error(e);process.exitCode=1});

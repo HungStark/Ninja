@@ -55,6 +55,15 @@ export function createHeroCombatMotion(){
         const end=keys.findIndex(k=>k.t>=action.age),b=keys[Math.max(1,end)],a=keys[Math.max(0,end-1)],t=clamp((action.age-a.t)/(b.t-a.t));
         arms=[arm(-.3,.12,.5),arm(mix(a.a.pitch,b.a.pitch,t),mix(a.a.spread,b.a.spread,t),mix(a.a.flex,b.a.flex,t))];
         twist=mix(a.twist,b.twist,t);lean=.08;phase=b.phase;weight=1-clamp((action.age-.16)/.08);
+      }else if(action?.style==='bird'){
+        const lift=smooth(action.age/.12),slam=smooth((action.age-.12)/.17);
+        const y=mix(1.65+lift*1.06,.09,slam),z=mix(.58,1.02,slam);
+        hands=[[.43,y,z],[-.43,y,z]];
+        arms=[arm(-1.4,.2,.45),arm(-1.4,-.2,.45)];
+        lean=-.1*lift+1.02*slam;drop=.76*slam;shift=-.19*slam;
+        legs=[0,1].map(()=>({hip:-1.25*slam,knee:1.93*slam,ankle:-.68*slam}));
+        feet=[[.36,.13,.15],[-.36,.13,-.16]];
+        phase=action.age<.12?'gather':action.age<.29?'slam':'ground';
       }else if(action?.kind==='dash'){
         weight=1-clamp((action.age-.13)/.12);arms=[arm(1.05,.13,.12),arm(1.12,-.13,.12)];lean=.6;drop=.17;
         legs=[{hip:-.6,knee:.65,ankle:-.25},{hip:.55,knee:.9,ankle:-.4}];phase=action.age<.13?'dash':'recover';

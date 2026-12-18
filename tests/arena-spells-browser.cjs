@@ -41,16 +41,39 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spa
       if(name)await page.screenshot({path:out+'/'+(journey?'road-':'')+name+'.png'});
       return s;
     };
+    // Compare the field with the actor position, including enemy casts.
+    await launch('lightning-reflect');
+    const field=await page.evaluate(()=>__AN_HOA__.state().lightningArt.fields[0]);
+    assert.equal(field.position[2],5.5);assert.equal(field.radius,9);
+    await page.evaluate(()=>__AN_HOA__.combatTest.launch('lightning-reflect','enemy'));
+    await step(.75);
+    const hostile=await page.evaluate(()=>__AN_HOA__.state().lightningArt.fields.find(f=>f.owner==='enemy'));
+    assert.equal(hostile.position[2],-18.5);
+    await launch('water-volley');
+    await page.keyboard.down('ArrowRight');
+    const ride=await step(.4,process.env.CAPTURE?'ride':null);
+    await page.keyboard.up('ArrowRight');
+    assert.equal(ride.movement,10);assert.ok(ride.pos[0]>3.8);assert.equal(ride.projectiles.length,0);
+    const mana=await page.evaluate(()=>__AN_HOA__.state().chakra);
+    await page.keyboard.press('g');
+    const released=await page.evaluate(()=>__AN_HOA__.state());
+    assert.equal(released.chakra,mana);assert.ok(released.projectiles.find(p=>p.style==='boat').velocity[0]<0);
+    await launch('water-volley');await step(4.96);
+    assert.ok((await step(.1)).projectiles.some(p=>p[0]==='boat'));
     const records={};
     for(const [id,times,x] of [
       ['fire-lance',[.62,.93,1.25]],['water-lance',[.34,.46,.55]],['water-volley',[.93,1.3]],
-      ['water-volley',[1.5,1],4],['lightning-volley',[.42,.58,.5,.52]],['wind-barrier',[4.95,.3,1.5]],
+      ['water-volley',[1.5,1],4],['lightning-volley',[.31,.25,1.65,.23]],['wind-barrier',[4.95,.3,1.5]],
       ['wind-lance',[.65,1.7]],['wind-orb',[.25,.55,.25,.55,.25,1.1]]
     ]){
-      const hp=await launch(id,x),frames=[],key=id+(x||'');
+      const hp=await launch(id,id==='water-volley'?0:x),frames=[],key=id+(x||'');
       for(const [i,t] of times.entries()){
         if(id==='wind-orb'&&i%2===0)await page.keyboard.press('Space');
+        if(id==='water-volley'&&i===0)await page.keyboard.press('g');
+        if(id==='water-volley'&&x&&i===0)await page.evaluate(x=>__AN_HOA__.combatTest.position('primary',[x,0,-20]),x);
+        if(id==='lightning-volley'&&i===0)await page.keyboard.down('ArrowUp');
         frames.push(await step(t,process.env.CAPTURE?key+i:null));
+        if(id==='lightning-volley'&&i===3)await page.keyboard.up('ArrowUp');
       }
       console.log(key,hp,JSON.stringify(frames.map(f=>[f.hp,f.lock,f.pos.map(n=>+n.toFixed(2)),f.projectiles,f.swordCharges])));
       records[key]=frames;
@@ -97,7 +120,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spa
     await step(.02);
     await page.keyboard.press('q');
     for(let i=3;i>0;i--){
-      assert.equal((await action()).label,'CHÉM KIẾM');
+      assert.equal((await action()).label,'CHÉM BẰNG TAY');
       await page.keyboard.press('Space');await step(.85);
       const slash=await action();assert.equal(slash.charges,i-1);assert.equal(slash.throws,partial.throws);
     }
@@ -110,20 +133,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),{spa
     const loss=(id,i=-1)=>300-records[id].at(i).hp;
     assert.ok(loss('fire-lance')>0);assert.ok(loss('water-lance')>0&&records['water-lance'][2].lock>0);
     assert.ok(loss('water-volley')>0&&Math.abs(loss('water-volley4')*2-loss('water-volley'))<.01);
-    assert.ok(loss('lightning-volley')>0&&Math.abs(loss('lightning-volley',1)*1.5-loss('lightning-volley'))<.01);
     const flight=records['lightning-volley'];
-    for(const f of flight.slice(0,3)){
-      const [x,y,z]=f.view.map((n,i)=>n-f.pos[i]);
-      assert.ok(y>0&&Math.abs(Math.hypot(x,z)-y)<1e-5,'camera follows 45 degrees above the bird');
-      assert.equal(f.hands,false);
-    }
-    assert.ok(flight[0].view[2]>flight[0].pos[2]&&flight[2].view[2]<flight[2].pos[2]);
-    assert.equal(flight[3].hands,true);
-    assert.ok(Math.hypot(...flight[3].view.map((n,i)=>n-flight[3].pos[i]))<.1);
-    for(const id of ['lightning-volley','wind-lance']){
-      assert.ok(records[id][0].pos[2]<0);
-      assert.deepEqual(records[id].at(-1).pos,[0,1.72,7]);
-    }
+    assert.equal(flight[0].movement,0);assert.equal(flight[0].hands,false);
+    assert.equal(flight[1].movement,16);assert.equal(flight[1].hands,false);
+    assert.ok(flight[2].pos[2]<-20&&loss('lightning-volley',2)>0);
+    assert.equal(loss('lightning-volley'),loss('lightning-volley',2));
+    assert.equal(flight[3].hands,true);assert.ok(flight[3].pos[2]<-20);
+    assert.ok(records['wind-lance'][0].pos[2]<0);
+    assert.deepEqual(records['wind-lance'].at(-1).pos,[0,1.72,7]);
     assert.ok(loss('wind-lance')>0&&loss('wind-barrier')>0);
     assert.equal(records['wind-orb'].at(-1).swordCharges,0);
     assert.deepEqual(records['wind-orb'].at(-1).pos,[0,1.72,7]);
