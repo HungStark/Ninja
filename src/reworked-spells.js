@@ -282,7 +282,7 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
         const p=effect.root.position.toArray();p[1]+=1.25;
         const victim=radiusTargets(effect,p,2.2)[0];if(victim)hit(effect,victim,effect.spell.damage);
       }
-      if(id==='fire-lance')releaseDragon(effect,actor,effect.dir);
+      if(id==='fire-lance')releaseDragon(effect,actor,heading(actor));
       if(id==='wind-barrier')swordWave(effect.spell,actor,heading(actor),2.15);
       remove(effect);
     }

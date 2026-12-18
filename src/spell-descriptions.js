@@ -3,7 +3,7 @@ const descriptions={
   walnutarmor:"Cần vườn cây để bọc giáp óc chó quanh bản thân, hấp thụ sát thương trong 8 giây.",
   rainbowray:"Bắn tia laser cầu vồng gây 35 sát thương.",
   volley:"Ba hỏa cầu quay quanh người thi triển và tự phóng tới địch gần.",
-  dragon:"Rồng lửa bay một vòng quanh bạn rồi lao theo hướng ngắm, nổ trong bán kính 3,5 m và gây bỏng.",
+  dragon:"Rồng lửa bay một vòng quanh bạn rồi lao theo hướng ngắm tại thời điểm phóng, nổ trong bán kính 3,5 m và gây bỏng.",
   meteor:'Gọi thiên thạch rơi xuống điểm ngắm, gây sát thương lan khi chạm đất.',
   ignite:'Tiêu thụ các tầng bỏng trên đối thủ để gây một đợt sát thương bùng phát.',
   firewall:'Dựng tường lửa trước mặt để chặn đạn của đối thủ.',

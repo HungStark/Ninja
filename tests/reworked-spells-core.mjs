@@ -28,8 +28,9 @@ const actors=[hero,near,far];
 const scene=new T.Scene();
 const model=()=>new T.Group();
 const dir=[1,0,0],hits=[],orbs=[],dragons=[],waves=[],strikes=[];
+let aimDirection=dir;
 const arts=createReworkedSpells(scene,{
-  actors:()=>actors,ground:()=>0,canReach:()=>true,heading:()=>dir,
+  actors:()=>actors,ground:()=>0,canReach:()=>true,heading:()=>aimDirection,
   models:{waterOrb:model,bird:()=>Object.assign(model(),{userData:{wings:[model(),model()]}}),
     dragon:()=>createOrbitDragonVisual(dragonModel),windWard:()=>createWindWardVisual(wardModel)},
   hit(effect,victim,damage){hits.push({id:victim.id,damage});victim.fighter.receive(damage,true);},
@@ -71,8 +72,10 @@ for(let i=0;i<ribbons.count;i++){
 }
 step(.4);assert.ok(dragon.animated.every(mesh=>mesh.morphTargetInfluences.some(weight=>weight>0)));
 assert.ok(dragon.streaks.material.uniforms.fade.value>0);
-step(.79);assert.equal(dragons.length,0);step(.02);
-assert.deepEqual(hits,[]);assert.deepEqual(dragons,[{damage:spell('fire-lance').damage,direction:dir}]);
+step(.79);assert.equal(dragons.length,0);
+aimDirection=[0,0,1]; // Target moves just before the dragon leaves its orbit.
+step(.02);aimDirection=dir;
+assert.deepEqual(hits,[]);assert.deepEqual(dragons,[{damage:spell('fire-lance').damage,direction:[0,0,1]}]);
 
 near.pos=[27,1.72,0];far.pos=[28,1.72,0];
 cast('water-lance',[27,0,0]);step(.3375);
