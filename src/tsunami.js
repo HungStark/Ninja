@@ -25,6 +25,6 @@ export function sweepTsunami(wave,start,end,{actors,walls,fields,dark,light,eart
   for(const e of [...earth.effects])if(touches(e.orb||e.center,e.kind==='wall'?0:e.spell.radius||.5)){carry('earth',e.kind,e.owner,'#d9ae69');earth.remove(e,walls);}
   // Remove detached defenses and mist without touching their source plants or snow bank.
   for(const w of [...nature.wood.walnuts])if(touches(w.root.position.toArray(),w.size)){carry('wood','walnut',w.owner,'#ae8252');nature.wood.removeWalnut(w,walls);}
-  for(const f of [...nature.fogs])if(touches(f.cover.position.toArray(),2)){nature.iceSupport.dispose(f.root);nature.fogs.splice(nature.fogs.indexOf(f),1);}
+  for(const f of [...nature.fogs])if(touches(f.region?.center||f.cover.position.toArray(),2))nature.removeFog(f);
   for(const c of [...nature.wood.clouds])if(touches(c.center,c.radius)){nature.wood.dispose(c.root);nature.wood.clouds.splice(nature.wood.clouds.indexOf(c),1);}
 }

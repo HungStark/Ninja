@@ -44,7 +44,7 @@ const descriptions={
   woodseed:'Gieo vườn cây một lần mỗi trận, mở khóa các thuật Mộc và tăng sức mạnh khi cây lớn.',
   snowball:'Dùng tuyết tạo cầu đuổi theo mục tiêu, chặn chiêu và vỡ khi trúng địch. Cầu và sóng thần trừ sát thương của nhau. Gặp tinh linh Phong của địch, cả hai cùng tan.',
   icebind:'Bắn tinh thể băng khóa di chuyển và kết ấn của đối thủ khi trúng.',
-  icefog:'Ẩn người thật trong sương và tạo ảo ảnh lệch vị trí để đánh lạc hướng đối thủ.',
+  icefog:'Khi sương còn hiệu lực, mỗi khi sắp mất HP, bạn để lại phân thân nhận đòn thay, dịch chuyển đến một vị trí khác trong sương và miễn sát thương trong 0,25 giây.',
   blizzard:'Cần đang gọi tuyết; tăng tốc tích tuyết và khiến tuyết rơi dày hơn.',
   snowstorm:'Gọi tuyết một lần mỗi trận; tuyết tích dần làm chậm đối thủ và cung cấp tuyết cho Tuyết táng.'
 };

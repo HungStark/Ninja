@@ -95,10 +95,9 @@ export class IceSupportVfx {
     clouds.instanceMatrix.setUsage(T.DynamicDrawUsage);clouds.frustumCulled=false;clouds.userData.ownedMaterial=clouds.userData.ownedGeometry=true;cover.add(clouds);root.add(cover);return {root,cover,clouds,material,bounds,height,columns,rows,layers};
   }
   updateMist(fog,actor,camera,time,reducedMotion,floor=()=>0){
-    const inside=fog.owner==='player',expand=ease(fog.age/.4),fade=ease(fog.life/.6),{bounds,columns,rows,layers}=fog;
+    const expand=ease(fog.age/.4),fade=ease(fog.life/.6),{bounds,columns,rows,layers}=fog;
     fog.cover.position.set(0,0,0);fog.material.uniforms.uTime.value=reducedMotion?0:time;
     fog.material.uniforms.uOpacity.value=.12*expand*fade;
-    fog.decoy.visible=!inside&&fog.age>.18;fog.decoy.position.fromArray(fog.p);fog.decoy.scale.setScalar(ease((fog.age-.18)/.22));
     const dx=(bounds.maxX-bounds.minX)/(columns-1),dz=(bounds.maxZ-bounds.minZ)/(rows-1),grounds=fog.clouds.geometry.getAttribute('mistGround');
     for(let i=0;i<fog.clouds.count;i++){
       const column=i%columns,row=Math.floor(i/columns)%rows,layer=Math.floor(i/(columns*rows)),drift=reducedMotion?0:Math.sin(time*.3+i)*.24;

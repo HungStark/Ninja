@@ -92,7 +92,7 @@
   const iceSpells=[
     {id:'ice-orb',name:'Tuyết táng',kind:'attack',style:'snowball',rank:'SS',sequence:[...'zx'],cooldown:45,cost: 15,damage:250,count:1,snowCost:35,speed:6.2,radius:4.8,subtitle:'Tiêu hao 35 tuyết · cầu tuyết bám mục tiêu, phá chiêu thức và xuyên mọi lớp phòng thủ mà không giảm sát thương · không bị phản lại · chạm đối thủ gây 250 sát thương rồi vỡ · tuyết vẫn tiếp tục rơi'},
     {id:'ice-lance',name:'Hàn Băng Phong Tỏa',kind:'attack',style:'icebind',rank:'B',sequence:[...'zxs'],cooldown:8,cost: 23,damage:0,count:1,size:.38,speed:27,controlDuration:3,subtitle:'Bắn tinh thể băng ngay lập tức · khóa di chuyển và kết ấn 3 giây, không gây sát thương'},
-    {id:'ice-volley',name:'Huyễn Sương Vô Ảnh',kind:'defense',style:'icefog',rank:'S',sequence:[...'zxce'],cooldown:11,cost: 29,damage:0,count:0,duration:5,subtitle:'Ẩn người thật trong 5 giây · sương che nửa thân dưới trên toàn bộ nửa sân của bạn · tạo ảo ảnh lệch vị trí'},
+    {id:'ice-volley',name:'Huyễn Sương Vô Ảnh',kind:'defense',style:'icefog',rank:'S',sequence:[...'zxce'],cooldown:11,cost: 29,damage:0,count:0,duration:5,subtitle:'Phân thân nhận đòn thay · dịch chuyển trong sương và miễn sát thương 0,25 giây'},
     {id:'ice-barrier',name:'Bão Tuyết',kind:'defense',style:'blizzard',rank:'A',sequence:[...'zxv'],cooldown:12,cost: 19,damage:0,count:0,duration:8,snowMultiplier:2,requiresSnow:true,subtitle:'Cần đang gọi tuyết · tăng gấp đôi tốc độ tích tuyết trong 8 giây · tuyết rơi dày hơn, nhanh hơn và hơi chéo · không tạo tường chắn'},
     {id:'ice-reflect',name:'Thiên Địa Tuyết Táng',kind:'attack',style:'snowstorm',rank:'SS',sequence:[...'zxwqwq'],cooldown:75,cost: 45,damage:0,count:0,duration:75,snowTime:90,slowPerSnow:.005,subtitle:'Gọi tuyết trong 75 giây · tích 1 tuyết mỗi giây, tối đa 90 · mỗi tuyết làm chậm địch trong vùng 0,5%'}
   ].map(s=>({...s,element:'ice',glyph:'氷',color:'#a6edff',heal:0,shield:s.shield||0}));
@@ -616,7 +616,12 @@
       if(this.windWard)damage*=.75;
       const absorbed = ignoreShield?0:Math.min(this.shield, damage); this.shield -= absorbed;
       if(absorbed>0&&this.shield<=1e-7){this.shield=0;this.shieldTime=0;this.reflect=0;}
-      const actual = Math.min(this.hp, Math.max(0, damage - absorbed)); this.hp -= actual;
+      const remaining = Math.max(0, damage - absorbed);
+      if (remaining > 0 && this.hp > 0 && this.mistSubstitution?.(remaining)) {
+        this.invulnerableTime = .25;
+        return {damage:0,absorbed,reflected:false,restored:false,immune:true,substituted:true,decoyDamage:remaining};
+      }
+      const actual = Math.min(this.hp, remaining); this.hp -= actual;
       const defeated = this.hp <= 0, restored = defeated && this.autoRestore !== false;
       if (restored) this.hp = this.maxHp;
       if(actual>0)this.onDamage?.(actual);

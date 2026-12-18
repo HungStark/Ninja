@@ -151,7 +151,7 @@ export function createSealEffects(scene){
       }
     }
     for(const b of natureArts.balls)draw('ice-orb',b.p,b.spell.radius*1.221*clamp(b.age+.18),.746,b.axis);
-    for(const f of natureArts.fogs)draw('ice-volley',f.p,[3.66,1.45,3.66],.473);
+    for(const f of natureArts.fogs)if(f.decoy)draw('ice-volley',f.decoy.position.toArray(),[3.66,1.45,3.66],.473);
     for(const w of natureArts.snow){
       // Keep arena weather above the sightline and the boosted gust at ankle height.
       const center=w.region?.center||[0,0,0],r=Math.min(15,w.region?.radius||12);
