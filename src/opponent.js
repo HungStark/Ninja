@@ -16,16 +16,22 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
   const cloth=new T.MeshStandardMaterial({color:'#33495f',roughness:.9,flatShading:true}),dark=new T.MeshStandardMaterial({color:'#22272c',roughness:.9,flatShading:true});
   const sleeves=[-1,1].map(side=>{const upper=new T.Mesh(new T.CylinderGeometry(.15,.17,1,8),cloth),lower=new T.Mesh(new T.CylinderGeometry(.10,.12,1,8),dark);upper.castShadow=lower.castShadow=true;group.add(upper,lower);return {side,upper,lower};});
   let ninja=null,creature=null,releaseCreature=null,appearance=null,guardianAura=null,naturalCombat=false,attackAge=1,lastSealPose=-1;const naturalMotion=createHeroCombatMotion();
+  let leader=null,leaderModel=null,castingLast=false;
   function setAppearance(encounter=null,worldGuardian=null){
     const next=encounterAppearance(encounter);
     const shared=['creature','monster'].includes(next.kind)&&worldGuardian?.id===next.id?worldGuardian:null;
     if(!appearance||next.id!==appearance.id||next.kind!==appearance.kind||next.faction!==appearance.faction||shared!==(releaseCreature?creature:null)){
       if(guardianAura){group.remove(guardianAura.root);guardianAura.dispose();guardianAura=null;}
+      if(leader){group.remove(leader.root);leader=null;}
       if(ninja){group.remove(ninja.root);ninja.dispose();ninja=null;}
       if(creature){if(releaseCreature)releaseCreature();else{group.remove(creature.root);creature.dispose();}creature=null;releaseCreature=null;}
       if(shared){creature=shared;releaseCreature=shared.borrow(group);}
       else if(next.kind==='monster'){creature=createRoadMonster(next.type,next.element);group.add(creature.root);}
       else if(next.kind==='creature'){creature=createEncounterCreature(next.id);group.add(creature.root);}
+      else if(next.crescentLeader){
+        leader=leaderModel??=createHero({crescentLeader:true});
+        leader.resetCombat();castingLast=false;lastSealPose=-1;group.add(leader.root);
+      }
       else{
         ninja=createNinja(next);group.add(ninja.root);for(const a of ninja.arms)a.pivot.visible=false;
         ninja.setCombatMode(!naturalCombat);
@@ -39,20 +45,26 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
         guardianAura.root.traverse(o=>{if(o.isMesh){o.material.transparent=true;o.material.opacity=.22;o.material.depthWrite=false;o.material.color?.set('#b58aef');if(o.material.emissive)o.material.emissive.set('#9265df');o.renderOrder=3;}});group.add(guardianAura.root);
       }
     }
-    appearance=next;group.userData.appearance={...next,model:ninja?.root.name||creature?.root.name||'guardian',ninja:ninja?{...ninja.root.userData.ninja}:null};group.userData.height=creature?.height||ninja?.height||3.01;
-    rig.root.visible=!creature&&!naturalCombat;for(const s of sleeves)s.upper.visible=s.lower.visible=!creature&&!naturalCombat;
+    appearance=next;group.userData.appearance={...next,model:leader?.root.name||ninja?.root.name||creature?.root.name||'guardian',ninja:ninja?{...ninja.root.userData.ninja}:null};group.userData.height=leader?2.94:creature?.height||ninja?.height||3.01;
+    rig.root.visible=!leader&&!creature&&!naturalCombat;for(const s of sleeves)s.upper.visible=s.lower.visible=!leader&&!creature&&!naturalCombat;
   }
   const aura=new T.Mesh(new T.TorusGeometry(.47,.024,8,64),new T.MeshBasicMaterial({color:'#ffc783',transparent:true,opacity:.7,blending:T.AdditiveBlending,depthWrite:false}));aura.position.set(0,1.85,.8);group.add(aura);
   const shield=new T.Mesh(new T.SphereGeometry(1,20,14),new T.MeshBasicMaterial({color:'#a6edff',transparent:true,opacity:.17,wireframe:true,depthWrite:false}));shield.position.set(0,1.55,0);shield.scale.set(1.03,1.55,.85);group.add(shield);
   const up=new T.Vector3(0,1,0),down=new T.Vector3(0,-1,0);
   function segment(m,a,b){const d=b.clone().sub(a);m.position.copy(a).add(b).multiplyScalar(.5);m.scale.y=d.length();m.quaternion.setFromUnitVectors(up,d.normalize());}
   function update(dt,time,pose,ready,fighter,hit=0,casting=false,moving=false,reducedMotion=false,velocity=[0,0],melee=null){
-    attackAge+=dt;rig.root.visible=!creature&&!naturalCombat;
+    attackAge+=dt;rig.root.visible=!leader&&!creature&&!naturalCombat;
     const skinned=!!ninja?.modelReady;rig.root.position.set(0,skinned?2.45:2,skinned?-.24:.02);
     if(ninja)for(const anchor of [...ninja.shoulderGuards,...ninja.bracers])anchor.visible=!skinned;
     for(const hand of rig.hands)for(const mesh of hand.surfaces)if(mesh.name==='sleeve'||mesh.name.startsWith('sleeve_seam')||mesh.name.startsWith('gold_cuff_tip'))mesh.visible=!skinned;
     rig.update(dt,time,pose,ready,moving,casting?.8:0,reducedMotion);
     const cos=Math.cos(group.rotation.y),sin=Math.sin(group.rotation.y),[vx,vz]=velocity;
+    if(leader){
+      if(casting&&!castingLast)leader.playCombatAction('cast');
+      else if(!casting&&pose>=0&&pose!==lastSealPose)leader.playCombatAction('seal');
+      castingLast=casting;lastSealPose=pose;
+      leader.update(reducedMotion?0:time,moving&&!reducedMotion,{x:cos*vx-sin*vz,z:sin*vx+cos*vz},dt,false,{pose,ready,reducedMotion,swordMotion:fighter.hp>0?melee:null});
+    }
     ninja?.update(reducedMotion?0:time,moving&&!reducedMotion,{x:cos*vx-sin*vz,z:sin*vx+cos*vz},dt);
     creature?.update(time,moving,reducedMotion,Math.hypot(...velocity));
     guardianAura?.update(time,false,reducedMotion,0);
@@ -82,7 +94,7 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
     const hit=raycaster.intersectObject(creature.root,true)[0];
     return hit?{point:hit.point.toArray(),part:hit.object.userData.guardianPart||hit.object.name,t:hit.distance/length}:null;
   }
-  return {group,rig,update,shield,aura,guardianContact,setNaturalCombat:value=>{naturalCombat=!!value;attackAge=1;lastSealPose=-1;naturalMotion.reset();ninja?.setCombatMode(!naturalCombat);},throwWeapon:()=>{attackAge=0;},setMonsterStrike:value=>creature?.setStrike?.(value),setGuardianCombatState:s=>{creature?.setCombatState?.(s);guardianAura?.setCombatState(s);},get guardianAnimation(){return creature?.animationState?.()||guardianAura?.animationState()||null;},get ninja(){return ninja;},guardianMouth:p=>(creature||guardianAura)?.mouthPosition(p).toArray(),setGuardianArtPose:p=>{creature?.setArtPose?.(p);guardianAura?.setArtPose(p);},get guardianAura(){return guardianAura?.root;},get legs(){return ninja?.legs||[];},setInkViewport:(w,h)=>{rig.setInkViewport(w,h);ninja?.setInkViewport(w,h);},setAppearance};
+  return {group,rig,update,shield,aura,guardianContact,setNaturalCombat:value=>{naturalCombat=!!value;attackAge=1;lastSealPose=-1;naturalMotion.reset();ninja?.setCombatMode(!naturalCombat);},throwWeapon:()=>{attackAge=0;leader?.playCombatAction('throw');},setMonsterStrike:value=>creature?.setStrike?.(value),setGuardianCombatState:s=>{creature?.setCombatState?.(s);guardianAura?.setCombatState(s);},get guardianAnimation(){return creature?.animationState?.()||guardianAura?.animationState()||null;},get ninja(){return ninja;},guardianMouth:p=>(creature||guardianAura)?.mouthPosition(p).toArray(),setGuardianArtPose:p=>{creature?.setArtPose?.(p);guardianAura?.setArtPose(p);},get guardianAura(){return guardianAura?.root;},get legs(){return ninja?.legs||[];},setInkViewport:(w,h)=>{rig.setInkViewport(w,h);leader?.setInkViewport(w,h);ninja?.setInkViewport(w,h);},setAppearance};
 }
 
 // The world avatar uses its own arms; the first-person hands stay detached.

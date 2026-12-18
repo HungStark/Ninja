@@ -7,7 +7,7 @@ export function createBattleIntro(){
   function portrait(actor,hero=false){
     if(hero)return modelPortrait({id:'hero',coat:actor.hero?.coat,equipment:actor});
     if(actor.kind==='guardian-ally')return modelPortrait({appearance:{kind:'creature',id:'nameless'}});
-    const look=encounterAppearance({...actor,guardianForm:'human'});return modelPortrait({appearance:{job:'ninja',village:look.village||'nameless',id:look.id}});
+    const look=encounterAppearance({...actor,guardianForm:'human'});return modelPortrait({appearance:{job:'ninja',village:look.village||'nameless',id:look.id,...(look.crescentLeader?{faction:look.faction}:{})}});
   }
 
   return {

@@ -12,6 +12,8 @@ import {HERO_PORTRAIT_COAT,HERO_PORTRAIT_HAIR,portraitKey,ninjaPortraitKey} from
 // Used by the offline portrait builder, never by the dialogue UI.
 export function portraitPresets(){
   const result=new Map(),add=(key,spec)=>result.set(key,spec);
+  const leader=encounterAppearance({storyBattle:'crescent-gatekeeper',village:'dark'});
+  add(ninjaPortraitKey(leader),{kind:'ninja',profile:leader,pose:'standing'});
   for(const armor of ARMORS)add('hero/'+armor.id,{kind:'hero',equipment:{hero:{coat:HERO_PORTRAIT_COAT,hair:HERO_PORTRAIT_HAIR},armor,armguard:ARM_GUARDS[0],bag:BAGS[0]}});
   for(const [village,region]of Object.entries(REGIONS)){
     add('ninja/'+village,{kind:'ninja',profile:ninjaProfile({id:'village-guard-'+village,village,kind:'ninja'}),pose:'standing'});

@@ -16,6 +16,7 @@ export function encounterAppearance(encounter){
   const id=(encounter.kind==='random'||encounter.kind==='village-event')&&encounter.element?encounter.element:encounter.village,v=village(id);
   if(encounter.kind==='lotus-duel')return {kind:'ninja',id:'fire-lotus-keeper',village:'fire',coat:'#785b49',hair:'#ddd6c7',name:encounter.name};
   if((encounter.kind==='boss'||encounter.storyBeast)&&encounter.guardianForm==='beast')return {kind:'creature',id,archetype:GUARDIAN_FORMS[id].shape,name:encounter.name,guardianForm:'beast'};
+  if(encounter.storyBattle==='crescent-gatekeeper')return {kind:'ninja',id:'crescent-leader',crescentLeader:true,faction:'crescent',village:'dark',coat:'#32303c',hair:'#393842',name:encounter.name,guardianForm:encounter.guardianForm||'human'};
   if(encounter.kind==='boss')return {kind:'ninja',id:'guardian-'+id+'-'+(encounter.guardianForm||'human'),faction:encounter.faction,village:id,coat:v.color,hair:'#252833',name:encounter.name,guardianForm:encounter.guardianForm||'human'};
   return {kind:'ninja',id:encounter.kind+'-'+id,faction:encounter.faction,village:id,coat:v.color,hair:encounter.kind==='quest'&&id==='ice'?'#d0dfdf':encounter.kind==='quest'&&id==='light'?'#d4c59e':'#252833',name:encounter.name};
 }

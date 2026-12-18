@@ -35,7 +35,7 @@ export function campaignSpeakers(save,id=save.village){
     commander:ninja('crescent-commander-'+family,event?.enemy||'Phó đoàn Trăng Khuyết',family,commanderLook,{faction:'crescent'}),
     captor:ninja('crescent-captor','Nội gián Trăng Khuyết','fire',encounterAppearance({kind:'infiltrator',element:'fire'}),{faction:'crescent'}),
     traitor:ninja('crescent-traitor-'+traitorFamily,event?.storyBoss?event.enemy:'Kẻ phản bội Làng Băng',traitorFamily,encounterAppearance({kind:'boss',village:traitorFamily}),{faction:'crescent'}),
-    gatekeeper:ninja('crescent-gatekeeper','Thủ lĩnh Trăng Khuyết','dark',encounterAppearance({kind:'boss',village:'dark'}),{faction:'crescent',portraitPose:id==='dark'&&event?.step===8?'wounded':'standing'}),
+    gatekeeper:ninja('crescent-gatekeeper','Thủ lĩnh Trăng Khuyết','dark',encounterAppearance({kind:'boss',village:'dark',storyBattle:'crescent-gatekeeper'}),{faction:'crescent',portraitPose:id==='dark'&&event?.step===8?'wounded':'standing'}),
     mage:person('story-refugee-mage','Thiếu nữ bên kia cánh cổng','ice','healer',{female:true,hairStyle:'long',coat:'#6485ad'}),
     child:person('story-ice-child','Đứa trẻ được cứu','ice','lore',{height:1.8,width:.72,hairStyle:'short'}),
     traveler:{...person('story-ice-traveler','Người lữ hành bị thương','ice'),portraitPose:'wounded'},

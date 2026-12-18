@@ -19,11 +19,13 @@ function disposeModel(model){
 export async function renderPortrait(spec){
   const scene=new T.Scene();let model;
   try{
-    if(spec.kind==='hero'){model=createHero({outlineWidth:.5});model.setEquipment(spec.equipment);}
+    const leader=spec.profile?.id==='crescent-leader';
+    if(leader)model=createHero({crescentLeader:true,outlineWidth:.5});
+    else if(spec.kind==='hero'){model=createHero({outlineWidth:.5});model.setEquipment(spec.equipment);}
     else if(spec.kind==='guardian')model=createEncounterCreature(spec.village);
     else if(spec.kind==='ninja'){model=createNinja(spec.profile);model.setStoryPose(spec.pose);}
     else model=createVillager({...spec.profile,activity:null,memorialOffering:false});
-    if(spec.emblem)crescentEmblem(model.root);
+    if(spec.emblem&&!leader)crescentEmblem(model.root);
     scene.add(model.root);await model.ready;
     if(spec.kind==='hero'?!model.root.userData.referenceAppearance:spec.kind!=='guardian'&&!model.modelReady)throw Error('Portrait model is unavailable');
     model.update?.(0,false,null,0);model.setInkViewport?.(WIDTH,HEIGHT);model.root.rotation.y=.10;model.root.updateMatrixWorld(true);

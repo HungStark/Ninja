@@ -304,7 +304,7 @@ export function createRoadScene(roadVillage){
         if(['mother','nurse'].includes(role))Object.assign(profile,{female:true,hairStyle:'bun',job:'healer'});
         if([41,51,85,161,181,191,201,211].includes(n))profile.female=true;
         if(n===41||n===85)Object.assign(profile,{age:'elder',hair:'#d5c1a8',job:'elder',hairStyle:'bun'});
-        people.set(key,beast?createEncounterCreature(enemy.village):n===51?createNinja(HA_LY):foe?createNinja(foe):createVillager(profile,{procedural:role==='speaker'}));
+        people.set(key,beast?createEncounterCreature(enemy.village):n===51?createNinja(HA_LY):foe?.crescentLeader?createHero({crescentLeader:true}):foe?createNinja(foe):createVillager(profile,{procedural:role==='speaker'}));
       }
       actor=people.get(key);event.add(actor.root);actor.root.position.set(0,0,foe?spawn.z:2.6);
       if(!beast)actor.root.scale.setScalar(foe?1:.83);

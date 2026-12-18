@@ -245,7 +245,6 @@ export const PORTRAIT_IMAGES={
   "story/ninja/crescent-commander-water/village-event-water": "fc72b7cebdee79af0dbb.webp",
   "story/ninja/crescent-captor/crescent-infiltrator": "f9f5634cc81460725533.webp",
   "story/ninja/crescent-traitor-ice/guardian-ice-human": "b315826818b0e412173a.webp",
-  "story/ninja/crescent-gatekeeper/guardian-dark-human": "688cfb4cf7171154042a.webp",
   "npc/ice/story-refugee-mage": "99b8d140a1bb3f6b8561.webp",
   "npc/ice/story-ice-child": "689303a277d913b59a36.webp",
   "npc/ice/story-ice-traveler": "fe803dbf039c6c119dff.webp",
@@ -267,7 +266,6 @@ export const PORTRAIT_IMAGES={
   "story/ninja/crescent-commander-ice/guardian-ice-human": "b315826818b0e412173a.webp",
   "story/ninja/crescent-commander-dark/guardian-dark-human": "688cfb4cf7171154042a.webp",
   "story/ninja/crescent-traitor-dark/guardian-dark-human": "688cfb4cf7171154042a.webp",
-  "story/ninja/crescent-gatekeeper/guardian-dark-human/wounded": "688cfb4cf7171154042a.webp",
   "story/ninja/crescent-commander-nameless/village-event-nameless": "ead1694349b1f1bbaa93.webp",
   "ninja-model/nameless/duel": "e3668932fb82061fc1ee.webp",
   "ninja-model/nameless/random-nameless": "2da87e5256af43ce3809.webp",
@@ -408,5 +406,8 @@ export const PORTRAIT_IMAGES={
   "ninja-model/dark/crescent-dark/crescent": "3aa5cd58902c60d6cd04.webp",
   "ninja-model/dark/guardian-dark-human/crescent": "688cfb4cf7171154042a.webp",
   "ninja-model/dark/intro-trio-dark/crescent": "688cfb4cf7171154042a.webp",
-  "ninja-model/dark/village-event-dark/crescent": "798bc1de0a8a40331a96.webp"
+  "ninja-model/dark/village-event-dark/crescent": "798bc1de0a8a40331a96.webp",
+  "ninja-model/dark/crescent-leader/crescent": "38af029df9925ac534a0.webp",
+  "story/ninja/crescent-gatekeeper/crescent-leader": "38af029df9925ac534a0.webp",
+  "story/ninja/crescent-gatekeeper/crescent-leader/wounded": "38af029df9925ac534a0.webp"
 };
