@@ -4,8 +4,7 @@ import {TOURNAMENT_PLAYER,tournamentRecord,pendingTournamentMatch} from './wood-
 import {skipTournament,currentPath,resolveStage,collectDrop,respawn,nextStage,study} from './road-progress.js';
 import {createRoadScene} from './road-scene.js';
 import {flaskState,useFlask,upgradeFlask} from './healing-flask.js';
-import {shopStock,buyEquipment,equipmentState,equipItem,ARMORS,ARM_GUARDS} from './equipment.js';
-import {combatStats,spendPoint,requiredLevel,systemLevel} from './progression.js';
+import {combatStats} from './progression.js';
 
 const node=(tag,text,cls)=>{
   const el=document.createElement(tag);
@@ -18,7 +17,7 @@ function button(parent,label,fn,primary=false){
   b.type='button';b.onclick=fn;parent.append(b);return b;
 }
 const sequence=n=>n===8?'ASD':n<=40?'DSAW':['SWDA','ADSW','DWASD','WSADA','DAWSW','SADWA','AWDSA','DSAWDS'][Math.floor((n-41)/30)];
-export function createRoad({write,battle,home,sign,roadVillage}){
+export function createRoad({write,battle,home,sign,roadVillage,onPanel}){
   const root=node('section');root.id='road';root.hidden=true;
   const bar=node('div',null,'road-bar'),panel=node('section',null,'road-card'),progress=node('div',null,'road-progress');
   const fill=node('i');progress.append(fill);
@@ -42,7 +41,18 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     root.hidden=false;scene.setBattle(false);refresh();
   }
   function hide(){root.hidden=true;}
-  function tabTo(name){tab=name;message='';refresh();}
+  function tabTo(name){
+    tab=name;
+    const modal=tab==='bag'||tab==='shop';
+    root.inert=modal;
+    onPanel(modal?tab:'');
+    refresh();
+  }
+  function updateInventory(purchase=false){
+    const learned=purchase?study(s):[];
+    scene.dress(s);persist();header();
+    return learned;
+  }
   function header(){
     const stats=combatStats(s.progression),f=flaskState(s),{n}=stage;
     const zone=node('div',null,'road-location');
@@ -73,41 +83,6 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     if(body)panel.append(node('p',body));
     if(message)panel.append(node('b',message,'road-feedback'));
     const actions=node('div',null,'road-actions');panel.append(actions);return actions;
-  }
-  const nation=()=>stage.n<=10?'water':stage.village;
-  function inventory(shop){
-    const e=equipmentState(s),f=flaskState(s),stats=combatStats(s.progression);
-    const names=ids=>ids.map(id=>globalThis.SealGameCore.spells.find(p=>p.id===id)?.name||id).join(' · ');
-    const actions=card(tr(shop?'shop':'bag'),shop?tr('shopHelp'):
-      e.armor.name+' / '+e.armguard.name+' · '+e.count+'/'+e.bag.capacity+' '+tr('ammo')+' · '+s.xp+' XP',tr('step')+' '+stage.n);
-    const list=node('div',null,'road-list');panel.insertBefore(list,actions);
-    function change(ok,text){
-      if(ok)scene.dress(s);
-      message=ok?text:tr('poor');if(ok)persist();refresh();
-    }
-    if(shop){
-      for(const item of shopStock(s.village)){
-        const b=button(list,item.name+(item.kind==='shuriken'?' x10':'')+'   ·   '+item.price,()=>{
-          const res=buyEquipment(s,item.id);
-          if(!res.ok){message=res.reason;refresh();return;}
-          const learned=study(s);
-          change(true,learned.join(' · ')||item.name);
-        });
-        b.disabled=item.price>s.gold;
-      }
-      button(list,tr('charge')+' · 25',()=>{
-        if(s.gold>=25&&f.charges<f.maxCharges){s.gold-=25;s.flask.charges++;change(true,tr('charge'));}
-      }).disabled=s.gold<25||f.charges>=f.maxCharges;
-    }else{
-      list.append(node('p',tr('known')+' · '+(names(s.learnedSpells)||'—')));
-      for(const id of s.progression.books)list.append(node('p',names([id])+' · '+tr('level')+' '+requiredLevel(id)));
-      list.append(node('p',tr('system')+' '+tr(nation())+' '+systemLevel(s.progression,nation())+'   /   '+tr('points')+' '+stats.points));
-      for(const k of ['health','strength','mana'])button(list,tr(k)+' +'+s.progression.attributes[k],()=>change(spendPoint(s.progression,k),tr(k))).disabled=!stats.points;
-      for(const [kind,items,owned] of [['armor',ARMORS,s.equipment.ownedArmor],['armguard',ARM_GUARDS,s.equipment.ownedArmguards]]){
-        for(const item of items.filter(i=>owned.includes(i.id)))button(list,item.name,()=>change(equipItem(s,kind,item.id),item.name)).disabled=item.id===s.equipment[kind];
-      }
-    }
-    button(actions,tr('back'),()=>tabTo(''),true);
   }
   function complete(choice){
     const registering=stage.n===171&&s.arena.status!=='active';
@@ -194,7 +169,7 @@ export function createRoad({write,battle,home,sign,roadVillage}){
       const a=card(tr('pause'),tr('checkpoint')+' '+s.road.checkpoint,tr('step')+' '+n);
       button(a,tr('resume'),()=>tabTo(''),true);button(a,tr('menu'),depart);return;
     }
-    if(tab){inventory(tab==='shop');return;}
+    if(tab){panel.hidden=true;return;}
     if(s.road.done){
       const bad=s.story.ending==='bad';
       if(endingTime<12){
@@ -267,7 +242,7 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     }
   }
   window.addEventListener('keydown',e=>{
-    if(root.hidden||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(root.hidden||document.querySelector('dialog[open]')||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;
     if(s.road.done)return;
     if(e.key==='Escape'){e.preventDefault();tabTo(tab?'':'pause');}
     if(!tab&&stage.kind==='seal'&&walk===1&&!s.road.cleared.includes(stage.n)&&/^Key[WASD]$/.test(e.code)){
@@ -301,5 +276,5 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     if(walk===1&&!ready){ready=true;refresh();}
     scene.update(tab?0:dt,walk,reduced);return moving;
   }
-  return {start,show,hide,tick,finish,persist,get done(){return !!s?.road.done;},get view(){return scene;},get progress(){return walk;}};
+  return {start,show,hide,tick,finish,persist,updateInventory,closePanel:()=>tabTo(''),get done(){return !!s?.road.done;},get view(){return scene;},get progress(){return walk;}};
 }

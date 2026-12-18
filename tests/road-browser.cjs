@@ -79,7 +79,7 @@ const {spawn}=require('node:child_process');
       }
       if(n===4){
         await click('.road-actions button:first-child');await shot('shop');
-        await click(main);
+        await click('#closeShop');
       }
       if(n===11){
         await page.setViewportSize({width:390,height:844});await advance(.05);await shot('phone');

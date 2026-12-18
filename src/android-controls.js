@@ -61,8 +61,8 @@ export function setupAndroidControls({canvas,getState,seal,sealSpell,cast,holdSt
   const guideToggle=document.getElementById('guideToggle');guideToggle.onclick=null;tap(guideToggle,toggleGuide);
   // Compatibility clicks are only emitted for the primary finger. Seal on each
   // pointerdown so a second or third finger works while movement is held.
-  guide.addEventListener('pointerdown',e=>{const button=e.target.closest('[data-spell]');if(button&&guide.contains(button))press(button,e,()=>sealSpell(Number(button.dataset.spell)));});
-  guide.addEventListener('click',e=>{const button=e.target.closest('[data-spell]');if(button&&guide.contains(button))keyboardClick(button,e,()=>sealSpell(Number(button.dataset.spell)));});
+  guide.addEventListener('pointerdown',e=>{if(guide.closest('#tacticalSettingsMenu'))return;const button=e.target.closest('[data-spell]');if(button&&guide.contains(button))press(button,e,()=>sealSpell(Number(button.dataset.spell)));});
+  guide.addEventListener('click',e=>{if(guide.closest('#tacticalSettingsMenu'))return;const button=e.target.closest('[data-spell]');if(button&&guide.contains(button))keyboardClick(button,e,()=>sealSpell(Number(button.dataset.spell)));});
   canvas.addEventListener('pointerdown',e=>{if(getState().tactical||!live()||drag)return;e.preventDefault();drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
   canvas.addEventListener('pointermove',e=>{if(getState().tactical||!drag||e.pointerId!==drag.id||!live())return;look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;});
   const pad=root.querySelector('#androidJoystick'),knob=pad.querySelector('i');

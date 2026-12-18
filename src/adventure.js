@@ -136,17 +136,17 @@ export function createAdventure({canvas,renderer,roadVillage,cameraView,onRoadSi
   root.insertAdjacentHTML('beforeend','<dialog id="inventoryItemDialog" class="inventory-item-dialog" aria-labelledby="inventoryItemTitle"><header><h2 id="inventoryItemTitle"></h2><button id="closeInventoryItem" class="journey-close" type="button" aria-label="Đóng thông tin vật phẩm" autofocus>×</button></header><div id="inventoryItemBody"></div><footer><button id="inventoryItemUse" class="journey-primary" type="button" hidden>Sử dụng</button><button id="inventoryItemBack" class="journey-secondary" type="button">Đóng</button></footer></dialog>');
   const inventoryPopup=$('inventoryItemDialog');let inventoryReturnFocus=null;
   $('closeInventoryItem').onclick=$('inventoryItemBack').onclick=()=>inventoryPopup.close();
-  inventoryPopup.addEventListener('close',()=>{if(phase==='equipment'&&inventoryReturnFocus?.isConnected)inventoryReturnFocus.focus();});
+  inventoryPopup.addEventListener('close',()=>{if(!$('equipmentScreen').hidden&&inventoryReturnFocus?.isConnected)inventoryReturnFocus.focus();});
   root.insertAdjacentHTML('beforeend','<dialog id="villageMapDialog" class="village-map-dialog" aria-label="Bản đồ làng"><div id="villageMapViewport" class="village-map-viewport"><div id="villageMapCanvas"><svg id="villageMapPhoto" role="img" aria-label="Ảnh từ trên xuống của làng"></svg></div></div><p id="villageMapHint" class="village-map-hint" role="status"></p><button id="closeVillageMap" class="journey-close" type="button" aria-label="Đóng bản đồ làng" autofocus>×</button></dialog>');
   const villageMapDialog=$('villageMapDialog'),mapControls=createVillageMapControls($('villageMapViewport'),$('villageMapCanvas'));
   $('closeVillageMap').onclick=()=>villageMapDialog.close();
   villageMapDialog.addEventListener('close',()=>{mapControls.reset();if(phase==='village-map')setPhase('explore');});
   const mapLaunch=document.createElement('button');mapLaunch.id='openVillageMap';mapLaunch.type='button';mapLaunch.textContent='BẢN ĐỒ KHU VỰC · N';mapLaunch.title='Mở bản đồ làng (N)';mapLaunch.onclick=openVillageMap;$('localMap').addEventListener('click',openVillageMap);$('localMap').addEventListener('contextmenu',event=>mapTravel(event,$('localMap')));$('villageMapViewport').addEventListener('contextmenu',event=>mapTravel(event,$('villageMapPhoto'),true));root.querySelector('.journey-minimap>div>span').replaceWith(mapLaunch);
-  $('closeEquipment').onclick=closeDialog;
+  $('closeEquipment').onclick=closeItemScreen;
   const equipmentButton=document.createElement('button');equipmentButton.id='openEquipment';equipmentButton.className='journey-equipment-launch';equipmentButton.innerHTML='Trang bị <kbd>3</kbd>';$('journeyHud').append(equipmentButton);equipmentButton.onclick=openEquipment;
-  $('closeShop').onclick=closeDialog;$('shopEquipment').onclick=()=>{closeDialog();openEquipment();};
+  $('closeShop').onclick=closeItemScreen;$('shopEquipment').onclick=openEquipment;
   const ammoHud=document.createElement('div');ammoHud.id='journeyAmmo';ammoHud.className='journey-ammo';root.querySelector('.journey-character>div:nth-child(2)').append(ammoHud);
-  const progressButton=document.createElement('button');progressButton.id='openProgression';progressButton.className='journey-progression-launch';$('journeyHud').append(progressButton);progressButton.onclick=()=>openProgression();$('closeProgression').onclick=()=>closeDialog();
+  const progressButton=document.createElement('button');progressButton.id='openProgression';progressButton.className='journey-progression-launch';$('journeyHud').append(progressButton);progressButton.onclick=()=>openProgression();$('closeProgression').onclick=closeItemScreen;
   function syncControlHint(){
     canvas.setAttribute('aria-label',world.cameraView==='third-person'?'Chuột phải để chém hoặc di chuyển, giữ chuột trái và kéo để xoay camera.':'Mũi tên lên xuống để tiến lùi, mũi tên trái phải để quay hoặc bước ngang khi bám mục tiêu.');
     const hint=root.querySelector('.journey-controls');
@@ -256,47 +256,109 @@ export function createAdventure({canvas,renderer,roadVillage,cameraView,onRoadSi
   function awardExperience(element,amount){const reward=gainExperience(save.progression,element,amount);if(reward&&reward.level>reward.before){refresh();toast(`Hệ ${elementName(element)} đạt cấp ${reward.level} · +${reward.points} điểm thuộc tính chung`);}return reward;}
   const elementName=id=>globalThis.SealGameCore.elements.find(e=>e.id===id)?.name||id;
   function refreshAmmunition(){const s=equipmentState(save);$('journeyAmmo').textContent=s.shuriken.name+' · '+s.available+' chọn · '+s.count+' · Túi '+s.bag.capacity;}
-  function openShop(){if(!['explore','shop'].includes(phase))return;path=[];action=null;world.destination.visible=false;setPhase('shop');renderShop();}
+  // Keep the road scene and its paused stage intact while sharing the village panels.
+  const bagTabs=document.createElement('nav');
+  bagTabs.className='bag-tabs';
+  bagTabs.setAttribute('aria-label','Hành trang');
+  for(const [name,label,open] of [['equipment','Trang bị',openEquipment],['progression','Tu luyện',openProgression],['shop','Thương hội',openShop]]){
+    const button=document.createElement('button');
+    button.type='button';button.dataset.bagTab=name;button.textContent=label;
+    button.onclick=()=>{if(root.dataset.roadPanel!==name)open();};
+    bagTabs.append(button);
+  }
+  function switchRoadScreen(name){
+    for(const id of ['shop','equipment','progression'])$(id+'Screen').hidden=name!==id;
+    if(!name){delete root.dataset.roadPanel;bagTabs.remove();return;}
+    root.dataset.roadPanel=name;
+    const heading=$(name+'Screen').querySelector('.atlas-heading');
+    if(name!=='shop'){
+      heading.prepend(bagTabs);
+      for(const button of bagTabs.children)button.setAttribute('aria-pressed',String(button.dataset.bagTab===name));
+    }
+    heading.querySelector('.journey-close').focus({preventScroll:true});
+  }
+  function handleRoadPanel(tab){
+    if(!tab){switchRoadScreen('');return;}
+    bagTabs.querySelector('[data-bag-tab="shop"]').hidden=tab!=='shop';
+    if(tab==='shop')openShop();else openEquipment();
+  }
+  function closeItemScreen(){
+    if(phase==='road')road.closePanel();else closeDialog();
+  }
+  function saveItems(purchase=false){
+    if(phase==='road')return road.updateInventory(purchase);
+    persist();refresh();return [];
+  }
+  function openShop(){
+    if(phase==='road')switchRoadScreen('shop');
+    else {
+      if(!['explore','shop'].includes(phase))return;
+      path=[];action=null;world.destination.visible=false;setPhase('shop');
+    }
+    $('shopEquipment').textContent=phase==='road'?'Trang bị':'Trang bị · V';
+    renderShop();
+  }
   function renderShop(){
     $('shopGold').textContent=(save.gold===Infinity?'∞':save.gold)+' xu';$('shopBody').innerHTML=shopContent(save,shopTab);$('shopBody').scrollTop=0;fillGearIcons($('shopBody'));
     root.querySelectorAll('[data-shop-tab]').forEach(b=>b.onclick=()=>{shopTab=b.dataset.shopTab;renderShop();});
-    root.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{if(shurikenById(b.dataset.buy)){openShurikenPurchase(b.dataset.buy);return;}const result=buyEquipment(save,b.dataset.buy);if(result.ok){persist();refresh();renderShop();$('shopFeedback').textContent='Đã mua · '+result.item.name;}else $('shopFeedback').textContent=result.reason;});
-    const upgrade=$('shopBody').querySelector('[data-upgrade-flask]');if(upgrade)upgrade.onclick=()=>{const r=upgradeFlask(save);if(r.ok){persist();refresh();renderShop();$('shopFeedback').textContent='Đã nâng cấp bình thuốc';}else $('shopFeedback').textContent=r.reason;};
-    const supply=$('emergencySupply');if(supply)supply.onclick=()=>{if(emergencySupply(save)){persist();refresh();renderShop();$('shopFeedback').textContent='Đã nhận 10 phi tiêu sắt. Nhớ dùng Thủy Bộc Phá Không để tiết kiệm đạn.';}};
+    root.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{if(shurikenById(b.dataset.buy)){openShurikenPurchase(b.dataset.buy);return;}const result=buyEquipment(save,b.dataset.buy);if(result.ok){const learned=saveItems(true);renderShop();$('shopFeedback').textContent=learned.length?tr('known')+' · '+learned.join(' · '):'Đã mua · '+result.item.name;}else $('shopFeedback').textContent=result.reason;});
+    const charge=$('shopBody').querySelector('[data-charge-flask]');
+    if(charge)charge.onclick=()=>{
+      const f=flaskState(save);
+      if(!f.owned||save.gold<25||f.charges>=f.maxCharges)return;
+      save.gold-=25;save.flask.charges++;saveItems();renderShop();
+      $('shopFeedback').textContent=tr('charge');
+    };
+    const upgrade=$('shopBody').querySelector('[data-upgrade-flask]');if(upgrade)upgrade.onclick=()=>{const r=upgradeFlask(save);if(r.ok){saveItems();renderShop();$('shopFeedback').textContent='Đã nâng cấp bình thuốc';}else $('shopFeedback').textContent=r.reason;};
+    const supply=$('emergencySupply');if(supply)supply.onclick=()=>{if(emergencySupply(save)){saveItems();renderShop();$('shopFeedback').textContent='Đã nhận 10 phi tiêu sắt. Nhớ dùng Thủy Bộc Phá Không để tiết kiệm đạn.';}};
   }
   function openShurikenPurchase(id){
     const item=shurikenById(id),max=maxShurikenPurchase(save,id);if(!item||max<1)return;
     const popup=$('shurikenPurchase'),slider=$('purchaseQuantity');$('purchaseTitle').textContent=item.name;slider.max=max;slider.value=Math.min(10,max);$('purchaseFeedback').textContent='';
     const update=()=>{$('purchaseCount').textContent=slider.value+' / '+max;$('purchaseCost').textContent=shurikenPrice(item,Number(slider.value))+' xu';};
     $('purchaseLimit').textContent='Tối đa '+max+' chiếc theo số xu và chỗ trống trong túi (mỗi lần tối đa 50).';slider.oninput=update;update();
-    $('cancelPurchase').onclick=()=>popup.close();$('confirmPurchase').onclick=()=>{const result=buyEquipment(save,id,Number(slider.value));if(!result.ok){$('purchaseFeedback').textContent=result.reason;return;}popup.close();persist();refresh();renderShop();$('shopFeedback').textContent='Đã mua '+result.quantity+' · '+item.name+' · '+result.price+' xu';};popup.showModal();
+    $('cancelPurchase').onclick=()=>popup.close();$('confirmPurchase').onclick=()=>{const result=buyEquipment(save,id,Number(slider.value));if(!result.ok){$('purchaseFeedback').textContent=result.reason;return;}popup.close();saveItems();renderShop();$('shopFeedback').textContent='Đã mua '+result.quantity+' · '+item.name+' · '+result.price+' xu';};popup.showModal();
   }
   function openInventoryItem(kind,id,origin){
     const detail=inventoryItemDetails(save,kind,id);if(!detail)return;
     inventoryReturnFocus=origin;$('inventoryItemTitle').textContent=detail.title;$('inventoryItemBody').innerHTML=detail.html;fillGearIcons($('inventoryItemBody'));
     const use=$('inventoryItemUse');use.hidden=!detail.action;use.disabled=detail.equipped;use.textContent=detail.equipped?'Đang sử dụng':detail.action==='progression'?'Mở tu luyện':'Sử dụng';
-    use.onclick=()=>{if(detail.action==='progression'){inventoryPopup.close();openProgression();return;}if(equipItem(save,kind,id)){inventoryPopup.close();persist();refresh();openEquipment();$('equipmentBody').querySelector('[data-slot="'+kind+'"]')?.focus();}};
+    use.onclick=()=>{if(detail.action==='progression'){inventoryPopup.close();openProgression();return;}if(equipItem(save,kind,id)){inventoryPopup.close();saveItems();openEquipment();$('equipmentBody').querySelector('[data-slot="'+kind+'"]')?.focus();}};
     inventoryPopup.showModal();
   }
   function openEquipment(){
-    if(!['explore','equipment','progression','shop'].includes(phase))return;path=[];action=null;world.destination.visible=false;setPhase('equipment');
+    if(phase==='road')switchRoadScreen('equipment');
+    else {
+      if(!['explore','equipment','progression','shop'].includes(phase))return;
+      path=[];action=null;world.destination.visible=false;setPhase('equipment');
+    }
     $('equipmentBody').innerHTML=equipmentPanel(save)+inventoryPanel(save);heroPreview.show($('heroPreview'),equipmentState(save));fillGearIcons($('equipmentBody'));
     $('equipmentBody').querySelectorAll('[data-wear]').forEach(tile=>tile.onclick=()=>openInventoryItem(tile.dataset.kind,tile.dataset.wear,tile));
     $('equipmentBody').querySelectorAll('[data-loot]').forEach(tile=>tile.onclick=()=>openInventoryItem('quest',tile.dataset.loot,tile));
     $('equipmentBody').querySelectorAll('[data-inventory-book]').forEach(tile=>tile.onclick=()=>openInventoryItem('book',tile.dataset.inventoryBook,tile));
     $('equipmentBody').querySelectorAll('[data-treaty]').forEach(tile=>tile.onclick=()=>{const treaty=save.story.treaties.find(t=>t.id===tile.dataset.treaty);if(treaty){resetMovement();setPhase('peace-ceremony');peaceCeremony.view(treaty,village(treaty.village),()=>{setPhase('equipment');openEquipment();$('equipmentBody').querySelector('[data-treaty="'+treaty.id+'"]').focus();});}});
-    $('findVillageShop').onclick=()=>{closeDialog();moveToItem(world.interactives.find(i=>i.kind==='shop'));};
+    if(phase==='road'){
+      $('findVillageShop').hidden=true;
+      $('equipmentBody').querySelector('.equipment-wallet span').textContent=save.xp+' XP';
+    }
+    else $('findVillageShop').onclick=()=>{closeDialog();moveToItem(world.interactives.find(i=>i.kind==='shop'));};
   }
   function trainingSystem(element,p,open){
     const level=systemLevel(p,element),xp=p.xp[element]||0,prev=LEVEL_XP[Math.max(0,level-1)],next=LEVEL_XP[level],arts=Object.keys(SKILL_LEVELS[element]).sort((a,b)=>requiredLevel(a)-requiredLevel(b));
     const available=arts.filter(id=>p.books.includes(id)&&canLearn(p,id)&&!save.learnedSpells.includes(id)).length;
     return `<details class="system-card" data-system="${element}" ${open?'open':''}><summary><span><b>${elementName(element)}</b> - Cấp ${level}/10 - Có thể học <strong>${available}</strong> chiêu.</span></summary><div class="system-content"><small>${level===0?'Hạ đối thủ cùng hệ để khai mở':level===10?'Đã đạt cấp tối đa':`${Math.floor(xp-prev)} / ${next-prev} kinh nghiệm tới cấp ${level+1}`}</small><div class="system-xp"><i style="width:${level===10?100:level?Math.min(100,(xp-prev)/(next-prev)*100):0}%"></i></div>${arts.map(id=>{const known=save.learnedSpells.includes(id),book=p.books.includes(id),eligible=canLearn(p,id);return `<div class="system-art"><span><b>${esc(spellName(id))}</b><small>Cần cấp ${requiredLevel(id)} · ${known?'Đã học':book?'Có sách':eligible?'Tìm sách ở thương hội hoặc trên đường':'Chưa đủ cấp'}</small></span>${known?'<em>✓</em>':book?`<button data-book="${id}" ${eligible?'':'disabled'}>Học từ sách</button>`:'<em>○</em>'}</div>`;}).join('')}</div></details>`;
   }
-  function openProgression(){if(!['explore','progression','equipment'].includes(phase))return;path=[];action=null;world.destination.visible=false;setPhase('progression');const p=save.progression,stats=combatStats(p),openSystems=new Set([...$('progressionBody').querySelectorAll('[data-system][open]')].map(el=>el.dataset.system));
+  function openProgression(){
+    if(phase==='road')switchRoadScreen('progression');
+    else {
+      if(!['explore','progression','equipment'].includes(phase))return;
+      path=[];action=null;world.destination.visible=false;setPhase('progression');
+    }
+    const p=save.progression,stats=combatStats(p),openSystems=new Set([...$('progressionBody').querySelectorAll('[data-system][open]')].map(el=>el.dataset.system));
     $('progressionBody').innerHTML=`<div class="attribute-heading">ĐIỂM THUỘC TÍNH CHUNG <strong id="attributePoints">${remainingPoints(p)}</strong></div><div class="attribute-grid">${[['health','Sinh lực',`${stats.maxHp} máu`,`+${ATTRIBUTE_GAINS.health} máu / điểm`],['strength','Sức mạnh',`+${p.attributes.strength*ATTRIBUTE_GAINS.strength}% sát thương`,`+${ATTRIBUTE_GAINS.strength}% sát thương gốc / điểm`],['mana','Mana',`${stats.maxChakra.toFixed(0)} mana · ${stats.chakraRegen.toFixed(1)} mana/giây`,`+${ATTRIBUTE_GAINS.mana} mana và +${ATTRIBUTE_GAINS.manaRegen} mana/giây / điểm`]].map(([id,name,value,desc])=>`<div class="attribute-card"><small>${name} · ${p.attributes[id]} lần nâng</small><strong>${value}</strong><p>${desc}</p><button data-upgrade="${id}" ${remainingPoints(p)?'':'disabled'}>Nâng cấp +</button></div>`).join('')}</div><p class="progression-formula">Máu = 300 + ${ATTRIBUTE_GAINS.health} × số lần nâng · Sát thương = gốc × (1 + ${ATTRIBUTE_GAINS.strength} × số lần nâng sức mạnh/100) · Mana = 100 + ${ATTRIBUTE_GAINS.mana} × số lần nâng mana; hồi mana = 5 + ${ATTRIBUTE_GAINS.manaRegen} × số lần nâng mana mỗi giây. Mỗi hệ tối đa cấp 10; mọi chiêu chỉ yêu cầu cấp 1–5.</p><div class="system-grid">${SYSTEMS.map(element=>trainingSystem(element,p,openSystems.has(element))).join('')}</div>`;
     $('progressionBody').innerHTML='<div class="training-stats">'+$('progressionBody').innerHTML+'</div>';
-    root.querySelectorAll('[data-upgrade]').forEach(b=>b.onclick=()=>{if(spendPoint(p,b.dataset.upgrade)){persist();refresh();openProgression();}});
-    root.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{if(learnFromBook(save,b.dataset.book)){onLearn(b.dataset.book);persist();refresh();openProgression();toast('Đã học từ sách · '+spellName(b.dataset.book));}});
+    root.querySelectorAll('[data-upgrade]').forEach(b=>b.onclick=()=>{if(spendPoint(p,b.dataset.upgrade)){saveItems();openProgression();}});
+    root.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{if(learnFromBook(save,b.dataset.book)){onLearn(b.dataset.book);saveItems();openProgression();toast('Đã học từ sách · '+spellName(b.dataset.book));}});
   }
   const discovered=z=>save.discoveries.includes(`${save.village}:${z.id}`);
   const spellName=id=>globalThis.SealGameCore.spells.find(s=>s.id===id)?.name||id;
@@ -982,7 +1044,7 @@ export function createAdventure({canvas,renderer,roadVillage,cameraView,onRoadSi
   function enteredHeroName(){const input=$('heroName');input.value=input.value.trim();return input.reportValidity()?input.value:null;}
   const restartDialog=$('newJourneyDialog');let pendingHero=null;
   const road=createRoad({
-    roadVillage,
+    roadVillage,onPanel:handleRoadPanel,
     write(data){
       stored=data;
       try{localStorage.setItem(ROAD_KEY,JSON.stringify(data));return true;}catch{return false;}
@@ -1145,7 +1207,7 @@ export function createAdventure({canvas,renderer,roadVillage,cameraView,onRoadSi
   document.addEventListener('focusin',e=>{if(textInputTarget(e.target))resetMovement();});
   window.addEventListener('beforeinput',e=>{if(phase==='explore'&&!textInputTarget(e.target))e.preventDefault();},{capture:true});
   window.addEventListener('keydown',e=>{if(villageMapDialog.open){if(!e.repeat&&physicalKey(e)==='n'&&!textInputTarget(e.target)){e.preventDefault();villageMapDialog.close();}return;}if(tournamentBoard.isOpen)return;if(restartDialog.open||$('shurikenPurchase').open||inventoryPopup.open)return;if(phase==='peace-ceremony'){if(!document.getElementById('peaceCeremony').contains(e.target))e.preventDefault();return;}if(phase==='opening'){opening.keydown(e);return;}if(world.storyCamera.active){sceneControls.keydown(e);return;}if(phase==='treatment'){e.preventDefault();if(physicalKey(e)==='escape')stopClinicTreatment();return;}if(['transition','boarding'].includes(phase)){e.preventDefault();return;}if(['duel','combat','loadout'].includes(phase)||textInputTarget(e.target)||e.ctrlKey||e.metaKey||e.altKey)return;if(e.repeat)return;const k=physicalKey(e);if(e.defaultPrevented)return;if(k==='m'&&['explore','atlas'].includes(phase)){e.preventDefault();if(phase==='atlas')closeDialog();else openAtlas();return;}if(k==='n'&&phase==='explore'){e.preventDefault();openVillageMap();return;}if(k==='i'&&['explore','journal'].includes(phase)){e.preventDefault();if(phase==='journal')closeDialog();else openJournal();}if(k==='escape'){e.preventDefault();if(retreatLocked()&&!fieldBattle){toast('Đối thủ đã áp sát · Phải hoàn tất giao chiến');return;}if(['dialog','atlas','journal','progression','equipment','shop','admin'].includes(phase)){const retreat=!!encounter;if(encounter?.guardId)world.dismissGuard(encounter.guardId);encounter=null;if(retreat){world.clearEnemy();cooldown=90;distance=0;}closeDialog();}else menu();}if(k==='b'&&phase==='explore'&&!fieldBattle){e.preventDefault();const i=nearest();if(i)interact(i);}});
-  window.addEventListener('resize',()=>{world.resize();if(phase==='equipment')heroPreview.show($('heroPreview'),equipmentState(save));});window.addEventListener('pagehide',()=>{if(!loading&&phase!=='boarding'&&phase!=='home'&&phase!=='duel')persist();});
+  window.addEventListener('resize',()=>{world.resize();if(!$('equipmentScreen').hidden)heroPreview.show($('heroPreview'),equipmentState(save));});window.addEventListener('pagehide',()=>{if(!loading&&phase!=='boarding'&&phase!=='home'&&phase!=='duel')persist();});
   function update(dt,heroPose=null){
     tickRewards(dt);
     if(phase==='boarding'){

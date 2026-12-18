@@ -553,8 +553,32 @@ body[data-journey=road] #world{cursor:default}
 .draw-pair .winner{font-weight:bold;color:#98f8cd}
 @media(max-width:560px){.draw-board section{grid-template-columns:1fr}}
 @media(max-height:500px){.draw-pair{font-size:12px;padding:4px}.draw-board{gap:7px;margin-top:6px}}
-.road-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.road-list p{grid-column:1/-1;margin:3px;font-size:14px}
+#adventure[data-road-panel]{z-index:19}
+#adventure[data-road-panel] .bag-tabs + div{display:none}
+.bag-tabs{display:flex;gap:6px;min-width:0}
+.bag-tabs button{padding:9px 16px;border:1px solid #dec59955;border-radius:5px;background:#10272d;color:#e8e5d6;font-size:14px;font-weight:600}
+.bag-tabs button[aria-pressed=true]{color:#182c31;background:#ebcb91;border-color:#f4dfb2}
+.bag-tabs button:hover{border-color:#ebcb91}
+@media(max-width:600px),(max-height:500px){
+.bag-tabs{gap:4px}
+.bag-tabs button{font-size:12px;padding:9px 8px}
+#adventure[data-road-panel] .progression-card .atlas-heading{padding:9px 16px}
+#adventure[data-road-panel] #progressionBody{padding-top:0}
+}
+@media(max-height:500px) and (min-width:540px){
+  #adventure[data-road-panel] #shopScreen .shop-items{grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:10px}
+  #adventure #shopScreen .shop-item{display:grid;grid-template-columns:clamp(92px,13vw,130px) minmax(0,1fr);grid-template-rows:1fr auto}
+  #adventure #shopScreen .shop-item-visual{grid-row:1/3;padding:19px 4px;min-height:128px;border:0;border-right:1px solid #9db69818}
+  #adventure #shopScreen .shop-item-icon{width:min(100%,98px);height:auto;aspect-ratio:1}
+  #adventure #shopScreen .shop-item-icon img,#adventure #shopScreen .shop-item-icon svg{max-width:100%;height:auto}
+  #adventure #shopScreen .shop-kind,#adventure #shopScreen .shop-owned{inset:7px 2px auto;text-align:center}
+  #adventure #shopScreen .shop-owned{top:auto;bottom:6px}
+  #adventure #shopScreen .shop-item-info{padding:9px 10px 6px;gap:4px}
+  #adventure #shopScreen .shop-item h3{font-size:14px}
+  #adventure #shopScreen .shop-item p{font-size:11px;line-height:1.35}
+  #adventure #shopScreen .shop-item-footer{margin:0 10px;padding:6px 0;gap:4px}
+  #adventure #shopScreen .shop-item button{min-height:34px;padding:6px 9px}
+}
 .road-card.expanded .road-actions{position:sticky;bottom:-21px;background:#122f37;padding:10px 0}
 .road-actions{margin-top:12px}
 .road-card.choosing .road-actions{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
