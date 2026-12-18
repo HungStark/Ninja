@@ -14,7 +14,7 @@
   await page.evaluate(()=>window.__AN_HOA__.setAIEnabled(false));
   await page.waitForFunction(()=>document.pointerLockElement===document.getElementById('world'));
   assert.equal((await state()).aimLocked,true);
-  const reticle=await page.locator('#reticle').boundingBox();assert.equal(reticle.x+reticle.width/2,720);assert.equal(reticle.y+reticle.height/2,480);
+  assert.equal(await page.locator('#reticle').count(),0);
   const before=await state();
   await page.evaluate(()=>document.getElementById('world').dispatchEvent(new MouseEvent('mousemove',{bubbles:true,movementX:80,movementY:-40})));await advance(.01);
   assert.equal((await state()).position[0],0);assert.ok(Math.abs((await state()).yaw-before.yaw+.2)<1e-8);assert.ok(Math.abs((await state()).pitch-before.pitch-.1)<1e-8);
@@ -44,6 +44,6 @@
   const sequence=await page.evaluate(()=>globalThis.SealGameCore.spells.find(s=>s.id==='fire-volley').sequence);
   for(const key of sequence)await page.keyboard.press(key);await page.keyboard.press('Space');await advance(2.8);assert.ok(Math.abs((await state()).enemyHealth-971.2)<1e-6,'Projectiles follow centered reticle');
   assert.deepEqual(errors,[]);
-  console.log('PASS controls: native pointer lock; centered reticle and hit ray; mouse aims only; left/right click directions independent of screen side; one step per click/hold; movement bounds; pause/resume cancels steps; losing lock pauses; HUD does not dodge.');
+  console.log('PASS controls: native pointer lock; hidden reticle and centered hit ray; mouse aims only; left/right click directions independent of screen side; one step per click/hold; movement bounds; pause/resume cancels steps; losing lock pauses; HUD does not dodge.');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

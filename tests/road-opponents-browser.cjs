@@ -32,12 +32,13 @@ const {chromium}=require('playwright'),{spawn}=require('node:child_process'),ass
         return {enemyAI,enemyMaxHealth,maxSpeed,uses,aiCasts};
       },save);
       console.log('stage',stage,JSON.stringify(result));
+      assert.equal(await page.locator('#reticle').count(),0);
       assert.equal(result.enemyMaxHealth,hp);
       assert.ok(Math.abs(result.enemyAI.baseDamagePercent-damage)<1e-5);
       if(seal)assert.equal(result.enemyAI.sealDelay,seal);
       if(stage<40){
         assert.equal(result.uses,0);
-        assert.ok(result.maxSpeed>5&&result.maxSpeed<=6.00001);
+        assert.ok(result.maxSpeed>2.95&&result.maxSpeed<=3.00001);
         assert.ok(result.aiCasts>0);
       }
     }

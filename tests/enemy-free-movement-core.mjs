@@ -19,7 +19,7 @@ const covered=createEnemyMovement(()=>.75);covered.update(.1,{...options,positio
 const displaced=[0,1.72,7],newBounds=practiceMovementBounds('enemy',.65,displaced);p=bot.update(.1,{position:displaced,bounds:newBounds,moveSpeed:PRACTICE_BOT_MOVE_SPEED});inside(p,newBounds);assert.ok(bot.state().targetPoint[2]>=newBounds.minZ,'after a skill crosses fences, the bot chooses a destination in the current section');
 bot.reset();assert.equal(bot.state().targetPoint,null);assert.deepEqual(bot.state().velocity2d,[0,0]);
 const runner=createEnemyMovement(()=>.75),pace=FIELD_ENEMY_MOVE_SPEED,step=1/60;
-assert.equal(pace,6);
+assert.equal(pace,3);
 let running=[0,1.72,-24],speed=0;
 for(let i=0;i<45;i++){
   running=runner.update(step,{...options,position:running,attacker:[-4,1.72,-10],moveSpeed:pace,smooth:true});inside(running);
@@ -27,7 +27,7 @@ for(let i=0;i<45;i++){
   assert.ok(current<=pace+1e-8&&Math.abs(current-speed)<1,'accelerates and changes course gradually');
   speed=current;
 }
-assert.ok(speed>5,'reaches a running pace');
+assert.ok(speed>pace*.99,'reaches a running pace');
 const fieldRunner=createEnemyMovement(()=>.75);
 let road=[20,1.72,0];
 for(let i=0;i<90;i++){
@@ -35,5 +35,5 @@ for(let i=0;i<90;i++){
   road=fieldRunner.update(step,{position:road,bounds:{key:'field',minX:hero[0]-22,maxX:hero[0]+22,minZ:-22,maxZ:22},moveSpeed:pace,smooth:true,attacker:hero,approach:1.48});
   assert.ok(road[0]>=before[0]&&road[0]-before[0]<=pace*step+1e-8);
 }
-assert.ok(road[0]>27,'moving bounds preserve acceleration across frames');
+assert.ok(road[0]>20+pace*1.3,'moving bounds preserve acceleration across frames');
 console.log('PASS: two-axis patrol, full-width destinations, normalized speed, bounds, control/slow/heavy/terrain, hazard evasion, cover and skill-displaced sections.');
