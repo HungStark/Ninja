@@ -1,4 +1,15 @@
 import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+// NPC and combat actors share the source mesh, each gets an independent rig.
+const sources=new Map();
+export function characterSource(asset){
+  if(!sources.has(asset)){
+    const url=new URL('assets/'+asset,document.baseURI);
+    sources.set(asset,new GLTFLoader().loadAsync(url.href).then(g=>prepareCharacterSource(g.scene)));
+  }
+  return sources.get(asset);
+}
 
 // Source textures are shared across scene instances and survive map changes.
 export function prepareCharacterSource(source){

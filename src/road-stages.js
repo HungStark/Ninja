@@ -94,7 +94,7 @@ export function routeBattle(stage,path,save){
   const crescent=(n>=29&&n<40)||[50,60,110,120,140,150,210,220].includes(n)||n>220;
   const profile=configureOpponent({
     ...base,kind:guardian?'boss':'random',village:region,element,road:true,
-    ...(tournamentStage(n)?{roadTournament:true}:{}),
+    ...(tournamentStage(n)?{roadTournament:true}:rank==='mini'||n===220?{storyIdentity:'road-'+n}:{}),
     name:stage.title,faction:crescent?'crescent':undefined,moveSpeed:ENEMY_MOVE_SPEED,
     ...(!guardian?{balanceId:singlePhase[n]||'ninja:'+role+':'+region}:{}),
     ...(guest?{customSpellIds:guestSpells}:{}),

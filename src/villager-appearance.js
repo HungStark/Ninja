@@ -1,3 +1,5 @@
+import {CHIEF_COATS} from './chief-style.js';
+
 const cultures={
   nameless:{coat:'#75664e',accent:'#a89570',job:'elder',skin:'#bc9475'},
   water:{coat:'#456d78',accent:'#b7b994',job:'boatman',skin:'#b88560'},
@@ -50,7 +52,7 @@ export function villagerAppearance(villageId,person={kind:'chief'},index=0){
   const p={id,village:villageId,job:kind==='chief'?'elder':kind==='mentor'?'sage':kind==='healer'?'healer':kind==='envoy'?'envoy':kind==='leader'?'leader':c.job,
     coat:c.coat,accent:c.accent,skin:c.skin,hair:hairColors[seed%hairColors.length],hairStyle:'short',height:2.85+(seed%6)*.07,width:.91+(seed%4)*.07,
     age:kind==='chief'?'elder':'adult',female:false,beard:null,hat:null,variant:seed%5};
-  if(kind==='chief')Object.assign(p,{hair:'#b8b5a3',hairStyle:seed%2?'bald':'short',beard:villageId==='dark'?null:'short',female:villageId==='dark',hat:villageId==='water'?'conical':villageId==='ice'?'fur':null});
+  if(kind==='chief')Object.assign(p,{chief:true,coat:CHIEF_COATS[villageId],accent:'#f3ece7',hair:'#ddd9d4',hairStyle:'short',beard:'goatee',hat:'conical',height:2.95,width:1});
   if(kind==='healer')Object.assign(p,{coat:'#cecdb4',accent:c.coat});
   if(kind==='mentor')Object.assign(p,{coat:c.coat,accent:c.accent,height:3.18});
   if(kind==='envoy')Object.assign(p,{height:3.13,hairStyle:'bun'});

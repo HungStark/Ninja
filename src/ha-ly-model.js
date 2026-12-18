@@ -1,7 +1,7 @@
-import {prepareCharacterSource} from './character-assets.js';
+import {characterSource} from './character-assets.js';
 import {sunburstMaterial} from './sunburst.js';
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {CHIEF_ASSET,tintChief} from './chief-style.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {characterInkMaterial,addInkOutline} from './ink-outline.js';
 import {createCharacterMotion,REST_ARM_OPEN} from './character-motion.js';
@@ -10,24 +10,24 @@ import {reachResidentHand} from './resident-rig-pose.js';
 const ramp=new T.DataTexture(new Uint8Array([80,80,80,255,154,154,154,255,222,222,222,255,255,255,255,255]),4,1,T.RGBAFormat);
 ramp.minFilter=ramp.magFilter=T.NearestFilter;ramp.generateMipmaps=false;ramp.needsUpdate=true;
 const rotation=(x=0,y=0,z=0)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z));
-const sources=new Map();
 export const LIEN_ID='nameless-resident-war-cemetery';
 export const HA_LY_ASSET='ha-ly-lilac.glb',LIEN_ASSET='me-lien.glb';
 
 export function attachFamilyModel(root,profile,fallback){
-  const lien=profile.id===LIEN_ID,asset=lien?LIEN_ASSET:HA_LY_ASSET;
+  const resident=profile.chief||profile.id===LIEN_ID;
+  const asset=profile.chief?CHIEF_ASSET:resident?LIEN_ASSET:HA_LY_ASSET;
   const ink=characterInkMaterial(.65,'#30272b'),motion=createCharacterMotion();
   let visual=null,bones=null,rest=null,hipsY=0,scale=1,alive=true,storyPose='standing',lastTime=0,lastState=null,bonds=null;
   const apply=(bone,q)=>{if(bone)bone.quaternion.copy(rest.get(bone)).premultiply(q);};
   function arm(i,pitch,spread,flex){const side=i===0?1:-1,upper=bones.arms[i],lower=bones.elbows[i];upper.quaternion.copy(rest.get(upper)).premultiply(rotation(0,0,-side*1.55)).premultiply(rotation(pitch,0,spread));lower.quaternion.copy(rest.get(lower)).multiply(rotation(0,-side*flex,0));}
   function pose(state,time){
     if(!bones)return;
-    const wounded=!lien&&storyPose!=='standing',airborne=!wounded&&state.airborne,breath=Math.sin(time*1.8)*.008,acting=root.userData.storyActing;
+    const wounded=!resident&&storyPose!=='standing',airborne=!wounded&&state.airborne,breath=Math.sin(time*1.8)*.008,acting=root.userData.storyActing;
     visual.traverse(o=>{if(o.isBone&&rest.has(o))o.quaternion.copy(rest.get(o));});
     bones.hips.position.y=hipsY-(wounded?.68:airborne?0:state.gait.drop*bones.legLength*scale)/scale;
     apply(bones.hips,rotation(wounded?.10:airborne?-.04:state.sprintLean));
     apply(bones.spine,rotation(wounded?.16+breath:0));apply(bones.chest,rotation((wounded?.10:0)+breath+(acting?.lean||0)));
-    const focus=lien?root.userData.expression:null;
+    const focus=resident?root.userData.expression:null;
     apply(bones.head,rotation((focus?.lookPitch||0)+(wounded?.13+breath:Math.sin(time*.9)*.012)+(acting?.nod||0),wounded?-.12:(focus?.lookYaw||0)+Math.sin(time*.5)*.025,wounded?-.09:0));
     for(let i=0;i<2;i++){
       const step=state.gait.legs[i],a=state.arms[i],side=i===0?1:-1;
@@ -59,13 +59,9 @@ export function attachFamilyModel(root,profile,fallback){
     visual.traverse(o=>{const d=o.morphTargetDictionary,v=o.morphTargetInfluences;if(!d||!v)return;const blink=time%4.8;for(const [name,value]of [['Trailing',trail],['Fcl_EYE_Close',unconscious?1:blink<.16?Math.sin(blink/.16*Math.PI):wounded?.12:0],['Fcl_BRW_Sorrow',wounded?.45:0],['Fcl_MTH_Small',wounded?.12:0],['Fcl_MTH_A',acting?.mouth||0]])if(d[name]!==undefined)v[d[name]]=value;});
   }
   function update(time,moving,velocity=null,dt=1/60,locomotion={}){lastTime=time;lastState={...motion.update(time,moving,velocity,dt,locomotion.sprinting??(moving&&Math.hypot(velocity?.x||0,velocity?.z||0)>5.1),root.rotation.y,!!locomotion.airborne),airborne:!!locomotion.airborne,verticalSpeed:locomotion.verticalSpeed||0};pose(lastState,time);}
-  if(typeof document!=='undefined'&&!sources.has(asset)){
-    const url=new URL('assets/'+asset,document.baseURI);
-    sources.set(asset,new GLTFLoader().loadAsync(url.href).then(g=>prepareCharacterSource(g.scene)));
-  }
-  const ready=typeof document==='undefined'?Promise.resolve(false):sources.get(asset).then(source=>{
+  const ready=typeof document==='undefined'?Promise.resolve(false):characterSource(asset).then(source=>{
     if(!alive)return false;
-    visual=clone(source);visual.name=lien?'me-lien-rigged-appearance':'ha-ly-rigged-appearance';
+    visual=clone(source);visual.name=profile.chief?'village-chief-glb':resident?'me-lien-rigged-appearance':'ha-ly-rigged-appearance';
     const bounds=new T.Box3().setFromObject(visual);
     scale=2.94/visual.userData.rigHeight;
     visual.scale.setScalar(scale);visual.position.y=-bounds.min.y*scale;
@@ -79,6 +75,7 @@ export function attachFamilyModel(root,profile,fallback){
       triangles+=o.geometry.index.count/3;
       const material=new T.MeshToonMaterial({name:o.userData.name,vertexColors:true,side:T.DoubleSide,gradientMap:ramp,toneMapped:false});
       material.userData=palette.userData;material.onBeforeCompile=palette.onBeforeCompile;
+      if(profile.chief&&o.name==='Mantle')tintChief(material,profile.village);
       o.material=material;
       if(!['Blink','Smile'].includes(o.userData.name))outlines.push(o);
     });
@@ -89,7 +86,7 @@ export function attachFamilyModel(root,profile,fallback){
     bones.legLength=bones.knees[0].position.length()+bones.feet[0].position.length();bones.fingers=[];bones.skirt=[];rest=new Map();visual.traverse(o=>{if(o.isBone){rest.set(o,o.quaternion.clone());if(/_(Index|Middle|Ring|Little)[123]$/.test(o.name))bones.fingers.push(o);if(/Skirt(Front|Side|Back)0_|CoatSkirt(Front|Back)_|CoatSkirtSide1_/.test(o.name))bones.skirt.push(o);}});hipsY=bones.hips.position.y;
     root.add(visual);fallback.visible=false;
     root.userData.characterModel={asset,ready:true,triangles};
-    if(lien){update(lastTime,false,null,0);return true;}
+    if(resident){update(lastTime,false,null,0);return true;}
     const bandage=new T.Mesh(new T.CylinderGeometry(.068,.069,.064,14),new T.MeshToonMaterial({color:'#c9bda2',gradientMap:ramp}));bandage.name='ha-ly-arm-bandage';bandage.visible=false;bandage.rotation.z=-Math.PI/2;bandage.position.x=.09;bones.arms[0].add(bandage);bones.bandage=bandage;
     bonds=new T.Group();bonds.name='ha-ly-wrist-bonds';root.add(bonds);
     const rope=new T.MeshToonMaterial({color:'#86724d',gradientMap:ramp});

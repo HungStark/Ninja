@@ -20,7 +20,7 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
   function setAppearance(encounter=null,worldGuardian=null){
     const next=encounterAppearance(encounter);
     const shared=['creature','monster'].includes(next.kind)&&worldGuardian?.id===next.id?worldGuardian:null;
-    if(!appearance||next.id!==appearance.id||next.kind!==appearance.kind||next.faction!==appearance.faction||shared!==(releaseCreature?creature:null)){
+    if(!appearance||next.id!==appearance.id||next.storyIdentity!==appearance.storyIdentity||next.kind!==appearance.kind||next.faction!==appearance.faction||next.guardianForm!==appearance.guardianForm||shared!==(releaseCreature?creature:null)){
       if(guardianAura){group.remove(guardianAura.root);guardianAura.dispose();guardianAura=null;}
       if(leader){group.remove(leader.root);leader=null;}
       if(ninja){group.remove(ninja.root);ninja.dispose();ninja=null;}
@@ -28,8 +28,9 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
       if(shared){creature=shared;releaseCreature=shared.borrow(group);}
       else if(next.kind==='monster'){creature=createRoadMonster(next.type,next.element);group.add(creature.root);}
       else if(next.kind==='creature'){creature=createEncounterCreature(next.id);group.add(creature.root);}
-      else if(next.crescentModel){
-        if(leaderModel?.root.name!==next.crescentModel)leaderModel=createHero({crescentModel:next.crescentModel});
+      else if(next.crescentModel||next.chiefVillage){
+        const modelName=next.chiefVillage?'chief-'+next.chiefVillage:next.crescentModel;
+        if(leaderModel?.root.name!==modelName)leaderModel=createHero({crescentModel:next.crescentModel,chiefVillage:next.chiefVillage});
         leader=leaderModel;
         leader.resetCombat();castingLast=false;lastSealPose=-1;group.add(leader.root);
       }
@@ -47,6 +48,13 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
       }
     }
     appearance=next;group.userData.appearance={...next,model:leader?.root.name||ninja?.root.name||creature?.root.name||'guardian',ninja:ninja?{...ninja.root.userData.ninja}:null};group.userData.height=leader?2.94:creature?.height||ninja?.height||3.01;
+    // The loaded model publishes its uniform after setAppearance, also in natural combat.
+    if(ninja&&!ninja.modelReady){
+      const actor=ninja;
+      actor.ready.then(loaded=>{
+        if(loaded&&actor===ninja)group.userData.appearance.ninja={...actor.root.userData.ninja};
+      });
+    }
     rig.root.visible=!leader&&!creature&&!naturalCombat;for(const s of sleeves)s.upper.visible=s.lower.visible=!leader&&!creature&&!naturalCombat;
   }
   const aura=new T.Mesh(new T.TorusGeometry(.47,.024,8,64),new T.MeshBasicMaterial({color:'#ffc783',transparent:true,opacity:.7,blending:T.AdditiveBlending,depthWrite:false}));aura.position.set(0,1.85,.8);group.add(aura);
@@ -77,7 +85,7 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
       const seal=naturalMotion.update(dt,{pose,ready:pose>=0,reducedMotion});
       if(!melee&&seal?.hands&&ninja.bones)for(let i=0;i<2;i++){const side=i===0?1:-1;reachResidentHand(ninja.root,ninja.bones.arms[i],ninja.bones.elbows[i],ninja.bones.hands[i],seal.hands[i],side,[side*.8,1.65,.25]);}
       ninja.meleePose(fighter.hp>0?melee:null);
-    }else if(skinned){ninja.syncCombatHands(rig.hands);for(const s of sleeves)s.upper.visible=s.lower.visible=false;group.userData.appearance.ninja={...ninja.root.userData.ninja};}
+    }else if(skinned){ninja.syncCombatHands(rig.hands);for(const s of sleeves)s.upper.visible=s.lower.visible=false;}
     else if(ninja)for(let i=0;i<sleeves.length;i++){
       const s=sleeves[i],index=1-i,wrist=group.worldToLocal(rig.hands[i].wrapper.getWorldPosition(new T.Vector3())),shoulder=group.worldToLocal(ninja.arms[index].pivot.getWorldPosition(new T.Vector3())),elbow=shoulder.clone().add(new T.Vector3(-s.side*.08,-.4,.32));segment(s.upper,shoulder,elbow);segment(s.lower,elbow,wrist);
       const shoulderArmor=ninja.shoulderGuards[index],bracer=ninja.bracers[index];shoulderArmor.position.copy(ninja.root.worldToLocal(group.localToWorld(shoulder.clone())));shoulderArmor.quaternion.setFromUnitVectors(down,elbow.clone().sub(shoulder).normalize());bracer.position.copy(ninja.root.worldToLocal(group.localToWorld(elbow.clone())));bracer.quaternion.setFromUnitVectors(down,wrist.clone().sub(elbow).normalize());

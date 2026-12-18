@@ -9,9 +9,11 @@ import {prunePortraitFiles} from './prune-portrait-files.mjs';
 
 const out='assets/portraits',allPresets=portraitPresets(),eldersOnly=process.argv.includes('--elders'),heroOnly=process.argv.includes('--hero'),missingOnly=process.argv.includes('--missing'),crescentOnly=process.argv.includes('--crescent'),guardiansOnly=process.argv.includes('--guardians');
 const familyOnly=process.argv.includes('--family');
-const presets=familyOnly?allPresets.filter(([key])=>key.startsWith('ha-ly/')||key==='npc/nameless/nameless-resident-war-cemetery'):guardiansOnly?allPresets.filter(([,spec])=>spec.kind==='guardian'):crescentOnly?allPresets.filter(([,spec])=>spec.profile?.faction==='crescent'):missingOnly?allPresets.filter(([key])=>!PORTRAIT_IMAGES[key]):heroOnly?allPresets.filter(([,spec])=>spec.kind==='hero'):eldersOnly?allPresets.filter(([,spec])=>spec.kind==='villager'&&spec.profile.age==='elder'):allPresets;
+const chiefsOnly=process.argv.includes('--chiefs');
+const ninjasOnly=process.argv.includes('--ninjas');
+const presets=ninjasOnly?allPresets.filter(([,spec])=>spec.kind==='ninja'&&spec.profile.id!=='ha-ly'):chiefsOnly?allPresets.filter(([,spec])=>spec.profile?.chief):familyOnly?allPresets.filter(([key])=>key.startsWith('ha-ly/')||key==='npc/nameless/nameless-resident-war-cemetery'):guardiansOnly?allPresets.filter(([,spec])=>spec.kind==='guardian'):crescentOnly?allPresets.filter(([,spec])=>spec.profile?.faction==='crescent'):missingOnly?allPresets.filter(([key])=>!PORTRAIT_IMAGES[key]):heroOnly?allPresets.filter(([,spec])=>spec.kind==='hero'):eldersOnly?allPresets.filter(([,spec])=>spec.kind==='villager'&&spec.profile.age==='elder'):allPresets;
 const validKeys=new Set(allPresets.map(([key])=>key));
-const images=familyOnly||eldersOnly||heroOnly||missingOnly||crescentOnly||guardiansOnly?Object.fromEntries(Object.entries(PORTRAIT_IMAGES).filter(([key])=>validKeys.has(key))):{},server=spawn(process.execPath,['server.cjs'],{env:{...process.env,PORT:'4331'},windowsHide:true,stdio:['ignore','pipe','pipe']});let browser;
+const images=ninjasOnly||chiefsOnly||familyOnly||eldersOnly||heroOnly||missingOnly||crescentOnly||guardiansOnly?Object.fromEntries(Object.entries(PORTRAIT_IMAGES).filter(([key])=>validKeys.has(key))):{},server=spawn(process.execPath,['server.cjs'],{env:{...process.env,PORT:'4331'},windowsHide:true,stdio:['ignore','pipe','pipe']});let browser;
 await fs.mkdir(out,{recursive:true});
 try{
   await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);});

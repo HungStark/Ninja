@@ -4,17 +4,19 @@ import {attachFamilyModel,HA_LY_ASSET} from './ha-ly-model.js';
 import {createVillager} from './villager.js';
 import {villagerAppearance} from './villager-appearance.js';
 import {attachVillageNinja} from './village-ninja-model.js';
-import {VILLAGE_NINJA_STYLES,CRESCENT_NINJA_STYLE} from './village-ninja-style.js';
+import {ninjaUniform} from './village-ninja-style.js';
 import {crescentEmblem} from './island-occupation.js';
 import {SWORD_SWINGS,smooth} from './sword-combo.js';
 import {createSwordVisual,sampleSwordPose} from './sword-visual.js';
 
 export function ninjaProfile(look){
   const village=look.village||'nameless',seed=Array.from(look.id||'duel').reduce((s,c)=>(s*31+c.charCodeAt(0))>>>0,13),base=villagerAppearance(village,{kind:'ninja',id:look.id||'duel'});
-  const faction=look.faction||(look.id?.startsWith('crescent-')?'crescent':undefined),villageStyle=VILLAGE_NINJA_STYLES[village]||VILLAGE_NINJA_STYLES.nameless,style=faction==='crescent'?{...villageStyle,...CRESCENT_NINJA_STYLE}:villageStyle;
-  return {...base,id:look.id||'duel',faction,job:'ninja',age:'adult',female:look.female===true,beard:null,hat:null,fur:false,shawl:false,skin:look.skin||style.skin,uniformColor:style.coat,accent:style.accent,
+  const faction=look.faction||(look.id?.startsWith('crescent-')?'crescent':undefined);
+  const style=ninjaUniform({village,faction,id:look.id});
+  const storyIdentity=look.storyIdentity||(/^(plot-|quest-|sidequest-|field-runner|crescent-infiltrator|village-event-)/.test(look.id)?look.id:undefined);
+  return {...base,id:look.id||'village-guard-'+village,storyIdentity,faction,job:'ninja',age:'adult',female:look.female===true,beard:null,hat:null,fur:false,shawl:false,skin:look.skin||style.skin,uniformColor:style.coat,accent:style.accent,
     coat:faction==='crescent'?style.coat:look.coat||'#33495f',hair:look.hair||'#252833',hairStyle:look.hairStyle||(look.female?'ponytail':seed%3===0?'ponytail':'short'),
-    height:look.female?2.9:2.96+(seed%4)*.065,width:look.female?.85:.94+(seed%3)*.06,hood:!look.female&&look.kind==='ninja'&&look.id.startsWith('random-')&&seed%3!==0,variant:seed%6};
+    height:look.female?2.9:2.96+(seed%4)*.065,width:look.female?.85:.94+(seed%3)*.06,hood:!look.female&&look.kind==='ninja'&&look.id?.startsWith('random-')&&seed%3!==0,variant:seed%6};
 }
 
 // Browser characters start with control joints only, then attach the current rig.

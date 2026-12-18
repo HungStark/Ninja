@@ -2,6 +2,7 @@ import {REGIONS} from './adventure-world.js';
 import {PLOT} from './campaign-plot.js';
 import {currentVillageEvent,HA_LY,HA_LY_MOTHER} from './village-events.js';
 import {villagerAppearance} from './villager-appearance.js';
+import {guideNinja} from './story-ninjas.js';
 import {ninjaProfile} from './ninja.js';
 import {encounterAppearance} from './encounter-appearance.js';
 import {companionSacrificed} from './phoenix-blessing.js';
@@ -21,8 +22,10 @@ export function campaignSpeakers(save,id=save.village){
   const lotusKeeper=REGIONS.fire.npcs.find(p=>p.id==='fire-resident-summit-lotus');
   let guide=person('story-guide-'+id,PLOT.villages[id]?.speaker||'Người làm chứng',id,'lore',
     id==='wood'?{female:true,job:'healer',hairStyle:'bun'}:id==='ice'?{female:true,hairStyle:'braid'}:id==='dark'?{female:true,hairStyle:'long',hat:'hood'}:{});
+  const uniform=guideNinja(id);
+  if(uniform)guide=ninja(uniform.id,guide.name,id,uniform);
   if(id==='earth')guide={...guide,appearance:villagerAppearance(id,REGIONS.earth.npcs.find(p=>p.id==='earth-son'))};
-  if(id==='nameless')guide={...HA_LY,appearance:ninjaProfile(HA_LY),sceneCharacter:true};
+  if(id==='nameless'||id==='fire')guide={...HA_LY,appearance:ninjaProfile(HA_LY),sceneCharacter:true};
   const commanderLook=encounterAppearance(event?.storyBoss?{kind:'boss',village:family,storyBattle:event.battle}:{kind:'village-event',village:id,element:id});
   const traitorFamily=event?.guardianVillage||'ice';
   return {

@@ -1,3 +1,4 @@
+import {CHIEF_COATS} from './chief-style.js';
 import {GUARDIAN_FORMS} from './guardian-beasts.js';
 import * as T from 'three';
 import {sculptedSurface} from './fantasy-scenery.js';
@@ -27,8 +28,11 @@ export function encounterAppearance(encounter){
     const [village,model,hair]=crescentCommand[encounter.storyBattle];
     return {kind:'ninja',id:model,crescentModel:model,faction:'crescent',village,coat:'#32303c',hair,name:encounter.name,guardianForm:encounter.guardianForm||'human'};
   }
+  if(encounter.kind==='boss'&&!encounter.storyBoss&&!encounter.beastOnly&&['water','fire','lightning','dark'].includes(id)){
+    return {kind:'ninja',id:'guardian-'+id+'-'+(encounter.guardianForm||'human'),chiefVillage:id,village:id,coat:CHIEF_COATS[id],hair:'#ddd9d4',name:encounter.name,guardianForm:encounter.guardianForm||'human'};
+  }
   if(encounter.kind==='boss')return {kind:'ninja',id:'guardian-'+id+'-'+(encounter.guardianForm||'human'),faction:encounter.faction,village:id,coat:v.color,hair:'#252833',name:encounter.name,guardianForm:encounter.guardianForm||'human'};
-  return {kind:'ninja',id:encounter.kind+'-'+id,faction:encounter.faction,village:id,coat:v.color,hair:encounter.kind==='quest'&&id==='ice'?'#d0dfdf':encounter.kind==='quest'&&id==='light'?'#d4c59e':'#252833',name:encounter.name};
+  return {kind:'ninja',id:encounter.kind+'-'+id,storyIdentity:encounter.storyIdentity,faction:encounter.faction,village:id,coat:v.color,hair:encounter.kind==='quest'&&id==='ice'?'#d0dfdf':encounter.kind==='quest'&&id==='light'?'#d4c59e':'#252833',name:encounter.name};
 }
 
 // Both exploration and combat build their guardians from the same silhouette.

@@ -1,13 +1,11 @@
-import {prepareCharacterSource} from './character-assets.js';
+import {characterSource} from './character-assets.js';
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {characterInkMaterial,addInkOutline} from './ink-outline.js';
 import {createCharacterMotion,REST_ARM_OPEN} from './character-motion.js';
 import {reachResidentHand} from './resident-rig-pose.js';
 import {applyVillageNinjaStyle} from './village-ninja-style.js';
 
-let sourcePromise;
 const rotation=(x=0,y=0,z=0)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z));
 
 export function attachVillageNinja(root,profile,fallback){
@@ -16,9 +14,7 @@ export function attachVillageNinja(root,profile,fallback){
   const boneNames={hips:'J_Bip_C_Hips',spine:'J_Bip_C_Spine',chest:'J_Bip_C_Chest',head:'J_Bip_C_Head'};
   const handsVisible=()=>{if(visual)visual.traverse(o=>{
     if(!o.isMesh||o.userData.inkOutline)return;
-    if(o.name.startsWith('NinjaCombat'))o.visible=combat;
-    else if(o.name.startsWith('NinjaNativeHand_')||/wrist.*tie/i.test(o.name))o.visible=!combat;
-    else if(/tops|body_00_skin/i.test(o.material?.name||''))o.visible=!combat;
+    if(o.name.startsWith('NinjaNativeHand_'))o.visible=!combat;
   });};
   const apply=(bone,q)=>{if(bone)bone.quaternion.copy(rest.get(bone)).premultiply(q);};
   function arm(i,pitch,spread,flex,clearance=0){
@@ -45,15 +41,15 @@ export function attachVillageNinja(root,profile,fallback){
     const speed=velocity?Math.hypot(velocity.x,velocity.z):4.6;
     lastState=motion.update(time,moving,velocity,dt,moving&&speed>5.1,root.rotation.y);lastTime=time;pose(lastState,time);
   }
-  const ready=typeof document==='undefined'?Promise.resolve(false):(sourcePromise??=new GLTFLoader().loadAsync(new URL('assets/village-ninja.glb',document.baseURI).href).then(g=>prepareCharacterSource(g.scene))).then(source=>{
+  const ready=typeof document==='undefined'?Promise.resolve(false):characterSource('village-ninja.glb').then(source=>{
     if(!alive)return false;
     visual=clone(source);applyVillageNinjaStyle(visual,profile);visual.name='village-ninja-glb';
-    scale=3/1.79;visual.scale.setScalar(scale);root.add(visual);fallback.visible=false;
+    scale=2.94/visual.userData.rigHeight;visual.scale.setScalar(scale);root.add(visual);fallback.visible=false;
     bones={};for(const [key,name]of Object.entries(boneNames))bones[key]=visual.getObjectByName(name);
     for(const [key,part]of Object.entries({arms:'UpperArm',elbows:'LowerArm',hands:'Hand',legs:'UpperLeg',knees:'LowerLeg',feet:'Foot'}))bones[key]=['L','R'].map(s=>visual.getObjectByName('J_Bip_'+s+'_'+part));
     bones.legLength=bones.knees[0].position.length()+bones.feet[0].position.length();
     rest=new Map();visual.traverse(o=>{if(o.isBone)rest.set(o,o.quaternion.clone());});hipsY=bones.hips.position.y;
-    const surfaces=[];visual.traverse(o=>{if(o.isMesh&&!/eye|facemouth|facebrow|badge/i.test(o.material?.name||''))surfaces.push(o);});for(const mesh of surfaces)addInkOutline(mesh,ink);
+    const surfaces=[];visual.traverse(o=>{if(o.isMesh&&!/blink|badge/i.test(o.material?.name||''))surfaces.push(o);});for(const mesh of surfaces)addInkOutline(mesh,ink);
     handsVisible();root.userData.ninja={...root.userData.ninja,asset:'village-ninja.glb',modelReady:true,...visual.userData.villageStyle};
     if(!lastState)lastState=motion.update(0,false,null,0,false,root.rotation.y);pose(lastState,lastTime);
     return true;
@@ -92,5 +88,5 @@ export function attachVillageNinja(root,profile,fallback){
     }
     return true;
   }
-  return {ready,update,combatPose,swordPose,syncCombatHands,setCombatMode(value){combat=value;handsVisible();},setInkViewport(w,h){ink.uniforms.viewport.value.set(w,h);},get loaded(){return !!visual;},get model(){return visual;},get bones(){return bones;},state:()=>lastState,dispose(){alive=false;if(!visual){ink.dispose();return;}visual.removeFromParent();const gs=new Set(),ms=new Set(),skeletons=new Set();visual.traverse(o=>{if(o.skeleton)skeletons.add(o.skeleton);if(o.geometry)gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])ms.add(m);});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());skeletons.forEach(s=>s.dispose());visual=null;ink.dispose();}};
+  return {ready,update,combatPose,swordPose,syncCombatHands,setCombatMode(value){combat=value;handsVisible();},setInkViewport(w,h){ink.uniforms.viewport.value.set(w,h);},get loaded(){return !!visual;},get model(){return visual;},get bones(){return bones;},state:()=>lastState,dispose(){alive=false;if(!visual){ink.dispose();return;}visual.removeFromParent();const gs=new Set(),ms=new Set(),skeletons=new Set();visual.traverse(o=>{if(o.skeleton)skeletons.add(o.skeleton);if(o.userData.privateGeometry)gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])ms.add(m);});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());skeletons.forEach(s=>s.dispose());visual=null;ink.dispose();}};
 }

@@ -1,5 +1,6 @@
 import {createWindBlade} from './wind-blade.js';
-import {prepareCharacterSource,trackCharacterLoad} from './character-assets.js';
+import {CHIEF_ASSET,tintChief} from './chief-style.js';
+import {characterSource,prepareCharacterSource,trackCharacterLoad} from './character-assets.js';
 import * as T from 'three';
 import {sunburstMaterial,installForge} from './sunburst.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -36,8 +37,8 @@ async function loadCrescentModel(id){
 }
 function loadHeroModel(){return heroModelPromise??=new GLTFLoader().loadAsync(new URL('assets/hero-sunburst.glb',document.baseURI).href).then(gltf=>{installForge(gltf.scenes[1]);return prepareCharacterSource(gltf.scene);});}
 
-export function createHero({outlineWidth=1.15,crescentModel=null,procedural=typeof document==='undefined'}={}){
-  const root=new T.Group(),body=new T.Group();root.name=crescentModel||'crimson-masked-hero';root.add(body);root.userData.proceduralCharacter=procedural;
+export function createHero({outlineWidth=1.15,crescentModel=null,chiefVillage=null,procedural=typeof document==='undefined'}={}){
+  const root=new T.Group(),body=new T.Group();root.name=chiefVillage?'chief-'+chiefVillage:crescentModel||'crimson-masked-hero';root.add(body);root.userData.proceduralCharacter=procedural;
   const ink=characterInkMaterial(outlineWidth,'#302b30');
   ink.visible=!procedural;
   function outlineMeshes(group){const meshes=[];group.traverse(o=>{if(o.isMesh&&!o.userData.inkOutline&&!o.userData.hasInkOutline&&!/eye|facemouth|facebrow/i.test(Array.isArray(o.material)?o.material.map(m=>m.name).join(' '):o.material?.name||''))meshes.push(o);});for(const o of meshes)addInkOutline(o,ink);}
@@ -168,11 +169,14 @@ export function createHero({outlineWidth=1.15,crescentModel=null,procedural=type
   }
   function addAvatar(){
     if(procedural||typeof document==='undefined'||document.baseURI==='about:blank')return;
-    return (crescentModel?loadCrescentModel(crescentModel):loadHeroModel().then(cloneSkeleton)).then(visual=>{
+    return (chiefVillage?characterSource(CHIEF_ASSET).then(cloneSkeleton):crescentModel?loadCrescentModel(crescentModel):loadHeroModel().then(cloneSkeleton)).then(visual=>{
       const suit=sunburstMaterial('Suit'),palette=sunburstMaterial('Sunburst'),skinHands=sunburstMaterial('Hands');
       visual.traverse(o=>{
         if(!o.isMesh)return;
         o.castShadow=o.receiveShadow=true;
+        if(chiefVillage&&o.name==='Mantle'){
+          o.material=sunburstMaterial('Mantle');tintChief(o.material,chiefVillage);return;
+        }
         o.material=o.name==='Suit'?suit:o.name==='Hands'?skinHands:o.name==='Blink'?new T.MeshBasicMaterial({name:'Eyes',side:T.DoubleSide,vertexColors:true,toneMapped:false}):palette;
       });
       const faceBone=visual.getObjectByName('J_Bip_C_Head');
@@ -185,7 +189,7 @@ export function createHero({outlineWidth=1.15,crescentModel=null,procedural=type
       const scale=2.94/(visual.userData.rigHeight||size.y);visual.scale.setScalar(scale);visual.position.y=-bounds.min.y*scale;
       // Resting eye line of the Sunburst model. Breathing and attack poses stay out of the camera.
       root.userData.eyeHeight=(1.639-bounds.min.y)*scale;
-      visual.name=crescentModel?crescentModel+'-glb':'hero-ninja-glb';
+      visual.name=chiefVillage?'village-chief-glb':crescentModel?crescentModel+'-glb':'hero-ninja-glb';
       const bones={hips:visual.getObjectByName('J_Bip_C_Hips'),spine:visual.getObjectByName('J_Bip_C_Spine'),chest:visual.getObjectByName('J_Bip_C_Chest'),
         arms:['J_Bip_L_UpperArm','J_Bip_R_UpperArm'].map(n=>visual.getObjectByName(n)),elbows:['J_Bip_L_LowerArm','J_Bip_R_LowerArm'].map(n=>visual.getObjectByName(n)),hands:['J_Bip_L_Hand','J_Bip_R_Hand'].map(n=>visual.getObjectByName(n)),
         legs:['J_Bip_L_UpperLeg','J_Bip_R_UpperLeg'].map(n=>visual.getObjectByName(n)),knees:['J_Bip_L_LowerLeg','J_Bip_R_LowerLeg'].map(n=>visual.getObjectByName(n)),feet:['J_Bip_L_Foot','J_Bip_R_Foot'].map(n=>visual.getObjectByName(n))};
@@ -196,7 +200,7 @@ export function createHero({outlineWidth=1.15,crescentModel=null,procedural=type
         [1,2,3].map(j=>bind(visual.getObjectByName('J_Bip_'+side+'_'+name+j)))));
       visual.traverse(o=>{if(o.morphTargetDictionary?.Fcl_EYE_Close!==undefined)eyeMeshes.push(o);if(o.morphTargetDictionary?.MapleFlutter!==undefined)clothMeshes.push(o);});setEyeOpening(eyeOpening);
       root.add(visual);body.visible=false;root.userData.referenceAppearance=true;outlineMeshes(visual);
-      if(crescentModel)return true;
+      if(chiefVillage||crescentModel)return true;
       // Capture the bind pose before rotating either arm. Equipment is authored
       // in standing coordinates with its local -Y pointing down the limb.
       root.updateMatrixWorld(true);
@@ -228,7 +232,7 @@ export function createHero({outlineWidth=1.15,crescentModel=null,procedural=type
       gearKey='';setEquipment(lastEquipmentState);return true;
     }).catch(error=>{console.warn('Could not load hero GLB:',error);return false;});
   }
-  setEquipment();const ready=trackCharacterLoad(root,procedural?'procedural':!crescentModel?'hero-sunburst.glb':crescentModel==='crescent-leader'?'crescent-leader.glb':'crescent-officers.glb',(addAvatar()||Promise.resolve(procedural)).then(loaded=>{if(loaded)update(0,false,null,0);return loaded;})),motion=createCharacterMotion();let stride=0,localX=0,localZ=0,sprintBlend=0,airborne=false,airVerticalSpeed=0;
+  setEquipment();const ready=trackCharacterLoad(root,procedural?'procedural':chiefVillage?CHIEF_ASSET:!crescentModel?'hero-sunburst.glb':crescentModel==='crescent-leader'?'crescent-leader.glb':'crescent-officers.glb',(addAvatar()||Promise.resolve(procedural)).then(loaded=>{if(loaded)update(0,false,null,0);return loaded;})),motion=createCharacterMotion();let stride=0,localX=0,localZ=0,sprintBlend=0,airborne=false,airVerticalSpeed=0;
   function setAirborne(value,verticalSpeed=0){airborne=!!value;airVerticalSpeed=verticalSpeed||0;}
   function avatarArm(i,pitch,spread,flex,clearance=0){
     const entry=avatarPose?.arms[i];if(!entry)return;

@@ -1,6 +1,7 @@
 import {WOOD_SACRED_TREE} from './sacred-tree.js';
 import {waterFootprintDry,nearestDryWaterPoint} from './water-network.js';
 import * as T from 'three';
+import {createHero} from './hero.js';
 import {createNinja} from './ninja.js';
 import {createVillager} from './villager.js';
 import {villagerAppearance} from './villager-appearance.js';
@@ -9,7 +10,7 @@ import {createFirePrison} from './fire-prison.js';
 import {createCompanionFollow,FOLLOW_GAP} from './companion-follow.js';
 import {carryingCompanion} from './companion-health.js';
 import {companionPresent} from './campaign-plot.js';
-import {islandOccupied,beastRescued,crescentEmblem} from './island-occupation.js';
+import {islandOccupied,beastRescued} from './island-occupation.js';
 import {planVillageCivic} from './village-civic.js';
 import {buildGuardianBeast} from './guardian-beasts.js';
 import {createAdventureCreature} from './encounter-appearance.js';
@@ -86,8 +87,7 @@ export function createVillageStoryActors({scene,hero,blocked,floor,canFollow=p=>
     }else{
       // An absent companion must stay absent after the sacrifice branch.
       if(speaker.id===HA_LY.id)return;
-      const model=p.job==='ninja'?createNinja(p):createVillager({...p,activity:null,memorialOffering:false});actorRoot=model.root;actorRoot.name=name||'story-character-'+speaker.id;actorRoot.position.set(point.x,point.y,point.z);actorRoot.rotation.y=Math.atan2(hero.root.position.x-point.x,hero.root.position.z-point.z);root.add(actorRoot);
-      if(speaker.faction==='crescent')crescentEmblem(actorRoot);
+      const model=p.crescentModel?createHero({crescentModel:p.crescentModel}):p.job==='ninja'?createNinja(p):createVillager({...p,activity:null,memorialOffering:false});actorRoot=model.root;actorRoot.name=name||'story-character-'+speaker.id;actorRoot.position.set(point.x,point.y,point.z);actorRoot.rotation.y=Math.atan2(hero.root.position.x-point.x,hero.root.position.z-point.z);root.add(actorRoot);
       if(speaker.portraitPose==='wounded')model.setStoryPose?.('wounded');
       (dialogue?dialogueModels:stationary).push(model);model.ready?.then(invalidate).catch(()=>{});
     }

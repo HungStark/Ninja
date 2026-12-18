@@ -6,6 +6,7 @@ import {equipmentState} from './equipment.js';
 import {createVillager} from './villager.js';
 import {villagerAppearance} from './villager-appearance.js';
 import {STAGES,routeBattle} from './road-stages.js';
+import {roadNinja} from './story-ninjas.js';
 import {createNinja} from './ninja.js';
 import {LIEN_ID} from './ha-ly-model.js';
 import {HA_LY} from './village-events.js';
@@ -283,7 +284,7 @@ export function createRoadScene(roadVillage){
     }
     flush();
     beast=false;
-    const allySpeaking=withAlly&&[115,221,261,271,279].includes(n);
+    const allySpeaking=withAlly&&[61,81,95,115,129,145,181,219,221,251,261,271,279].includes(n);
     if(n===250&&s.bosses.light){
       // The freed villagers come out once the occupation banners fall.
       for(const side of [-1,1]){
@@ -298,15 +299,22 @@ export function createRoadScene(roadVillage){
       const enemy=kind==='fight'?routeBattle(stage,currentPath(s),s):null;
       beast=!!enemy?.beastOnly;
       const foe=enemy?encounterAppearance(beast?{...enemy,guardianForm:'beast'}:enemy):null;
-      const role=stage.actor||stage.rank;
-      const key=foe?foe.id+(foe.faction||''):stage.village+role+(role==='speaker'?n:'');
+      const role=[69,99,151,249].includes(n)?'chief':stage.actor||stage.rank;
+      const guest=roadNinja(stage);
+      const key=foe?foe.id+(foe.faction||'')+(foe.storyIdentity||''):guest?.id||stage.village+role+(role==='speaker'?n:'');
       if(!people.has(key)){
         const profile=villagerAppearance(stage.village,{kind:['chief','boss'].includes(role)?'chief':'lore',id:role==='mother'?LIEN_ID:'road-'+role});
         if(role==='mother')Object.assign(profile,{female:true,hairStyle:'long',hair:'#af293e',coat:'#405747',job:'mourner'});
         if(role==='nurse')Object.assign(profile,{female:true,hairStyle:'bun',job:'healer'});
         if([41,51,85,161,181,191,201,211].includes(n))profile.female=true;
         if(n===41||n===85)Object.assign(profile,{age:'elder',hair:'#d5c1a8',job:'elder',hairStyle:'bun'});
-        people.set(key,beast?createEncounterCreature(enemy.village):n===51?createNinja(HA_LY):foe?.crescentModel?createHero({crescentModel:foe.crescentModel}):foe?createNinja(foe):createVillager(profile,{procedural:role==='speaker'}));
+        let model;
+        if(beast)model=createEncounterCreature(enemy.village);
+        else if(n===51)model=createNinja(HA_LY);
+        else if(foe?.crescentModel||foe?.chiefVillage)model=createHero({crescentModel:foe.crescentModel,chiefVillage:foe.chiefVillage});
+        else if(foe||guest)model=createNinja(foe||guest);
+        else model=createVillager(profile,{procedural:role==='speaker'});
+        people.set(key,model);
       }
       actor=people.get(key);event.add(actor.root);actor.root.position.set(0,0,foe?spawn.z:2.6);
       if(!beast)actor.root.scale.setScalar(foe?1:.83);
