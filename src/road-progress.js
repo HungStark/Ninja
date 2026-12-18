@@ -2,9 +2,10 @@ import {newJourney} from './adventure-data.js';
 import {flaskState,grantFlask,refillFlask} from './healing-flask.js';
 import {syncCompanionGrowth} from './companion-health.js';
 import {gainExperience,learnFromBook,addBooks,SKILL_LEVELS} from './progression.js';
-import {shopStock,ownsBook,ammoCount,bagById} from './equipment.js';
+import {awardTournamentEquipment,shopStock,ownsBook,ammoCount,bagById} from './equipment.js';
 import {PLAYER_Z,ENEMY_Z} from './road-layout.js';
-import {STAGES,tr} from './road-stages.js';
+import {pendingTournamentMatch,registerTournament,resolveTournamentMatch,readTournament} from './wood-tournament.js';
+import {STAGES,tournamentStage,tr} from './road-stages.js';
 
 export const ROAD_KEY='cuu-an-road-v1';
 export function newRoad(name){
@@ -17,10 +18,37 @@ export function readRoad(storage){
     const s=JSON.parse(storage.getItem(ROAD_KEY));
     if(Number.isInteger(s?.road?.n)&&STAGES[s.road.n-1]&&Array.isArray(s.road.cleared)&&s.hero?.name&&s.equipment&&s.progression){
       if(s.road.done&&s.road.n<STAGES.length)delete s.road.done;
+      if(tournamentStage(s.road.n)){
+        s.arena=readTournament(s.arena);
+        // Old fixed encounters have no draw to resume. Preserve any uncollected drop.
+        if(s.arena.status==='idle'&&(s.road.n>171||s.road.cleared.includes(171))&&!s.road.cleared.includes(180)){
+          collectDrop(s);
+          rewindDraw(s,171);
+          delete s.road.paths[173];
+        }
+      }
       return s;
     }
   }catch{}
   return null;
+}
+function rewindDraw(s,n){
+  const r=s.road;
+  r.n=n;
+  r.checkpoint=n===171&&s.arena.status==='idle'?170:n;
+  r.cleared=r.cleared.filter(i=>i<n||!tournamentStage(i));
+  r.rested=r.rested.filter(i=>!tournamentStage(i));
+  delete r.trail;
+}
+function recordMatch(s,won,random){
+  const m=pendingTournamentMatch(s.arena);
+  if(!m)return false;
+  return resolveTournamentMatch(s,{tournamentRun:s.arena.run,tournamentMatch:m.id},won,random);
+}
+export function skipTournament(s){
+  if(s.road.n!==171||s.arena.status!=='eliminated')return false;
+  s.road.n=s.road.checkpoint=181;
+  return true;
 }
 export function currentPath(s){
   const r=s.road;
@@ -122,13 +150,24 @@ export function resolveStage(s,choice,random=Math.random,position={}){
     s.story.starter='fire-volley';s.equipment.ammo.iron=10;
   }
   if(n===51)s.story.companion.recruited=true;
-  if(n===171)s.story.companion.phase='separated';
+  if(n===171){
+    if(s.arena.status!=='active')registerTournament(s,random);
+    s.story.companion.phase='separated';
+    r.checkpoint=171;
+  }
+  if(n===180){
+    if(s.arena.status!=='champion')return tr('drawOut');
+    if(awardTournamentEquipment(s))notes.push(tr('drawAwarded'));
+  }
   if(n===181)s.story.companion.phase='with-party';
   if(n===279)s.story.phoenixRevealed=true;
   if(n===280)s.story.ending=s.story.companion.sacrificed?'bad':'true';
   if(rank){
     const [base,xp]=rewards[rank],gold=currentPath(s)===1?Math.ceil(base*1.5):base;
-    s.xp+=xp;s.wins++;
+    if(tournamentStage(n)){
+      if(!recordMatch(s,true,random))throw Error('Missing tournament match');
+    }else s.wins++;
+    s.xp+=xp;
     gainExperience(s.progression,n<=10?stage.element:stage.village,xp);
     r.mana=Math.min(1,r.mana+.3);
     const items=[{kind:'coins',count:gold}];
@@ -159,8 +198,14 @@ export function nextStage(s){
   if(!s.visited.includes(s.village))s.visited.push(s.village);
   if(r.n>40){s.progression.xp[s.village]??=0;syncCompanionGrowth(s);}
 }
-export function respawn(s){
+export function respawn(s,random=Math.random){
   const r=s.road;
+  if(tournamentStage(r.n)&&STAGES[r.n-1].rank&&!r.cleared.includes(r.n)){
+    if(!recordMatch(s,false,random))return;
+    rewindDraw(s,s.arena.status==='eliminated'?171:r.n-1);
+    s.healthFraction=r.mana=1;refillFlask(s);
+    return;
+  }
   s.gold-=Math.min(100,Math.floor(s.gold*.1));
   delete r.trail;healAlly(s);
   r.n=r.checkpoint;s.village=STAGES[r.n-1].village;

@@ -64,12 +64,12 @@ for(const [roll,kind] of [[.87,'book'],[.93,'armor'],[.96,'armguard'],[.99,'jade
 assert.equal(STAGES.length,280);
 assert.equal(zones.length,28);
 assert.deepEqual(SHOPS,Array.from({length:56},(_,i)=>4+5*i));
-assert.deepEqual(CLINICS,[7,17,23,28,37,...Array.from({length:24},(_,i)=>47+i*10)]);
+assert.deepEqual(CLINICS,[7,17,23,28,37,...Array.from({length:24},(_,i)=>47+i*10).flatMap(n=>n===177?[176,178]:[n])]);
 for(const [index,id] of regions.entries()){
   const stages=STAGES.filter(s=>s.village===id);
   assert.equal(stages.length,30);
-  assert.equal(stages.filter(s=>s.rank).length,13+Math.floor(index/2));
-  assert.equal(stages.filter(s=>s.kind==='fork').length,3);
+  assert.equal(stages.filter(s=>s.rank).length,13+Math.floor(index/2)-(id==='wood'?2:0));
+  assert.equal(stages.filter(s=>s.kind==='fork').length,id==='wood'?2:3);
   assert.equal(stages.filter(s=>s.rank==='mini').length,2);
   assert.equal(stages.at(-1).rank,'boss');
   for(const st of stages)assert.ok(st.title&&st.text&&st.text!=='undefined');
@@ -83,7 +83,7 @@ for(const path of [0,1]){
     assert.equal(s.village,stage.village);
     const before=s.gold;
     if(stage.rank){
-      const profile=configureOpponent(routeBattle(stage,currentPath(s)));
+      const profile=configureOpponent(routeBattle(stage,currentPath(s),s));
       assert.ok(profile.hp>0);
       for(let i=1;i<=(profile.phases||1);i++){
         const rules=createOpponentRules(globalThis.SealGameCore.GameRules,profile,i);

@@ -542,6 +542,17 @@ body[data-journey=road] #world{cursor:default}
 .road-card.walking{width:auto;max-width:95vw;text-align:center;pointer-events:none;padding:10px 24px;bottom:4vh;border:0;background:#142d37ce}
 .road-card.walking h2{font-size:20px}
 .road-card.expanded{bottom:50%;transform:translate(-50%,50%);max-height:84dvh;overscroll-behavior:contain}
+.road-card.tournament{width:min(710px,94vw)}
+.draw-board{display:grid;gap:12px;margin-top:14px}
+.draw-board section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#road .draw-board small{grid-column:1/-1;font-size:10px;letter-spacing:1.3px}
+.draw-pair{display:grid;grid-template-columns:1fr 50px 1fr;align-items:center;padding:7px;background:#ffffff0a;border:1px solid #ffffff17;border-radius:5px;font-size:14px}
+.draw-pair.own{border-color:#eec67c99;background:#eec67c14}
+.draw-pair span:first-child{text-align:right}
+.draw-pair i{text-align:center;font:600 12px system-ui;color:#eac991}
+.draw-pair .winner{font-weight:bold;color:#98f8cd}
+@media(max-width:560px){.draw-board section{grid-template-columns:1fr}}
+@media(max-height:500px){.draw-pair{font-size:12px;padding:4px}.draw-board{gap:7px;margin-top:6px}}
 .road-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .road-list p{grid-column:1/-1;margin:3px;font-size:14px}
 .road-card.expanded .road-actions{position:sticky;bottom:-21px;background:#122f37;padding:10px 0}

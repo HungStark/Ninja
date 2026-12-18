@@ -294,7 +294,7 @@ export function createRoadScene(roadVillage){
       }
     }
     if(!finale&&!allySpeaking&&(stage.actor||kind==='fight')){
-      const enemy=kind==='fight'?routeBattle(stage,currentPath(s)):null;
+      const enemy=kind==='fight'?routeBattle(stage,currentPath(s),s):null;
       beast=!!enemy?.beastOnly;
       const foe=enemy?encounterAppearance(beast?{...enemy,guardianForm:'beast'}:enemy):null;
       const role=stage.actor||stage.rank;

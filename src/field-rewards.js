@@ -18,8 +18,8 @@ export function rewardDefeat(save,battle,victim='primary',random=Math.random){
   save.gold+=gold;save.xp+=xp;gainExperience(save.progression,element,xp);
   const roll=random(),bookChance=boss ? .5 : .22,gearChance=boss ? .35 : .13;
   const books=regionalBooks(regional).filter(b=>!ownsBook(save,b.spellId));
-  const armor=ARMORS.filter(a=>a.village===regional&&!a.legacy&&!save.equipment.ownedArmor.includes(a.id));
-  const bracers=ARM_GUARDS.filter(a=>a.village===regional&&!a.legacy&&!save.equipment.ownedArmguards.includes(a.id));
+  const armor=ARMORS.filter(a=>a.village===regional&&!a.legacy&&!a.mythic&&!save.equipment.ownedArmor.includes(a.id));
+  const bracers=ARM_GUARDS.filter(a=>a.village===regional&&!a.legacy&&!a.mythic&&!save.equipment.ownedArmguards.includes(a.id));
   const gear=[...armor.map(a=>({...a,kind:'armor'})),...bracers.map(a=>({...a,kind:'armguard'}))];
   const pool=roll<bookChance?(books.length?books:gear):roll<bookChance+gearChance?(gear.length?gear:books):[];
   const item=pool[Math.floor(random()*pool.length)]||null;

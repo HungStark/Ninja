@@ -154,6 +154,10 @@ async function main() {
   const fieldActions=()=>fieldBattle()||roamingCast();
   const playerActions=()=>started||roamingCast();
   const roadBattle=()=>!!adventure?.encounter?.road;
+  function enemyRunSpeed(fighter,base){
+    if(roadBattle())return revisedArts.speed(fighter,battleOpponent.moveSpeed);
+    return fieldBattle()?revisedArts.speed(fighter,base):ENEMY_STRAFE_SPEED;
+  }
   const strafeSpeed=()=>roadBattle()?ROAD_PLAYER_STRAFE_SPEED:PRACTICE_MOVE_SPEED;
   const battleSpawn=()=>roadBattle()?adventure.road.view.spawn:world.opponentSpawn;
   const ringCombat=()=>!fieldActions()&&!adventure?.activeView;
@@ -284,7 +288,7 @@ async function main() {
 
   const squad=createEncounterSquad(scene,{GameRules,Fighter,keys,random:rand,getPlayer:playerPos,getShots:()=>shots,
     constrainMovement:(old,goal)=>practiceActorPoint('enemy',lightArts.constrainMovement('enemy',old,earthArts.move(old,goal)),old),movementSlow:p=>earthArts.slowAt(p[0],p[2])*lightArts.slowAt('enemy',p)*natureArts.slowAt('enemy',p),
-    isCasting:id=>ninjaWarnings.pending(id)||flightOffsets.has(id)||!!squad.fighter(id)?.lightningBird,movementSpeed:(fighter,base)=>fieldBattle()?revisedArts.speed(fighter,base):ENEMY_STRAFE_SPEED,
+    isCasting:id=>ninjaWarnings.pending(id)||flightOffsets.has(id)||!!squad.fighter(id)?.lightningBird,movementSpeed:enemyRunSpeed,
     lift:id=>windArts.heightFor(id)+(flightOffsets.get(id)?.height||0),
     pursue:(dt,id,position,visible)=>chaseFieldEnemy(dt,id,position,visible),
     seesPlayer:p=>!fieldBattle()||adventure.world.vision.sees(p,adventure.world.hero.root.position),
@@ -1643,7 +1647,7 @@ async function main() {
     adventureVictory=victory;
     if(adventure?.encounter?.road)adventure.recordRoadResources(rules.chakra/rules.maxChakra,loadout);
     $('nextButton').innerHTML=adventure?.inBattle?(isEarthDepartureTrial(adventure.encounter)?'TRỞ LẠI PHÒNG HỌP':tournamentBattle()?'TRỞ LẠI TRƯỜNG HỌC':victory?'TIẾP TỤC KHÁM PHÁ':'HỒI SINH TẠI ĐIỂM LƯU')+' <span>→</span>':'CHỌN CHIÊU · TRẬN TIẾP <span>→</span>';
-    if(adventure?.encounter?.road)$('nextButton').textContent=roadText(victory?'won':'lost');
+    if(adventure?.encounter?.road)$('nextButton').textContent=roadText(victory?'won':adventure.encounter.roadTournament?'drawReturn':'lost');
     if(drop){adventure.finishBattle(true,drop);return;}
     if(fieldBattle()){messageTime=0;adventure.finishBattle(victory);updateFieldHud();return;}
     $('winScreen').classList.remove('hidden'); updateUI();
@@ -2162,7 +2166,7 @@ async function main() {
     const rendered=enemyPos(),old=freeMovement&&beast&&guardianAnchor?[guardianAnchor.x,rendered[1],guardianAnchor.z]:rendered;
     const approach=human&&adventure.encounter.pursuit&&!aiSpell?NINJA_MELEE_SPACING:null;
     const bounds=freeMovement?combatMovementBounds('enemy',old):null;
-    const next=enemyMovement.update(dt,{position:old,bounds,smooth:freeMovement,moveSpeed:fieldBattle()?revisedArts.speed(enemy,ENEMY_MOVE_SPEED):ENEMY_STRAFE_SPEED,shots,walls,optics:lightArts.optics,attacker:hero,approach,frontGuard:windArts.spirits.some(s=>s.owner==='enemy'&&s.life>0),heavy:!!activeBoss()&&['earth','wood','nameless','dark'].includes(activeBoss().village),blocked,slow:earthArts.slowAt(old[0],old[2])*lightArts.slowAt('enemy',old)*natureArts.slowAt('enemy',old),constrain:goal=>practiceActorPoint('enemy',lightArts.constrainMovement('enemy',old,earthArts.move(old,goal)),old)});
+    const next=enemyMovement.update(dt,{position:old,bounds,smooth:freeMovement,moveSpeed:enemyRunSpeed(enemy,ENEMY_MOVE_SPEED),shots,walls,optics:lightArts.optics,attacker:hero,approach,frontGuard:windArts.spirits.some(s=>s.owner==='enemy'&&s.life>0),heavy:!!activeBoss()&&['earth','wood','nameless','dark'].includes(activeBoss().village),blocked,slow:earthArts.slowAt(old[0],old[2])*lightArts.slowAt('enemy',old)*natureArts.slowAt('enemy',old),constrain:goal=>practiceActorPoint('enemy',lightArts.constrainMovement('enemy',old,earthArts.move(old,goal)),old)});
     opponent.group.position.x=next[0];opponent.group.position.z=next[2];enemyMoving=Math.hypot(next[0]-old[0],next[2]-old[2])>.0001;
     if(freeMovement)opponent.group.rotation.y=turnToward(opponent.group.rotation.y,next,playerPos(),dt);
     if(beast){if(guardianAnchor){guardianAnchor.x=next[0]-guardianPhases.offset.x;if(freeMovement){guardianAnchor.z=next[2];if(fieldBattle())guardianAnchor.y=adventure.world.combatFloor(next[0],next[2],guardianAnchor.y);}}return;}
@@ -2939,7 +2943,10 @@ async function main() {
     if(field){startGuardianSupport();syncFieldArena(true);}
     campaignAlly.reset(adventure?.inBattle&&!tournamentBattle()&&companionPresent(adventure.state().save),adventure?.companionHealth,hp=>adventure?.recordCompanionHealth(hp),playerPos());
     if(adventure?.encounter?.coalition){player.shield=Math.max(player.shield,40);player.shieldTime=Math.max(player.shieldTime,8);}
-    if(adventure?.inBattle)aiTimer=field?1.6:4;
+    if(adventure?.inBattle){
+      aiTimer=field||roadBattle()?1.6:4;
+      if(roadBattle())aiWeaponTimer=battleOpponent.weaponInterval;
+    }
     $('score').textContent = '00'; $('roundText').textContent = 'Trận đấu ' + String(round).padStart(2, '0'); $('currentSeal').textContent = 'Sẵn sàng kết ấn';
     document.body.classList.add('playing'); document.body.classList.remove('paused');
     ['startScreen', 'pauseScreen', 'winScreen'].forEach(id => $(id).classList.add('hidden'));

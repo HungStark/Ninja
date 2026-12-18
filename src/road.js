@@ -1,6 +1,7 @@
-import {STAGES,SHOPS,CLINICS,zones,routeBattle,tr} from './road-stages.js';
+import {roadStage,tournamentStage,STAGES,SHOPS,CLINICS,zones,routeBattle,tr} from './road-stages.js';
 import {SEGMENT_LENGTH,PLAYER_Z} from './road-layout.js';
-import {currentPath,resolveStage,collectDrop,respawn,nextStage,study} from './road-progress.js';
+import {TOURNAMENT_PLAYER,tournamentRecord,pendingTournamentMatch} from './wood-tournament.js';
+import {skipTournament,currentPath,resolveStage,collectDrop,respawn,nextStage,study} from './road-progress.js';
 import {createRoadScene} from './road-scene.js';
 import {flaskState,useFlask,upgradeFlask} from './healing-flask.js';
 import {shopStock,buyEquipment,equipmentState,equipItem,ARMORS,ARM_GUARDS} from './equipment.js';
@@ -31,7 +32,7 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     arrive(s.road.cleared.includes(s.road.n));
   }
   function arrive(stopped=false){
-    stage=STAGES[s.road.n-1];walk=stopped?1:0;tab=message=trace='';ready=false;
+    stage=roadStage(s);walk=stopped?1:0;tab=message=trace='';ready=false;
     pickupTime=endingTime=0;
     const trail=s.road.trail;
     if(!stopped&&trail?.n===stage.n-1)walk=(PLAYER_Z-trail.z)/SEGMENT_LENGTH;
@@ -109,8 +110,9 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     button(actions,tr('back'),()=>tabTo(''),true);
   }
   function complete(choice){
+    const registering=stage.n===171&&s.arena.status!=='active';
     message=resolveStage(s,choice);scene.dress(s);persist();
-    if(!message&&!stage.shop&&!stage.clinic){proceed();return;}
+    if(!message&&!stage.shop&&!stage.clinic&&!registering){proceed();return;}
     refresh();
   }
   function proceed(){
@@ -120,7 +122,7 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     hide();home();
   }
   function begin(direct){
-    const enemy=routeBattle(stage,currentPath(s));
+    const enemy=routeBattle(stage,currentPath(s),s);
     hide();battle(enemy,direct);
   }
   function press(key){
@@ -130,6 +132,58 @@ export function createRoad({write,battle,home,sign,roadVillage}){
     message='';
     if(!sequence(stage.n).startsWith(trace)){message=tr('retry');trace='';}
     refresh();
+  }
+  function drawBoard(actions){
+    const arena=s.arena,pending=pendingTournamentMatch(arena);
+    const board=node('div',null,'draw-board');
+    // The simulator already knows the NPC results. Reveal them only after our match.
+    for(let round=arena.round;round>=0;round--){
+      const current=pending?.round===round;
+      const group=node('section');
+      group.append(node('small',tr('drawRound'+round)+' · '+tr(current?'drawPairs':'drawResults')));
+      for(const m of arena.matches.filter(m=>m.round===round)){
+        const row=node('div',null,'draw-pair');
+        if(m.a===TOURNAMENT_PLAYER||m.b===TOURNAMENT_PLAYER)row.classList.add('own');
+        const side=id=>node('span',tr(id),!current&&m.winner===id?'winner':'');
+        row.append(side(m.a),node('i',current?'VS':m.winner===m.a?'1 – 0':'0 – 1'),side(m.b));
+        group.append(row);
+      }
+      board.append(group);
+    }
+    actions.before(board);
+    panel.classList.add('expanded','tournament');
+    panel.scrollTop=0;
+  }
+  function tournamentCard(n,clear,detail){
+    const arena=s.arena;
+    if(n===171&&arena.status!=='active'){
+      const out=arena.status==='eliminated';
+      const a=card(out?tr('drawOut'):stage.title,out?tr('drawAgain'):stage.text,detail);
+      if(out){
+        drawBoard(a);
+        button(a,tr('drawSkip'),()=>{if(skipTournament(s)){persist();arrive();}});
+      }
+      button(a,tr(out?'drawRetry':'drawJoin'),()=>complete(),true);
+      return true;
+    }
+    if([171,173,175].includes(n)){
+      const {wins,losses}=tournamentRecord(arena,TOURNAMENT_PLAYER);
+      const next=pendingTournamentMatch(arena);
+      const rival=next.a===TOURNAMENT_PLAYER?next.b:next.a;
+      const a=card(tr('drawRound'+next.round)+' · '+tr('nameless')+' vs '+tr(rival),
+        tr('drawRecord')+' '+wins+' – '+losses+'  ·  '+tr(n===171?(losses?'drawLastChance':'drawFirst'):next.round===2?'drawDecider':'s'+n),
+        tr('step')+' '+n+' / '+tr('drawCup'));
+      drawBoard(a);
+      button(a,tr(n===175?'clinic':'drawFight')+'  →',clear?proceed:()=>complete(),true);
+      return true;
+    }
+    if(n===180&&!clear){
+      const a=card(stage.title,stage.text,detail);
+      drawBoard(a);
+      button(a,tr('drawClaim'),()=>complete(),true);
+      return true;
+    }
+    return false;
   }
   function refresh(){
     header();panel.hidden=false;
@@ -165,9 +219,11 @@ export function createRoad({write,battle,home,sign,roadVillage}){
       return;
     }
     const detail=tr(clear?'complete':stage.rank||stage.actor||kind)+'   /   '+tr('step')+' '+n;
+    if(tournamentStage(n)&&tournamentCard(n,clear,detail))return;
     const after=n%10===0?tr('after'+n):'';
     const path=currentPath(s);
     const a=card(title,clear?after||tr('done'):text+(path===1&&kind==='fight'?' '+tr('risk'):''),detail);
+    if(n===178&&!clear)drawBoard(a);
     if(shop)button(a,tr('shop'),()=>tabTo('shop'));
     if(clear){
       if(clinic){
@@ -204,7 +260,11 @@ export function createRoad({write,battle,home,sign,roadVillage}){
       else scene.loot.show(s.road.drop);
       scene.update(0,walk,false);show();
     }
-    else{respawn(s);persist();arrive(true);message=tr('revived');refresh();}
+    else{
+      const tournament=tournamentStage(stage.n);
+      respawn(s);persist();arrive(true);
+      if(!tournament){message=tr('revived');refresh();}
+    }
   }
   window.addEventListener('keydown',e=>{
     if(root.hidden||e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;

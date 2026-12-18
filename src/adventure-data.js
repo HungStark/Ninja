@@ -194,16 +194,19 @@ export function completeLesson(save,id) {
 }
 export function bossRewardSpells(id){return [...(REGIONS[id]?.boss.rewardSpells||[])];}
 export function resolveBattle(save,encounter,victory) {
+  if(encounter.kind==='arena'){
+    if(resolveTournamentMatch(save,encounter,victory)&&victory){
+      rewardDefeat(save,encounter);
+      awardTournamentEquipment(save);
+    }
+    return save;
+  }
   if(victory){for(let i=0;i<(encounter.squad?.length||1);i++)rewardDefeat(save,encounter,i?'squad-'+i:'primary');}
   if(victory&&encounter.kind==='infiltrator'){save.wins++;return save;}
   if(isEarthDepartureTrial(encounter)&&!victory)return save;
   if(encounter.kind==='lotus-duel'){
     const mission=fireRescueMission(save);
     if(victory&&save.village==='fire'&&mission?.task?.action==='duel'&&completeFieldTask(save,mission.key,mission.step))save.wins++;
-    return save;
-  }
-  if(encounter.kind==='arena'){
-    if(resolveTournamentMatch(save,encounter,victory))awardTournamentEquipment(save);
     return save;
   }
   if(victory&&encounter.kind==='village-event'){
