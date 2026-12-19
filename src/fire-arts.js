@@ -294,6 +294,12 @@ export class FireArts {
     });
     g.userData.jaw.rotation.x = -.12 - Math.sin(time * 10) * .07;
   }
+  adoptMeteor(shot,g) {
+    g.position.fromArray(shot.skyStart);
+    g.visible=true;
+    this.scene.add(g);
+    this.shots.set(shot,{g,marker:this.marker(shot),cloud:this.meteorCloud(shot)});
+  }
   meteor() {
     const g = new T.Group();
     if (!addSpellModel(g, this.spellModels, 'EmberMeteor')) {

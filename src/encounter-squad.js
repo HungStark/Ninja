@@ -11,7 +11,7 @@ export function createEncounterSquad(scene,{GameRules,Fighter,keys,launch,throwW
   const members=[];
   function reset(){for(const m of members){m.rig.root.removeFromParent();m.rig.dispose();m.aura.dispose();}members.length=0;}
   const pos=m=>[m.rig.root.position.x,m.rig.root.position.y+1.72,m.rig.root.position.z];
-  return {reset,syncVisibility(){for(const m of members)m.rig.root.visible=m.fighter.hp>0;},
+  return {reset,cast(id,style){members.find(m=>m.id===id)?.rig.castSpell(style);},syncVisibility(){for(const m of members)m.rig.root.visible=m.fighter.hp>0;},
     start(profiles,spawn,positions=[]){reset();profiles.slice(1).forEach((profile,i)=>{
       const rig=createNinja(encounterAppearance({kind:'intro-trio',...profile})),fighter=new Fighter(profile.hp);fighter.autoRestore=false;
       rig.root.position.copy(spawn).add(new T.Vector3(i===0?-3.8:3.8,0,1.8));if(positions[i+1])rig.root.position.fromArray(positions[i+1]);scene.add(rig.root);
@@ -55,7 +55,7 @@ export function createEncounterSquad(scene,{GameRules,Fighter,keys,launch,throwW
         m.aura.update(enabled?dt:0,m.rig.root.position.toArray(),alive&&m.movement.state().dashBoost.dashing>0,reducedMotion);
         if(alive){
           m.rig.update(time,Math.hypot(vx,vz)>.025&&!reducedMotion,{x:vx,z:vz},dt);
-          if(m.pose>=0&&!reducedMotion)m.rig.combatPose(0,.6,0,true);
+          if(!m.rig.casting&&m.pose>=0&&!reducedMotion)m.rig.combatPose(0,.6,0,true);
           m.rig.meleePose(m.melee.pose());
         }
       }

@@ -125,7 +125,13 @@ export function setupMobileTacticalControls({getState,move,cast,dash,seal,clear,
   }
   function update(s=getState()){
     lastState=s;const next=!!s.tactical&&s.started;
-    if(enabled!==next){get('tacticalNotice').hidden=true;release();enabled=next;document.body.classList.toggle('mobile-tactical',enabled);if(!enabled)closeMenu(false);}
+    if(enabled!==next){
+      get('tacticalNotice').hidden=true;release();enabled=next;
+      document.body.classList.toggle('mobile-tactical',enabled);
+      const companion=get('campaignAllyHud');
+      if(companion)(enabled?get('tacticalVitals'):document.body).append(companion);
+      if(!enabled)closeMenu(false);
+    }
     root.hidden=!enabled||s.won||s.paused;
     if(!enabled)return;
     if(s.paused&&!s.won&&!menuOpen)openMenu('general',false);

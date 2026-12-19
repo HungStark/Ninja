@@ -1,4 +1,5 @@
 import {trackCharacterLoad} from './character-assets.js';
+import {sampleCast,castDuration} from './seal-motion.js';
 import * as T from 'three';
 import {attachFamilyModel,HA_LY_ASSET} from './ha-ly-model.js';
 import {createVillager} from './villager.js';
@@ -73,13 +74,19 @@ export function createNinja(look){
     scarf=new T.Group();body.add(scarf);for(let i=0;i<2;i++){const shoulder=new T.Group(),bracer=new T.Group();arms[i].pivot.add(shoulder);base.forearms[i].add(bracer);shoulderGuards.push(shoulder);bracers.push(bracer);}
   }
   if(procedural&&profile.faction==='crescent')crescentEmblem(body);
-  let stride=0,sword=null;
+  let stride=0,sword=null,cast=null;
+  function castSpell(style){cast={style,age:0,duration:castDuration(style)};}
   function update(time,moving,velocity=null,dt=1/60,locomotion={}){
     base.update(time,false,null,dt);const yaw=root.rotation.y,vx=moving?(velocity?.x??Math.sin(yaw)*2):0,vz=moving?(velocity?.z??Math.cos(yaw)*2):0,speed=Math.hypot(vx,vz),weight=Math.min(1,speed/2),x=(Math.cos(yaw)*vx-Math.sin(yaw)*vz)/(speed||1),z=(Math.sin(yaw)*vx+Math.cos(yaw)*vz)/(speed||1);stride+=speed*dt*3.6;
     legs.forEach((l,i)=>{const step=Math.sin(stride+i*Math.PI)*weight;l.pivot.rotation.x=-step*z*.35;l.pivot.rotation.z=step*x*.25;});
     arms.forEach((a,i)=>{a.pivot.rotation.x=Math.sin(stride+i*Math.PI)*weight*z*.24;a.pivot.rotation.z=-Math.sin(stride+i*Math.PI)*weight*x*.13;});
     body.rotation.z=-x*weight*.035;body.rotation.x=z*weight*.025;scarf.rotation.x=Math.sin(time*2)*.025-weight*.08;
     avatar?.update(time,moving,velocity,dt,locomotion);
+    if(cast){
+      cast.age+=dt;
+      if(cast.age>=cast.duration)cast=null;
+      else avatar?.spellPose?.(sampleCast(cast.style,cast.age/cast.duration));
+    }
   }
   function combatPose(attack=0,block=0,bounce=0,upperOnly=false){
     arms.forEach((a,i)=>{a.pivot.rotation.x=i===1?-.75-attack*.95-block*.45:-.85-block*.7;a.pivot.rotation.z=(i===0?-1:1)*(.22+block*.2);base.forearms[i].rotation.x=i===1?-.8+attack*.7-block*.25:-1.05-block*.25;});
@@ -104,5 +111,5 @@ export function createNinja(look){
     if(sword){sword.removeFromParent();const materials=new Set();for(const mesh of sword.children){mesh.geometry.dispose();materials.add(mesh.material);}materials.forEach(m=>m.dispose());}
     avatar?.dispose();base.dispose();mats.forEach(m=>m.dispose());
   }
-  return {root,profile,height:profile.height,cloth:base.cloth,hair:base.hair,arms,legs,shoulderGuards,bracers,update,combatPose,meleePose,ready:trackCharacterLoad(root,profile.id==='ha-ly'?HA_LY_ASSET:'village-ninja.glb',avatar?.ready||Promise.resolve(false)),get modelReady(){return avatar?.loaded||false;},get model(){return avatar?.model||null;},get bones(){return avatar?.bones||null;},motionState:()=>avatar?.state(),setStoryPose:value=>avatar?.setStoryPose?.(value),setCombatMode:value=>avatar?.setCombatMode(value),syncCombatHands:hands=>avatar?.syncCombatHands(hands)||false,setInkViewport(w,h){base.setInkViewport(w,h);avatar?.setInkViewport(w,h);},dispose};
+  return {root,profile,castSpell,get casting(){return !!cast;},height:profile.height,cloth:base.cloth,hair:base.hair,arms,legs,shoulderGuards,bracers,update,combatPose,meleePose,ready:trackCharacterLoad(root,profile.id==='ha-ly'?HA_LY_ASSET:'village-ninja.glb',avatar?.ready||Promise.resolve(false)),get modelReady(){return avatar?.loaded||false;},get model(){return avatar?.model||null;},get bones(){return avatar?.bones||null;},motionState:()=>avatar?.state(),setStoryPose:value=>avatar?.setStoryPose?.(value),setCombatMode:value=>avatar?.setCombatMode(value),syncCombatHands:hands=>avatar?.syncCombatHands(hands)||false,setInkViewport(w,h){base.setInkViewport(w,h);avatar?.setInkViewport(w,h);},dispose};
 }

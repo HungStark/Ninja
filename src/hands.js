@@ -8,7 +8,7 @@ import { handMaterials } from './hand-materials.js';
 import {bindPalm,bindForearm,createHandActions} from './hand-actions.js';
 import { poses } from "./poses.js";
 import { createSealShadow, createHandFire, createHandWater, createHandLightning, createHandElement } from './hand-vfx.js';
-import { characterInkMaterial, addInkOutline } from './ink-outline.js';
+import { INK_OUTLINES_ENABLED, characterInkMaterial, addInkOutline } from './ink-outline.js';
 import {createArmguardModel,disposeArmguard} from './armguard-model.js';
 export async function createHands({firstPerson=true}={}) {
   const bytes = Uint8Array.from(atob(HAND_GLB_BASE64), (c) => c.charCodeAt(0));
@@ -50,7 +50,7 @@ export async function createHands({firstPerson=true}={}) {
     });
     const {pivot,palm}=bindPalm(joints,surfaces);
     const alignSleeve=firstPerson?bindForearm(surfaces):null;
-    for(const surface of surfaces) {
+    if(INK_OUTLINES_ENABLED)for(const surface of surfaces) {
       if(surface.name==='hand_skin')outlines.push(addInkOutline(surface,ink));
       else if(surface.name.endsWith('_nail'))outlines.push(addInkOutline(surface,nailInk));
       else if(['sleeve','wrist_cuff','cuff_seam'].includes(surface.name))outlines.push(addInkOutline(surface,armorInk));
@@ -129,7 +129,7 @@ export async function createHands({firstPerson=true}={}) {
   }
   function cast(spell) {
     clearEffects();
-    actions.cast(spell?.style);
+    actions.cast(spell?.style,spell?.castProgress);
     sealPulse = .7;
     lastPose=-2;
   }

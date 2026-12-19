@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { INK_OUTLINES_ENABLED } from './ink-outline.js';
 import { vfxToon } from './vfx-materials.js';
 
 export function createShurikenGeometry(){
@@ -13,7 +14,7 @@ export class ShurikenVisuals {
   constructor(scene){
     this.scene=scene;this.objects=new Map();this.forward=new T.Vector3(0,0,1);this.direction=new T.Vector3();
     this.geometry=createShurikenGeometry();
-    this.edges=new T.EdgesGeometry(this.geometry,25);
+    this.edges=INK_OUTLINES_ENABLED?new T.EdgesGeometry(this.geometry,25):null;
     this.materials=new Map();
     this.ink=new T.LineBasicMaterial({color:'#263747'});
     this.energyMaterial=new T.MeshBasicMaterial({color:new T.Color('#8aeaff').multiplyScalar(1.7),transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending});
@@ -33,7 +34,9 @@ export class ShurikenVisuals {
     for(const shot of shots){if(shot.style!=='shuriken')continue;let root=this.objects.get(shot);
       if(!root){root=new T.Group();const spinner=new T.Group(),color=shot.color||'#707983';
         if(!this.materials.has(color))this.materials.set(color,vfxToon(color,{side:T.DoubleSide,emissive:color,emissiveIntensity:.13}));
-        const blade=new T.Mesh(this.geometry,this.materials.get(color));blade.name='shuriken-blade';spinner.add(blade,new T.LineSegments(this.edges,this.ink));root.add(spinner);root.userData.spinner=spinner;root.userData.blade=blade;
+        const blade=new T.Mesh(this.geometry,this.materials.get(color));blade.name='shuriken-blade';spinner.add(blade);
+        if(this.edges)spinner.add(new T.LineSegments(this.edges,this.ink));
+        root.add(spinner);root.userData.spinner=spinner;root.userData.blade=blade;
         const energy=new T.Group();energy.name='shuriken-blade-energy';spinner.add(energy);root.userData.energy=energy;
         for(let i=0;i<2;i++){const arc=new T.Mesh(this.energyArc,this.energyMaterial);arc.rotation.z=i*Math.PI;arc.position.z=(i?1:-1)*.014;energy.add(arc);}
         for(let i=0;i<3;i++){const angle=i*Math.PI*2/3,spark=new T.Mesh(this.energySpark,this.energyMaterial);spark.position.set(Math.cos(angle)*.15,Math.sin(angle)*.15,.014);energy.add(spark);}

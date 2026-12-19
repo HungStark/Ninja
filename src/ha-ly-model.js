@@ -26,7 +26,7 @@ export function attachFamilyModel(root,profile,fallback){
     visual.traverse(o=>{if(o.isBone&&rest.has(o))o.quaternion.copy(rest.get(o));});
     bones.hips.position.y=hipsY-(wounded?.68:airborne?0:state.gait.drop*bones.legLength*scale)/scale;
     apply(bones.hips,rotation(wounded?.10:airborne?-.04:state.sprintLean));
-    apply(bones.spine,rotation(wounded?.16+breath:0));apply(bones.chest,rotation((wounded?.10:0)+breath+(acting?.lean||0)));
+    apply(bones.spine,rotation(wounded?.16+breath:state.pitch,state.sway*.052,state.bank));apply(bones.chest,rotation((wounded?.10:0)+breath+(acting?.lean||0),state.sway*.044,state.sway*.022));
     const focus=resident?root.userData.expression:null;
     apply(bones.head,rotation((focus?.lookPitch||0)+(wounded?.13+breath:Math.sin(time*.9)*.012)+(acting?.nod||0),wounded?-.12:(focus?.lookYaw||0)+Math.sin(time*.5)*.025,wounded?-.09:0));
     for(let i=0;i<2;i++){
@@ -59,6 +59,13 @@ export function attachFamilyModel(root,profile,fallback){
     visual.traverse(o=>{const d=o.morphTargetDictionary,v=o.morphTargetInfluences;if(!d||!v)return;const blink=time%4.8;for(const [name,value]of [['Trailing',trail],['Fcl_EYE_Close',unconscious?1:blink<.16?Math.sin(blink/.16*Math.PI):wounded?.12:0],['Fcl_BRW_Sorrow',wounded?.45:0],['Fcl_MTH_Small',wounded?.12:0],['Fcl_MTH_A',acting?.mouth||0]])if(d[name]!==undefined)v[d[name]]=value;});
   }
   function update(time,moving,velocity=null,dt=1/60,locomotion={}){lastTime=time;lastState={...motion.update(time,moving,velocity,dt,locomotion.sprinting??(moving&&Math.hypot(velocity?.x||0,velocity?.z||0)>5.1),root.rotation.y,!!locomotion.airborne),airborne:!!locomotion.airborne,verticalSpeed:locomotion.verticalSpeed||0};pose(lastState,time);}
+  function combatPose(attack,guard,draw=0){
+    if(resident||!bones||storyPose!=='standing')return;
+    const reach=attack*attack*(3-2*attack);
+    bones.chest.quaternion.premultiply(rotation(.05+reach*.12-draw*.11,draw*.32-reach*.28));
+    arm(0,-.42-guard*.75-draw*.33,.22+guard*.18,.65+guard*.45);
+    arm(1,-.48-reach*1.05-guard*.32-draw*.45,-.22-guard*.18-draw*.55,.9-reach*.78+guard*.2+draw*.93);
+  }
   const ready=typeof document==='undefined'?Promise.resolve(false):characterSource(asset).then(source=>{
     if(!alive)return false;
     visual=clone(source);visual.name=profile.chief?'village-chief-glb':resident?'me-lien-rigged-appearance':'ha-ly-rigged-appearance';
@@ -95,5 +102,5 @@ export function attachFamilyModel(root,profile,fallback){
     root.userData.ninja={...root.userData.ninja,asset,modelReady:true,triangles};
     update(lastTime,false,null,0);return true;
   }).catch(error=>{console.warn('Could not load '+asset,error);return false;});
-  return {ready,update,setStoryPose(value){storyPose=value;root.userData.storyPose=value;if(lastState)pose(lastState,lastTime);},combatPose(){},setCombatMode(){},syncCombatHands:()=>false,setInkViewport(w,h){ink.uniforms.viewport.value.set(w,h);},get loaded(){return !!visual;},get model(){return visual;},get bones(){return bones;},state:()=>lastState,dispose(){alive=false;for(const g of [visual,bonds]){if(!g)continue;g.removeFromParent();const gs=new Set(),ms=new Set(),skeletons=new Set();g.traverse(o=>{if(o.skeleton)skeletons.add(o.skeleton);if(o.geometry&&!o.isSkinnedMesh)gs.add(o.geometry);if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);});gs.forEach(x=>x.dispose());ms.forEach(x=>x.dispose());skeletons.forEach(x=>x.dispose());}visual=null;ink.dispose();}};
+  return {ready,update,setStoryPose(value){storyPose=value;root.userData.storyPose=value;if(lastState)pose(lastState,lastTime);},combatPose,setCombatMode(){},syncCombatHands:()=>false,setInkViewport(w,h){ink.uniforms.viewport.value.set(w,h);},get loaded(){return !!visual;},get model(){return visual;},get bones(){return bones;},state:()=>lastState,dispose(){alive=false;for(const g of [visual,bonds]){if(!g)continue;g.removeFromParent();const gs=new Set(),ms=new Set(),skeletons=new Set();g.traverse(o=>{if(o.skeleton)skeletons.add(o.skeleton);if(o.geometry&&!o.isSkinnedMesh)gs.add(o.geometry);if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);});gs.forEach(x=>x.dispose());ms.forEach(x=>x.dispose());skeletons.forEach(x=>x.dispose());}visual=null;ink.dispose();}};
 }

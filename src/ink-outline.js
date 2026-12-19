@@ -1,5 +1,8 @@
 import * as T from 'three';
 import { windTime } from './materials.js';
+import { androidInterface } from './mobile-interface.js';
+
+export const INK_OUTLINES_ENABLED = !androidInterface();
 
 // Keep the authored widths available for a later, thinner character contour.
 export const CHARACTER_OUTLINES_ENABLED = false;
@@ -45,6 +48,8 @@ export function inkMaterial(width = 1, color = '#342d36', wind = false) {
 }
 
 export function addInkOutline(source, material) {
+  // Skip the mesh entirely so quality and distance updates cannot reveal it later.
+  if(!INK_OUTLINES_ENABLED)return null;
   if(source.userData.hasInkOutline)return source.children.find(child=>child.userData.inkOutline)||null;
   const outline = source.isSkinnedMesh ? new T.SkinnedMesh(source.geometry, material) : new T.Mesh(source.geometry, material);
   outline.name = source.name + '_ink'; outline.userData.inkOutline = true;

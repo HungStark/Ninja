@@ -1,3 +1,4 @@
+import {castDuration,sampleCast,hasCast} from './seal-motion.js';
 import {poses} from './poses.js';
 import {sealCycle} from './seal-timing.js';
 import {SWORD_SWINGS,smooth} from './sword-combo.js';
@@ -8,9 +9,10 @@ const arm=(pitch,spread,flex)=>({pitch,spread,flex});
 export function createHeroCombatMotion(){
   let action=null,last=null,sealElapsed=0,sealBlend=0;
   return {
-    play(kind,style=''){if(kind==='seal'){action=null;sealElapsed=0;return;}action={kind,style,age:0,duration:kind==='sword'?SWORD_SWINGS[style].duration:kind==='throw'?.24:kind==='dash'?.25:.42};},
+    play(kind,style='',progress=0){if(kind==='seal'){action=null;sealElapsed=0;return;}action={kind,style,age:0,duration:kind==='sword'?SWORD_SWINGS[style].duration:kind==='throw'?.24:kind==='dash'?.25:castDuration(style)};action.age=progress*action.duration;},
     reset(){action=last=null;sealElapsed=sealBlend=0;},
-    update(dt,{pose=-1,ready=false,reducedMotion=false,swordMotion=null}={}){
+    update(dt,{pose=-1,ready=false,reducedMotion=false,swordMotion=null,cinematicPose=null}={}){
+      if(cinematicPose)return cinematicPose;
       if(action){action.age+=dt;if(action.age>=action.duration)action=null;}
       const active=swordMotion?{kind:'sword',style:swordMotion.index,age:swordMotion.age}:action;
       const sealing=pose>=0||ready;
@@ -67,6 +69,8 @@ export function createHeroCombatMotion(){
       }else if(action?.kind==='dash'){
         weight=1-clamp((action.age-.13)/.12);arms=[arm(1.05,.13,.12),arm(1.12,-.13,.12)];lean=.6;drop=.17;
         legs=[{hip:-.6,knee:.65,ankle:-.25},{hip:.55,knee:.9,ankle:-.4}];phase=action.age<.13?'dash':'recover';
+      }else if(action?.kind==='cast'&&hasCast(action.style)){
+        ({arms,lean,twist,drop,weight,phase,legs}=sampleCast(action.style,action.age/action.duration));
       }else if(action){
         const summon=['snowstorm','snowball','blizzard','earthgravity','meteor','thunder','jacob','woodseed','domain','shadowclone'].includes(action.style);
         const thrust=['volley','lance','lightray','icebind','bamboostab','windslash','shuriken'].includes(action.style);

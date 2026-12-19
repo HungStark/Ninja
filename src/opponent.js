@@ -69,21 +69,21 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
     rig.update(dt,time,pose,ready,moving,casting?.8:0,reducedMotion);
     const cos=Math.cos(group.rotation.y),sin=Math.sin(group.rotation.y),[vx,vz]=velocity;
     if(leader){
-      if(casting&&!castingLast)leader.playCombatAction('cast');
-      else if(!casting&&pose>=0&&pose!==lastSealPose)leader.playCombatAction('seal');
+      if(!casting&&pose>=0&&pose!==lastSealPose)leader.playCombatAction('seal');
       castingLast=casting;lastSealPose=pose;
       leader.update(reducedMotion?0:time,moving&&!reducedMotion,{x:cos*vx-sin*vz,z:sin*vx+cos*vz},dt,false,{pose,ready,reducedMotion,swordMotion:fighter.hp>0?melee:null});
     }
     ninja?.update(reducedMotion?0:time,moving&&!reducedMotion,{x:cos*vx-sin*vz,z:sin*vx+cos*vz},dt);
     creature?.update(time,moving,reducedMotion,Math.hypot(...velocity));
     guardianAura?.update(time,false,reducedMotion,0);
+    if(!reducedMotion&&hit>0&&ninja?.bones?.chest)ninja.bones.chest.rotateX(.16*Math.sin(Math.PI*hit/.3));
     group.rotation.z=fighter.hp<=0?T.MathUtils.damp(group.rotation.z,-1.4,4,dt):Math.sin(hit*45)*hit*.15;group.updateMatrixWorld(true);
     if(naturalCombat&&ninja){
       for(const a of ninja.arms)a.pivot.visible=true;for(const s of sleeves)s.upper.visible=s.lower.visible=false;
-      if(!melee&&(casting||pose>=0||attackAge<.24))ninja.combatPose(casting?1:attackAge<.24?Math.sin(attackAge/.24*Math.PI):0,pose>=0?.6:0,0,true);
+      if(!melee&&!ninja.casting&&(casting||pose>=0||attackAge<.24))ninja.combatPose(casting?1:attackAge<.24?Math.sin(attackAge/.24*Math.PI):0,pose>=0?.6:0,0,true);
       if(pose>=0&&pose!==lastSealPose)naturalMotion.play('seal');lastSealPose=pose;
       const seal=naturalMotion.update(dt,{pose,ready:pose>=0,reducedMotion});
-      if(!melee&&seal?.hands&&ninja.bones)for(let i=0;i<2;i++){const side=i===0?1:-1;reachResidentHand(ninja.root,ninja.bones.arms[i],ninja.bones.elbows[i],ninja.bones.hands[i],seal.hands[i],side,[side*.8,1.65,.25]);}
+      if(!melee&&!ninja.casting&&seal?.hands&&ninja.bones)for(let i=0;i<2;i++){const side=i===0?1:-1;reachResidentHand(ninja.root,ninja.bones.arms[i],ninja.bones.elbows[i],ninja.bones.hands[i],seal.hands[i],side,[side*.8,1.65,.25]);}
       ninja.meleePose(fighter.hp>0?melee:null);
     }else if(skinned){ninja.syncCombatHands(rig.hands);for(const s of sleeves)s.upper.visible=s.lower.visible=false;}
     else if(ninja)for(let i=0;i<sleeves.length;i++){
@@ -103,7 +103,8 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
     const hit=raycaster.intersectObject(creature.root,true)[0];
     return hit?{point:hit.point.toArray(),part:hit.object.userData.guardianPart||hit.object.name,t:hit.distance/length}:null;
   }
-  return {group,rig,update,shield,aura,guardianContact,setNaturalCombat:value=>{naturalCombat=!!value;attackAge=1;lastSealPose=-1;naturalMotion.reset();ninja?.setCombatMode(!naturalCombat);},throwWeapon:()=>{attackAge=0;leader?.playCombatAction('throw');},setMonsterStrike:value=>creature?.setStrike?.(value),setGuardianCombatState:s=>{creature?.setCombatState?.(s);guardianAura?.setCombatState(s);},get guardianAnimation(){return creature?.animationState?.()||guardianAura?.animationState()||null;},get ninja(){return ninja;},guardianMouth:p=>(creature||guardianAura)?.mouthPosition(p).toArray(),setGuardianArtPose:p=>{creature?.setArtPose?.(p);guardianAura?.setArtPose(p);},get guardianAura(){return guardianAura?.root;},get legs(){return ninja?.legs||[];},setInkViewport:(w,h)=>{rig.setInkViewport(w,h);leader?.setInkViewport(w,h);ninja?.setInkViewport(w,h);},setAppearance};
+  return {group,rig,update,shield,aura,guardianContact,
+    cast(spell){leader?.playCombatAction('cast',spell.style);ninja?.castSpell(spell.style);},setNaturalCombat:value=>{naturalCombat=!!value;attackAge=1;lastSealPose=-1;naturalMotion.reset();ninja?.setCombatMode(!naturalCombat);},throwWeapon:()=>{attackAge=0;leader?.playCombatAction('throw');},setMonsterStrike:value=>creature?.setStrike?.(value),setGuardianCombatState:s=>{creature?.setCombatState?.(s);guardianAura?.setCombatState(s);},get guardianAnimation(){return creature?.animationState?.()||guardianAura?.animationState()||null;},get ninja(){return ninja;},guardianMouth:p=>(creature||guardianAura)?.mouthPosition(p).toArray(),setGuardianArtPose:p=>{creature?.setArtPose?.(p);guardianAura?.setArtPose(p);},get guardianAura(){return guardianAura?.root;},get legs(){return ninja?.legs||[];},setInkViewport:(w,h)=>{rig.setInkViewport(w,h);leader?.setInkViewport(w,h);ninja?.setInkViewport(w,h);},setAppearance};
 }
 
 // The world avatar uses its own arms; the first-person hands stay detached.
@@ -114,12 +115,13 @@ export async function createPlayerAvatar(scene) {
   function update(dt,time,pose,ready,fighter,hit=0,casting=false,moving=false,reducedMotion=false,swordMotion=null,windPower=0){
     const velocity={x:dt>0?(group.position.x-previousPosition.x)/dt:0,z:dt>0?(group.position.z-previousPosition.z)/dt:0};previousPosition.copy(group.position);
     dashFacingTime=Math.max(0,dashFacingTime-dt);if(dashFacingTime>0)group.rotation.y=dashFacing;
-    hero.update(reducedMotion?0:time,moving&&!reducedMotion,velocity,dt,false,{pose,ready,reducedMotion,swordMotion,windPower});
+    hero.update(reducedMotion?0:time,moving&&!reducedMotion,velocity,dt,false,{pose,ready,reducedMotion,swordMotion,windPower,impact:reducedMotion?0:Math.sin(Math.PI*T.MathUtils.clamp((.8-hit)/.24,0,1))});
     rig.update(dt,time,pose,ready,moving,casting?.8:0,reducedMotion);group.updateMatrixWorld(true);
   }
   return {group,rig,legs:hero.legs,update,
+    cinematicPose:(time,cinematicPose)=>hero.update(time,false,null,0,false,{cinematicPose}),
     seal:()=>hero.playCombatAction('seal'),
-    throwWeapon:()=>hero.playCombatAction('throw'),cast:spell=>hero.playCombatAction('cast',spell.style),
+    throwWeapon:()=>hero.playCombatAction('throw'),cast:spell=>hero.playCombatAction('cast',spell.style,spell.castProgress),
     swingSword:index=>hero.playCombatAction('sword',index),
     swordBlade:hero.swordBlade,
     poseSword:(motion,time,reducedMotion,windPower)=>hero.update(time,false,null,0,false,{swordMotion:motion,reducedMotion,windPower}),

@@ -256,6 +256,14 @@ export class WaterArts {
     const carried = new T.Group(); g.add(carried); g.userData.carried = carried;
     return g;
   }
+  adoptWave(shot,g) {
+    g.userData.pool=this.summonPool();
+    g.userData.pool.visible=false;
+    g.userData.raised=true;
+    g.rotation.y=Math.atan2(shot.normal[0],shot.normal[2]);
+    g.position.fromArray(shot.origin).addScaledVector(new T.Vector3(...shot.normal),4.5);
+    this.shots.set(shot,this.add(g));
+  }
   summonPool() {
     const g = new T.Group();
     const material=new T.ShaderMaterial({
@@ -352,7 +360,11 @@ export class WaterArts {
           pool.userData.surface.material.uniforms.uAge.value=s.age;
         }
         if (s.style === 'tsunami') {
-          const growth = s.growth;
+          // After the cinematic the crest is already overhead. Keep the
+          // original buildup timer and collision sweep entirely in gameplay.
+          const raised=g.userData.raised&&s.phase==='gathering';
+          const growth=raised?1:s.growth;
+          if(raised)g.position.fromArray(s.origin).addScaledVector(new T.Vector3(...s.normal),4.5);
           const pool=g.userData.pool;pool.visible=s.phase==='gathering';pool.position.set(s.origin[0],.14,s.origin[2]);
           // Start as a bounded puddle at the feet; spread outward as the wave rises.
           pool.scale.setScalar(.14+.36*Math.min(1,s.age/.35)+.5*growth);

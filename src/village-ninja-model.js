@@ -32,8 +32,8 @@ export function attachVillageNinja(root,profile,fallback){
     }
     apply(bones.hips,rotation(forward*weight*.045*(1-sprintBlend)+sprintLean,0,-side*weight*.05));
     bones.hips.position.y=hipsY-gait.drop*bones.legLength+Math.sin(time*2)*.008*(1-weight)/scale;
-    apply(bones.spine,rotation(-forward*weight*.018,0,side*weight*.018));apply(bones.chest,rotation(-forward*weight*.012+(acting?.lean||0),0,side*weight*.012));
-    apply(bones.head,rotation(Math.sin(time*.9+profile.variant)*.012+(acting?.nod||0),Math.sin(time*.5+profile.variant)*.025));
+    apply(bones.spine,rotation(-forward*weight*.018+state.pitch,state.sway*.052,side*weight*.018+state.bank));apply(bones.chest,rotation(-forward*weight*.012+(acting?.lean||0)+state.breath,state.sway*.04,side*weight*.012+state.sway*.02));
+    apply(bones.head,rotation(-state.pitch*.6+Math.sin(time*.9+profile.variant)*.012+(acting?.nod||0),Math.sin(time*.5+profile.variant)*.025));
     const blink=((time+profile.variant*.61)%4.6+4.6)%4.6;
     visual.traverse(o=>{if(o.morphTargetDictionary&&o.morphTargetInfluences){const index=o.morphTargetDictionary.Fcl_EYE_Close;if(index!==undefined)o.morphTargetInfluences[index]=blink<.15?Math.sin(blink/.15*Math.PI):0;}});
   }
@@ -65,6 +65,24 @@ export function attachVillageNinja(root,profile,fallback){
       apply(bones.legs[i],rotation(i===0?-.22-attack*.2:.25+attack*.18,0,i===0?.11:-.11));apply(bones.knees[i],rotation(.25+attack*.2));
     }
   }
+  const previousArm=new T.Quaternion(),previousElbow=new T.Quaternion();
+  function spellPose(pose){
+    if(!pose||!bones)return;
+    const w=pose.weight;
+    for(let i=0;i<2;i++){
+      const a=pose.arms[i];
+      previousArm.copy(bones.arms[i].quaternion);
+      previousElbow.copy(bones.elbows[i].quaternion);
+      arm(i,a.pitch,a.spread,a.flex);
+      bones.arms[i].quaternion.slerp(previousArm,1-w);
+      bones.elbows[i].quaternion.slerp(previousElbow,1-w);
+      bones.legs[i].quaternion.premultiply(rotation(-pose.drop*w*1.4));
+      bones.knees[i].quaternion.premultiply(rotation(pose.drop*w*2.8));
+    }
+    bones.hips.position.y-=pose.drop*w/scale;
+    bones.hips.quaternion.premultiply(rotation(pose.lean*w*.7,pose.twist*w*.35));
+    bones.chest.quaternion.premultiply(rotation(pose.lean*w*.3,pose.twist*w*.65));
+  }
   function swordPose(frame,weight){
     if(!bones)return null;
     const [,lean,drop]=frame.body;
@@ -88,5 +106,5 @@ export function attachVillageNinja(root,profile,fallback){
     }
     return true;
   }
-  return {ready,update,combatPose,swordPose,syncCombatHands,setCombatMode(value){combat=value;handsVisible();},setInkViewport(w,h){ink.uniforms.viewport.value.set(w,h);},get loaded(){return !!visual;},get model(){return visual;},get bones(){return bones;},state:()=>lastState,dispose(){alive=false;if(!visual){ink.dispose();return;}visual.removeFromParent();const gs=new Set(),ms=new Set(),skeletons=new Set();visual.traverse(o=>{if(o.skeleton)skeletons.add(o.skeleton);if(o.userData.privateGeometry)gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])ms.add(m);});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());skeletons.forEach(s=>s.dispose());visual=null;ink.dispose();}};
+  return {ready,update,combatPose,spellPose,swordPose,syncCombatHands,setCombatMode(value){combat=value;handsVisible();},setInkViewport(w,h){ink.uniforms.viewport.value.set(w,h);},get loaded(){return !!visual;},get model(){return visual;},get bones(){return bones;},state:()=>lastState,dispose(){alive=false;if(!visual){ink.dispose();return;}visual.removeFromParent();const gs=new Set(),ms=new Set(),skeletons=new Set();visual.traverse(o=>{if(o.skeleton)skeletons.add(o.skeleton);if(o.userData.privateGeometry)gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])ms.add(m);});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());skeletons.forEach(s=>s.dispose());visual=null;ink.dispose();}};
 }

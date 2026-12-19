@@ -3,7 +3,7 @@ import {ENEMY_Z,ARENA_CENTER_Z,ARENA_RADIUS} from "./road-layout.js";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {buildInterior,INTERIORS} from "./adventure-interiors.js";
 import { toon, canvasTexture, glowTexture, windTime } from "./materials.js";
-import { inkMaterial, addInkOutline } from './ink-outline.js';
+import { INK_OUTLINES_ENABLED, inkMaterial, addInkOutline } from './ink-outline.js';
 import { createTerrainGrid, TerrainSurface } from './terrain-surface.js';
 let seed = 1681;
 const rand = () => {
@@ -167,7 +167,7 @@ export function createWorld() {
   const environment = [...scene.children];
   const ink=inkMaterial(.8,'#343d39'),leafInk=inkMaterial(.65,'#3d4543',true),outlines=[];
   const subjects=[],position=new T.Vector3();scene.updateMatrixWorld(true);
-  scene.traverse(o=>{
+  if(INK_OUTLINES_ENABLED)scene.traverse(o=>{
     if(!o.isMesh||o.isInstancedMesh||o.material.transparent||!['BoxGeometry','CylinderGeometry','IcosahedronGeometry'].includes(o.geometry.type))return;
     o.getWorldPosition(position);
     if(position.z< -48||Math.abs(position.x)>27)return;

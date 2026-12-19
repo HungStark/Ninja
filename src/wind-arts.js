@@ -79,13 +79,14 @@ export class WindArts {
     a.fighter.windControlTime=0;this.airborne.splice(this.airborne.indexOf(a),1);
     if(recover)this.recoveries.push({owner:a.victim,id:a.victimId,height:a.height,age:0});
   }
-  summon(owner,spell,pos,dir,casterId){
+  summon(owner,spell,pos,dir,casterId,formedModel){
     for(const s of [...this.spirits])if(s.owner===owner){s.root.removeFromParent();this.spirits.splice(this.spirits.indexOf(s),1);}
-    const root=this.group(),model=this.spiritModel.create(),body=model.body;root.add(body);
+    const root=this.group(),model=formedModel||this.spiritModel.create(),body=model.body;root.add(body);
+    body.position.set(0,0,0);
     const gusts=new T.Group();root.add(gusts);
     for(let i=0;i<9;i++)this.mesh(gusts,'gust',this.gustMaterial,[0,0,0],[1,1,1]);
     const facing=new T.Vector3(dir[0],0,dir[2]).normalize();
-    const s={owner,casterId,root,body,model,gusts,turned:new WeakSet(),age:0,life:spell.duration+spell.formation,duration:spell.duration,formation:spell.formation,normal:facing.lengthSq()?facing.toArray():[0,0,1],position:[...pos],width:spell.guardWidth,range:spell.guardRange,height:spell.guardHeight,reflections:0};
+    const s={owner,casterId,root,body,model,gusts,formed:!!formedModel,turned:new WeakSet(),age:0,life:spell.duration+spell.formation,duration:spell.duration,formation:spell.formation,normal:facing.lengthSq()?facing.toArray():[0,0,1],position:[...pos],width:spell.guardWidth,range:spell.guardRange,height:spell.guardHeight,reflections:0};
     this.spirits.push(s);this.placeSpirit(s);return s;
   }
   placeSpirit(s){
@@ -190,7 +191,7 @@ export class WindArts {
     for(const [w,g] of this.walls)if(!wallSet.has(w)){g.removeFromParent();this.walls.delete(w);}
     for(const w of wallSet){let g=this.walls.get(w);if(!g){g=this.makeWall();this.walls.set(w,g);}g.position.fromArray(w.p);g.rotation.y=Math.atan2(w.normal[0],w.normal[2]);for(let i=0;i<7;i++)g.children[i].position.x=Math.sin(time*5+i)*.25;}
     for(const s of this.spirits){
-      s.body.position.y=Math.sin(time*3)*.055;s.body.scale.setScalar(.32*ease(s.age/.85));
+      s.body.position.y=Math.sin(time*3)*.055;s.body.scale.setScalar(.32*(s.formed?1:ease(s.age/.85)));
       // Greet the caster, then turn toward incoming attacks without a camera cut.
       s.body.rotation.y=Math.PI*(1-ease((s.age-1.1)/.7));
       this.spiritModel.update(s.model,time,s.age+1e-6>=s.formation);

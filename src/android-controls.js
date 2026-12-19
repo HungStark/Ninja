@@ -2,7 +2,8 @@ import {SHURIKEN_TYPES} from './equipment.js';
 import {setupMobileLayout} from './mobile-layout.js';
 import {sprintTargetOffset,sprintTargetClearance} from './mobile-sprint.js';
 import {setupMobileTacticalControls} from './mobile-tactical-controls.js';
-export const androidInterface=()=>document.documentElement.dataset.android==='true'||(navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches);
+import {androidInterface} from './mobile-interface.js';
+export {androidInterface};
 export function setupAndroidControls({canvas,getState,seal,sealSpell,cast,holdStep,releaseStep,boost,look,pause,selectAmmo,toggleGuide,sprint,exploreMove,move,clear,heal,resume,handsImage}){
   if(!androidInterface())return null;
   if(!document.querySelector('link[href$="android.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='android.css';document.head.append(css);}

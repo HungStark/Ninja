@@ -356,7 +356,7 @@ export class EarthArts {
         e.mass.visible=packed>.001&&e.age<e.landTime;
         e.mass.position.set(e.orb[0],e.orb[1]-descent,e.orb[2]);
         e.mass.scale.setScalar(3.7*Math.cbrt(packed));
-        e.core.visible=e.age<e.holdEnd;e.core.position.fromArray(this.corePosition(e));e.core.scale.setScalar(.28+.22*ease(e.age/e.throwEnd));e.warning.visible=e.age>=e.throwEnd&&e.age<e.pullEnd;e.warning.position.y=this.heightAt(e.center[0]+e.spell.radius,e.center[2])+.18;
+        e.core.visible=e.age<e.holdEnd;e.core.position.fromArray(e.coreRaised?e.orb:this.corePosition(e));e.core.scale.setScalar(e.coreRaised?.5:.28+.22*ease(e.age/e.throwEnd));e.warning.visible=e.age>=e.throwEnd&&e.age<e.pullEnd;e.warning.position.y=this.heightAt(e.center[0]+e.spell.radius,e.center[2])+.18;
         e.platform.visible=visible&&e.age>=e.chargeTime;e.platform.position.set(e.center[0],this.centerHeight(e)-descent,e.center[2]);e.platform.rotation.z=fall*.6;
         for(let i=0;i<e.nodes.length;i++){const n=e.nodes[i],pull=this.rockProgress(e,n);n.mesh.visible=visible&&e.age>=n.liftAt;
           n.mesh.position.fromArray(this.rockPosition(e,n));

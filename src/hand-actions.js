@@ -1,5 +1,7 @@
+import {castDuration,sampleCast,castHand,hasCast} from './seal-motion.js';
 import * as T from 'three';
 import {SWORD_SWINGS,smooth} from './sword-combo.js';
+import {INK_OUTLINES_ENABLED} from './ink-outline.js';
 import {createShurikenGeometry} from './shuriken.js';
 
 // Camera space. Each key is [time, lateral reach, height, depth, pitch,
@@ -171,7 +173,7 @@ export function createHandActions(hands){
   function throwWeapon(weapon){
     if(!star){
       star=new T.Mesh(createShurikenGeometry(),new T.MeshStandardMaterial({roughness:.32,metalness:.45}));
-      star.add(new T.LineSegments(new T.EdgesGeometry(star.geometry,25),new T.LineBasicMaterial({color:'#273641'})));
+      if(INK_OUTLINES_ENABLED)star.add(new T.LineSegments(new T.EdgesGeometry(star.geometry,25),new T.LineBasicMaterial({color:'#273641'})));
       star.name='held-shuriken';
       star.scale.setScalar(.77);
       star.position.set(-.037,.062,-.015);
@@ -183,7 +185,8 @@ export function createHandActions(hands){
     star.visible=true;
     start('throw');
   }
-  function start(kind){current=kind;elapsed=0;}
+  let clip=null;
+  function start(kind,style=null){current=kind;clip=style;elapsed=0;}
   function stop(){
     if(previousCut!==null)interrupted=previousCut;
     start('');previousCut=null;
@@ -209,14 +212,16 @@ export function createHandActions(hands){
       if(!current)return;
       elapsed+=dt;
       if(star)star.visible=current==='throw'&&elapsed<.06;
-      const duration=gestures[current][1].at(-1)[0];
+      const duration=clip?castDuration(clip):gestures[current][1].at(-1)[0];
       if(elapsed>=duration){stop();return;}
       phase=elapsed;
       weight=smooth(elapsed/(current==='throw'?.034:.055))*smooth((duration-elapsed)/(current==='throw'?.103:.15));
     }
+    const castPose=clip&&!swing?sampleCast(clip,elapsed/castDuration(clip)):null;
     for(let i=0;i<2;i++){
       const h=hands[i],side=h.side,right=i===1,cutting=swing&&right;
       if(swing)sample(cutting?cuts[swing.index]:offhand,phase,frame);
+      else if(castPose)castHand(frame,castPose,i);
       else sample(gestures[current][i],phase,frame);
       const [x,y,z,pitch,yaw,roll,curl,spread,bend]=frame;
       const reach=weight*(reducedMotion?.52:1);
@@ -247,5 +252,5 @@ export function createHandActions(hands){
       }
     }
   }
-  return {stop,cast:style=>start(gesture(style)),throwWeapon,holdingShuriken:()=>!!star?.visible,update};
+  return {stop,cast:(style,progress=0)=>{start(gesture(style),hasCast(style)?style:null);elapsed=progress*castDuration(style);},throwWeapon,holdingShuriken:()=>!!star?.visible,update};
 }

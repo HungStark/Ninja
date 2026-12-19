@@ -37,15 +37,19 @@ export function createRoadMonster(type,element){
     part(leg,rounded,hide,0,-.32,0,.19,.4,.22);part(leg,rounded,shadow,0,-.75,.06,.13,.3,.16);
     legs.push({leg,phase:side===end?0:Math.PI});
   }
-  let strike=0;
+  let strike=0,phaseTime=0,running=0,lastTime=null,action=0;
   return {id:type+'-'+element,root,height:spec.height,
     borrow(parent){const post=root.parent,p=root.position.clone(),q=root.quaternion.clone(),visible=root.visible;parent.add(root);root.position.set(0,0,0);root.quaternion.identity();root.visible=true;return ()=>{post?.add(root);root.position.copy(p);root.quaternion.copy(q);root.visible=visible;strike=0;};},setStrike:value=>{strike=value;},
     update(time,moving){
-      const gait=moving?Math.sin(time*(boar?9:12)):0;
-      body.position.y=(moving?Math.abs(gait)*.09:Math.sin(time*2)*.025);
-      head.rotation.x=strike*.57;body.rotation.x=-strike*.15;head.position.z=1.03+Math.max(0,-strike)*.47;
-      tail.rotation.y=Math.sin(time*4)*.22;
-      for(const {leg,phase} of legs)leg.rotation.x=moving?Math.sin(time*(boar?9:12)+phase)*.52:0;
+      const dt=lastTime===null?0:Math.min(.1,Math.max(0,time-lastTime));lastTime=time;
+      running=T.MathUtils.damp(running,moving?1:0,10,dt);
+      action=T.MathUtils.damp(action,strike,boar?18:26,dt);
+      phaseTime+=dt*(boar?9:12)*running;
+      const gait=Math.sin(phaseTime)*running;
+      body.position.y=Math.abs(gait)*.09+Math.sin(time*2)*.025*(1-running);
+      head.rotation.x=action*.57-gait*.045;body.rotation.x=-action*.15+gait*.034;head.position.z=1.03+Math.max(0,-action)*.47;
+      tail.rotation.y=Math.sin(time*4)*.17+Math.sin(phaseTime-.55)*running*.23;
+      for(const {leg,phase} of legs)leg.rotation.x=Math.sin(phaseTime+phase)*.52*running;
     },
     dispose(){rounded.dispose();pointed.dispose();for(const m of [hide,shadow,ivory,ridge])m.dispose();}
   };

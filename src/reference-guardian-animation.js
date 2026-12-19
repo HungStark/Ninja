@@ -4,16 +4,17 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 function flowingDragon(meshes){
  const parts=meshes.map(mesh=>({mesh,rest:mesh.geometry.attributes.position.array.slice(),flow:mesh.geometry.attributes.guardianFlow}));
  const x=new Float64Array(32),z=new Float64Array(32),times=new Float64Array(32),delta=Array.from({length:13},()=>new T.Vector3());let count=0,cursor=0,last=-Infinity;
+ let wave=0;
  function past(wanted){let newer=(cursor+31)%32;for(let i=1;i<count;i++){const older=(cursor+31-i)%32;if(times[older]<=wanted){const t=clamp((wanted-times[older])/Math.max(.0001,times[newer]-times[older]));return [T.MathUtils.lerp(x[older],x[newer],t),T.MathUtils.lerp(z[older],z[newer],t)];}newer=older;}return [x[newer],z[newer]];}
  return {update(time,speed,position,yaw,scale,reduced){
   const px=position?.[0]||0,pz=position?.[2]||0,prev=(cursor+31)%32;
-  if(time<last||count&&Math.hypot(px-x[prev],pz-z[prev])>12){count=cursor=0;}last=time;
+  if(time<last||count&&Math.hypot(px-x[prev],pz-z[prev])>12){count=cursor=0;}const dt=clamp(time-last,0,.1);last=time;
   x[cursor]=px;z[cursor]=pz;times[cursor]=time;cursor=(cursor+1)%32;count=Math.min(32,count+1);
-  const moving=clamp(speed/4),frequency=1.1+moving*3.2;
+  const moving=clamp(speed/4),frequency=1.1+moving*3.2;wave+=dt*frequency;
   for(let i=0;i<13;i++){
    const t=i/12,[hx,hz]=past(time-(1-t)*.35),dx=hx-px,dz=hz-pz;
    let lx=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/(scale.x||1),lz=(dx*Math.sin(yaw)+dz*Math.cos(yaw))/(scale.z||1);
-   const limit=(1-t)*.85,k=Math.min(1,limit/(Math.hypot(lx,lz)||1)),amplitude=(.055+moving*.32)*(1-t*.75)*(reduced?0:1),phase=time*frequency+t*Math.PI*2;
+   const limit=(1-t)*.85,k=Math.min(1,limit/(Math.hypot(lx,lz)||1)),amplitude=(.055+moving*.32)*(1-t*.75)*(reduced?0:1),phase=wave+t*Math.PI*2;
    delta[i].set(lx*k+Math.sin(phase)*amplitude,Math.cos(phase)*amplitude*.22,lz*k+Math.cos(phase*.7)*amplitude*.18);
   }
   for(const {mesh,rest,flow} of parts){
@@ -34,40 +35,49 @@ export function createReferenceGuardianAnimation(id,body){
  const wings=entries.filter(([name])=>name.startsWith('wing-')),tails=entries.filter(([name])=>name.startsWith('tail-'));
  const dragon=id==='water'?flowingDragon(rig.flowMeshes):null;
  let state={},lastTime=null,gait=0,headPose={},snapshot={},previousHeight=0,landAge=1;
+ let pace=0,flight=0,flow=0,lean=0,charge=0,pulse=0,fold=0,lateral=0,longitudinal=1;
  return {setState(value){state=value||{};},get headPose(){return headPose;},state:()=>({...snapshot,legs:legs.map(j=>({hip:j.g.rotation.x,knee:j.knee?.rotation.x||0})),wings:wings.map(([,g])=>g.rotation.z)}),
   update(time,moving,reducedMotion,velocity){
    const dt=lastTime==null?0:clamp(time-lastTime,0,.1);if(lastTime!=null&&time<lastTime)gait=0;lastTime=time;
-   const speed=state.aiOwnedMovement?state.moveSpeed||0:moving?Math.max(1.5,Math.abs(velocity||0)):0,a=state.action,p=a?.parameters||{},age=a?.age||0,windup=p.windup||p.warning||.6;
-   const charge=a?clamp(age/windup)*(age<windup?1:a.role==='defense'?.85:0):0,release=a?.release,timed=!!a&&'release'in a,attackAge=age-(release?.age??(timed?Infinity:windup));
-   const repeat=!timed&&['melee','finisher'].includes(a?.role)&&!['wolf-plunge','turtle-collapse'].includes(a?.type),interval=repeat?p.interval||0:0,pulse=a&&a.role!=='defense'&&attackAge>=0?Math.exp(-(interval?attackAge%interval:attackAge)*9):0;
+   const heavy=id==='earth',targetSpeed=state.aiOwnedMovement?state.moveSpeed||0:moving?Math.max(1.5,Math.abs(velocity||0)):0,a=state.action,p=a?.parameters||{},age=a?.age||0,windup=p.windup||p.warning||.6;
+   const damp=(v,target,rate)=>dt===0?target:T.MathUtils.damp(v,target,rate,dt);
+   const speed=pace=damp(pace,targetSpeed,heavy?7:12);
+   const charging=a?clamp(age/windup)*(age<windup?1:a.role==='defense'?.85:0):0,release=a?.release,timed=!!a&&'release'in a,attackAge=age-(release?.age??(timed?Infinity:windup));
+   const repeat=!timed&&['melee','finisher'].includes(a?.role)&&!['wolf-plunge','turtle-collapse'].includes(a?.type),interval=repeat?p.interval||0:0,strike=a&&a.role!=='defense'&&attackAge>=0?Math.exp(-(interval?attackAge%interval:attackAge)*9):0;
+   charge=charging>charge?charging:damp(charge,charging,heavy?9:15);
+   pulse=damp(pulse,strike,strike>pulse?44:18);
    const height=state.offset?.y||0,airborne=height>.15;if(previousHeight>.15&&!airborne)landAge=0;else landAge+=dt;previousHeight=height;
    const landing=Math.exp(-landAge*12),stride=reducedMotion||airborne?0:clamp(speed/2),yaw=state.offset?.yaw||0,movement=state.moveVelocity||[0,0,speed],n=Math.hypot(movement[0],movement[2])||1;
    const forward=(movement[0]*Math.sin(yaw)+movement[2]*Math.cos(yaw))/n,sideways=(movement[0]*Math.cos(yaw)-movement[2]*Math.sin(yaw))/n;
-   const heavy=id==='earth';
+   flight+=dt*(id==='wind'?1:.74)*(3.5+4.5*stride);
+   flow+=dt*(1.8+stride*3.2);
+   lateral=damp(lateral,sideways,10);longitudinal=damp(longitudinal,forward,10);
+   lean=damp(lean,lateral*stride,6);
+   fold=damp(fold,airborne?1:0,18);
    gait+=dt*speed*(heavy?.49:.7);
    for(const leg of legs){
-    const phase=gait+(leg.side>0?Math.PI:0)+(leg.front?Math.PI:0),swing=Math.sin(phase),lift=Math.max(0,Math.cos(phase));
-    leg.g.rotation.set(-swing*(heavy?.32:.52)*stride*forward-(leg.front?.6:.4)*charge-(leg.front?.85:-.3)*pulse,0,swing*.3*stride*sideways);
+    const phase=gait+(heavy&&!leg.front?.63:0)+(leg.side>0?Math.PI:0)+(leg.front?Math.PI:0),swing=Math.sin(phase),lift=Math.max(0,Math.cos(phase));
+    leg.g.rotation.set(-swing*(heavy?.32:.52)*stride*longitudinal-(leg.front?.6:.4)*charge-(leg.front?.85:-.3)*pulse,0,swing*.3*stride*lateral);
     leg.g.position.copy(leg.base);leg.g.position.y+=lift*(heavy?.10:.20)*stride;
     if(leg.knee)leg.knee.rotation.x=lift*.75*stride+charge*.9+landing*.7;
     if(leg.foot)leg.foot.rotation.x=-(leg.knee?.rotation.x||0)*.35;
-    if(airborne){leg.g.rotation.x=leg.front?-.8:.65;if(leg.knee)leg.knee.rotation.x=.85;}
+    if(fold>.001){leg.g.rotation.x=T.MathUtils.lerp(leg.g.rotation.x,leg.front?-.8:.65,fold);if(leg.knee)leg.knee.rotation.x=T.MathUtils.lerp(leg.knee.rotation.x,.85,fold);}
     if(heavy&&['turtle-ram','turtle-spin'].includes(a?.type)&&age>=windup){leg.g.rotation.x=leg.front?-.65:.55;if(leg.knee)leg.knee.rotation.x=.8;}
    }
    for(const [name,g]of wings){
     const side=name.endsWith('left')?1:-1;
-    const beat=time*(id==='wind'?1:.74)*(moving?8:3.5);
-    g.rotation.z=side*((reducedMotion?0:Math.sin(beat)*(moving?.3:.09))+charge*.5-pulse*.7);
+    const beat=flight+Math.sin(flight)*.22;
+    g.rotation.z=side*((reducedMotion?0:Math.sin(beat)*(.09+.21*stride))+charge*.5-pulse*.7);
     g.rotation.x=charge*-.15+pulse*.3;
-    g.rotation.y=reducedMotion?0:side*Math.cos(beat)*(moving?.14:.044);
+    g.rotation.y=reducedMotion?0:side*Math.cos(beat)*(.044+.096*stride);
    }
    for(const [i,[,g]]of tails.entries()){
-    const phase=time*(moving?5:1.8)+i*.65;
-    g.rotation.y=(reducedMotion?0:Math.sin(phase)*.085)+charge*Math.sin(i)*.14+(release?.kind==='sweep'?(release.side?-1:1)*pulse*.75:0);
+    const phase=flow+i*.65;
+    g.rotation.y=(reducedMotion?0:Math.sin(phase)*.085-lean*.21)+charge*Math.sin(i)*.14+(release?.kind==='sweep'?(release.side?-1:1)*pulse*.75:0);
     g.rotation.x=-charge*.10+pulse*.12;
     if(id==='fire'&&!reducedMotion){
      // Fan open on release, with a ripple from the middle to the outer pair.
-     const side=(i-4)/4,wave=time*(moving?3:1.5)-Math.abs(i-4)*.79;
+     const side=(i-4)/4,wave=flow*.7-Math.abs(i-4)*.79;
      g.rotation.x+=Math.sin(wave)*.057;
      g.rotation.z=Math.cos(wave+i*.35)*.035+side*(charge*.12-pulse*.095);
     }else g.rotation.z=0;
@@ -75,7 +85,7 @@ export function createReferenceGuardianAnimation(id,body){
    for(const [name,g]of entries){
     if(name.startsWith('spirit-ribbon')){
      const side=name.startsWith('spirit-ribbon--')?-1:1;
-     const phase=time*(moving?2.8:1.34)+side*.63+Number(name.at(-1))*.79;
+     const phase=flow*.64+side*.63+Number(name.at(-1))*.79;
      g.rotation.z=reducedMotion?0:Math.sin(phase)*.073;
      g.rotation.x=reducedMotion?0:Math.cos(phase)*.054;
     }
@@ -89,8 +99,8 @@ export function createReferenceGuardianAnimation(id,body){
    body.getWorldScale(worldScale);const swim=dragon?.update(time,speed,state.bossPosition,yaw,worldScale,reducedMotion);
    body.position.y=restY+(reducedMotion?0:Math.sin(time*2)*.018+Math.abs(Math.sin(gait*2))*.055*stride)-charge*.30+pulse*.20-landing*.3;
    body.position.z=restZ-charge*.2+pulse*.5;body.rotation.x=charge*.16-pulse*.20+landing*.08;
-   body.rotation.z=(state.mechanics?.toppled?Math.PI/2:0)+(reducedMotion?0:Math.sin(gait)*.025*stride);
-   body.scale.copy(restScale);body.scale.y*=1-charge*.055-landing*.025;
+   body.rotation.z=(state.mechanics?.toppled?Math.PI/2:0)+(reducedMotion?0:Math.sin(gait)*.025*stride-lean*(heavy?.028:wings.length?.22:.083));
+   body.scale.copy(restScale);if(!heavy)body.scale.y*=1-charge*.025-landing*.018;
    headPose={headPull:charge*.4-pulse*.15,headTilt:-charge*.25+pulse*.3,...swim};
    snapshot={speed,gait,stride,charge,strike:pulse,releaseKind:release?.kind||null,landing,airborne,swimming:!!swim,tailLag:swim?.tailLag||0,stage:airborne?'leap':landing>.2?'land':charge>0?'windup':pulse>.1?'strike':a?'recover':moving?'move':'idle',legCount:id==='water'?0:legs.length,wingCount:wings.length,dragonMeshes:dragon?rig.flowMeshes.length:0,tailCount:tails.length};
   }
