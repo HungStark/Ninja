@@ -59,7 +59,7 @@ import {createFieldPatienceHud} from './field-patience-hud.js';
 const FACILITY_ACTIONS={clinic:'Hồi phục',shop:'Mua đồ'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
-export function createAdventure({canvas,renderer,roadVillage,cameraView,onRoadSign,onRoadMove,onRoadSpeed,onMoveSpeed=base=>base,onBattle,onDuel,onReturn,onLearn=()=>{},onLoadJourney=()=>{},onAdminChange=()=>{},onFieldKey=()=>false,onFieldTarget=()=>null,onFieldAttack=()=>{},onFieldMove=()=>{},onPointerAim=()=>{},onExploreDash=()=>null,onFieldPause=()=>{},onFieldLoadoutCancel=()=>{},onFieldReset=()=>{}}){
+export function createAdventure({canvas,renderer,roadVillage,explorationQuality,cameraView,onRoadSign,onRoadMove,onRoadSpeed,onMoveSpeed=base=>base,onBattle,onDuel,onReturn,onLearn=()=>{},onLoadJourney=()=>{},onAdminChange=()=>{},onFieldKey=()=>false,onFieldTarget=()=>null,onFieldAttack=()=>{},onFieldMove=()=>{},onPointerAim=()=>{},onExploreDash=()=>null,onFieldPause=()=>{},onFieldLoadoutCancel=()=>{},onFieldReset=()=>{}}){
   let stored;try{stored=readRoad(localStorage);}catch{}
   let intrusionCooldown=0;
   const greeted=new Set();
@@ -1044,7 +1044,7 @@ export function createAdventure({canvas,renderer,roadVillage,cameraView,onRoadSi
   function enteredHeroName(){const input=$('heroName');input.value=input.value.trim();return input.reportValidity()?input.value:null;}
   const restartDialog=$('newJourneyDialog');let pendingHero=null;
   const road=createRoad({
-    roadVillage,onPanel:handleRoadPanel,
+    roadVillage,explorationQuality,onPanel:handleRoadPanel,
     write(data){
       stored=data;
       try{localStorage.setItem(ROAD_KEY,JSON.stringify(data));return true;}catch{return false;}
@@ -1080,7 +1080,10 @@ export function createAdventure({canvas,renderer,roadVillage,cameraView,onRoadSi
     if(loading||admin.active||save.checkpointSave?.source!=='manual')return false;
     return runLoading('Đang khôi phục bản lưu tại ấn…',()=>{onReturn();onFieldReset();fieldBattle=false;world.setFieldCombat();encounter=null;restoreCheckpoint(save);world.clearEnemy();cooldown=45;distance=0;intrusionCooldown=0;enter(true,{reuseWorld:false,preserveHero:false});toast('Đã trở về trạng thái lưu tại ấn');return true;});
   }
-  function menu(){if(phase!=='explore')return;if(fieldBattle){onFieldPause();return;}dialog('HÀNH TRÌNH ĐÃ LƯU','Dừng chân một lát','Nếu mắc ở cửa hoặc góc đá, chọn Thoát kẹt để trở lại chỗ đứng an toàn gần nhất. Bạn không mất máu, xu hay tiến trình.',[['Tiếp tục',closeDialog],[admin.active?'Công cụ admin':'Bật chế độ admin',()=>admin.active?openAdmin():setAdminEnabled(true),true],['Trở về điểm lưu',()=>window.dispatchEvent(new Event('anhoa:checkpoint-settings')),true],['Cài đặt âm thanh',()=>window.dispatchEvent(new Event('anhoa:audio-settings')),true],...(!admin.active&&save.story.fieldRouteRevision!==FIELD_ROUTE_REVISION?[[FIELD_ROUTE.ui.enable,()=>{enableFieldRoute(save);refreshStory();toast(FIELD_ROUTE.ui.enabled);},true]]:[]),...(document.body.classList.contains('android-ui')?[['Tùy chỉnh giao diện',()=>window.dispatchEvent(new Event('anhoa:mobile-layout')),true]]:[]),['Thoát kẹt',()=>{held.clear();sprinting=false;momentum.x=momentum.z=0;path=[];journeyLegs=[];automaticJourney=false;action=null;world.recoverHero();cooldown=60;closeDialog();persist();toast('Đã trở lại vị trí đứng an toàn.');},true],['Về màn hình chính',()=>{persist();setPhase('home');$('continueJourney').hidden=false;},true]]);}
+  function menu(){if(phase!=='explore')return;if(fieldBattle){onFieldPause();return;}dialog('HÀNH TRÌNH ĐÃ LƯU','Dừng chân một lát','Nếu mắc ở cửa hoặc góc đá, chọn Thoát kẹt để trở lại chỗ đứng an toàn gần nhất. Bạn không mất máu, xu hay tiến trình.',[['Tiếp tục',closeDialog],[admin.active?'Công cụ admin':'Bật chế độ admin',()=>admin.active?openAdmin():setAdminEnabled(true),true],['Trở về điểm lưu',()=>window.dispatchEvent(new Event('anhoa:checkpoint-settings')),true],['Cài đặt âm thanh',()=>window.dispatchEvent(new Event('anhoa:audio-settings')),true],...(!admin.active&&save.story.fieldRouteRevision!==FIELD_ROUTE_REVISION?[[FIELD_ROUTE.ui.enable,()=>{enableFieldRoute(save);refreshStory();toast(FIELD_ROUTE.ui.enabled);},true]]:[]),...(document.body.classList.contains('android-ui')?[['Tùy chỉnh giao diện',()=>window.dispatchEvent(new Event('anhoa:mobile-layout')),true]]:[]),['Thoát kẹt',()=>{held.clear();sprinting=false;momentum.x=momentum.z=0;path=[];journeyLegs=[];automaticJourney=false;action=null;world.recoverHero();cooldown=60;closeDialog();persist();toast('Đã trở lại vị trí đứng an toàn.');},true],['Về màn hình chính',()=>{persist();setPhase('home');$('continueJourney').hidden=false;},true]]);
+    explorationQuality.className='journey-secondary';
+    $('dialogActions').firstElementChild.after(explorationQuality);
+  }
   $('nearbyAction').onclick=()=>{const item=nearest();if(item)interact(item);};
   root.querySelectorAll('[data-region]').forEach(g=>{const select=()=>{atlasSelection=g.dataset.region;renderAtlas();};g.onclick=select;g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();select();}};});
   function nearest(){

@@ -17,7 +17,7 @@ function button(parent,label,fn,primary=false){
   b.type='button';b.onclick=fn;parent.append(b);return b;
 }
 const sequence=n=>n===8?'ASD':n<=40?'DSAW':['SWDA','ADSW','DWASD','WSADA','DAWSW','SADWA','AWDSA','DSAWDS'][Math.floor((n-41)/30)];
-export function createRoad({write,battle,home,sign,roadVillage,onPanel}){
+export function createRoad({write,battle,home,sign,roadVillage,explorationQuality,onPanel}){
   const root=node('section');root.id='road';root.hidden=true;
   const bar=node('div',null,'road-bar'),panel=node('section',null,'road-card'),progress=node('div',null,'road-progress');
   const fill=node('i');progress.append(fill);
@@ -26,8 +26,14 @@ export function createRoad({write,battle,home,sign,roadVillage,onPanel}){
   root.append(bar,progress,panel,notice);document.body.append(root);
   let s,scene,stage,endingTime=0,walk=0,pickupTime=0,tab='',message='',trace='',fast=false,ready=false;
   function persist(){notice.hidden=write(s);}
+  let quality=1;
+  function setQuality(index){
+    quality=index;
+    scene?.setQuality(index);
+  }
   function start(save){
     s=save;scene??=createRoadScene(roadVillage);
+    scene.setQuality(quality);
     arrive(s.road.cleared.includes(s.road.n));
   }
   function arrive(stopped=false){
@@ -167,7 +173,10 @@ export function createRoad({write,battle,home,sign,roadVillage,onPanel}){
     const clear=s.road.cleared.includes(n);
     if(tab==='pause'){
       const a=card(tr('pause'),tr('checkpoint')+' '+s.road.checkpoint,tr('step')+' '+n);
-      button(a,tr('resume'),()=>tabTo(''),true);button(a,tr('menu'),depart);return;
+      button(a,tr('resume'),()=>tabTo(''),true);
+      explorationQuality.className='';
+      a.append(explorationQuality);
+      button(a,tr('menu'),depart);return;
     }
     if(tab){panel.hidden=true;return;}
     if(s.road.done){
@@ -276,5 +285,5 @@ export function createRoad({write,battle,home,sign,roadVillage,onPanel}){
     if(walk===1&&!ready){ready=true;refresh();}
     scene.update(tab?0:dt,walk,reduced);return moving;
   }
-  return {start,show,hide,tick,finish,persist,updateInventory,closePanel:()=>tabTo(''),get done(){return !!s?.road.done;},get view(){return scene;},get progress(){return walk;}};
+  return {start,show,hide,tick,finish,persist,setQuality,updateInventory,closePanel:()=>tabTo(''),get done(){return !!s?.road.done;},get view(){return scene;},get progress(){return walk;}};
 }

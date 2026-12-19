@@ -103,6 +103,7 @@
   "checkpoint": ["Điểm hồi sinh · Chặng","Respawn at stage"],
   "storage": ["Không thể lưu trên thiết bị này","Device save unavailable"],
   "pause": ["Tạm dừng","Paused"],
+  "graphics": ["Đồ họa","Graphics"],
   "resume": ["Tiếp tục","Resume"],
   "menu": ["Về trang chủ","Return home"],
   "end": ["Hoàn thành Cửu Ấn","Nine Seals complete"],

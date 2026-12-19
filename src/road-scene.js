@@ -27,7 +27,10 @@ export function createRoadScene(roadVillage){
   const rim=new T.DirectionalLight('#b9caff',0);
   rim.position.set(-4,6,-8);
   scene.add(land,event,light,sky,rim);
-  const petals=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffe2cf}),95);
+  const moteCounts=[140,95,40];
+  function setQuality(index){petals.count=moteCounts[index];}
+  const petals=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffe2cf}),moteCounts[0]);
+  setQuality(1);
   petals.frustumCulled=false;
   const shade=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x152635,transparent:true,opacity:.27,depthWrite:false}));
   shade.rotation.x=-Math.PI/2;shade.scale.set(.64,.32,1);
@@ -426,6 +429,6 @@ export function createRoadScene(roadVillage){
     if(companion)companion.root.visible=withAlly&&!value;
     event.visible=!value&&!(stage.kind==='fight'&&stageCleared());
   }
-  return {scene,camera,spawn,loot,setup,update,weather,setBattle,dress,seal,runner};
+  return {scene,camera,spawn,loot,setup,update,weather,setQuality,setBattle,dress,seal,runner};
 
 }
