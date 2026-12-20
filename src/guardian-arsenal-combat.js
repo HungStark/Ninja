@@ -21,7 +21,7 @@ function tick(c,dt){
   const onIce=r.ice.some(e=>c.distance(e.p,c.body)<e.r);if(onIce)m.iceSpeed=1.4;else m.iceSpeed=1;
   m.drift??={};for(const t of c.targets){const icy=r.ice.some(e=>c.distance(e.p,t.pos)<e.r),old=m.drift[t.id]||[0,0,0],v=t.velocity||[0,0,0];let drift=old.map((x,i)=>(x*Math.exp(-dt*5)+(v[i]-x)*dt*2)*(icy?1:0));const speed=Math.hypot(...drift);if(speed>1.3)drift=drift.map(x=>x/speed*1.3);m.drift[t.id]=drift;if(icy)c.moveTarget(t,c.add(t.pos,c.mul(drift,dt)));}
  }
- m.summary={realm:c.id==='water'?(/absorb|sky-ocean/.test(c.action?.type)?'abyss':/claws|tail|submerge/.test(c.action?.type)?'dragon':'water'):null,stage:c.stage,pressure:m.pressure||0,momentum:Math.round((m.momentum||0)*10)/10,tailGroupsDisabled:(m.disabledGroups||[]).filter(until=>until>c.clock).length,afterimages:r.images.length,feathers:r.feathers.length,plants:r.plants.length,ice:r.ice.length,brokenLegs:m.brokenLegs||0,toppled:(m.toppledUntil||0)>c.clock,trueTell:(m.trueTellUntil||0)>c.clock,counter:m.counter&&m.counter.until>c.clock?m.counter.kind:null};
+ m.summary={realm:c.id==='water'?(/absorb|sky-ocean/.test(c.action?.type)?'abyss':c.action?.type==='dragon-submerge'?'dragon':'water'):null,stage:c.stage,pressure:m.pressure||0,momentum:Math.round((m.momentum||0)*10)/10,tailGroupsDisabled:(m.disabledGroups||[]).filter(until=>until>c.clock).length,afterimages:r.images.length,feathers:r.feathers.length,plants:r.plants.length,ice:r.ice.length,brokenLegs:m.brokenLegs||0,toppled:(m.toppledUntil||0)>c.clock,trueTell:(m.trueTellUntil||0)>c.clock,counter:m.counter&&m.counter.until>c.clock?m.counter.kind:null};
  updateInstincts(c);
 }
 function defense(c,shot){

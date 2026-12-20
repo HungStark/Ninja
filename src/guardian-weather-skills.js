@@ -49,19 +49,29 @@ function crest(c,a,p,angle,damage){
 }
 
 export function dive(a,c,t){
- const {at,predict,mark,hurt,patch}=a.skillTools;
+ const {at,predict,direction,mark,patch,swipe,src}=a.skillTools;
+ const wide=a.tail.type==='dragon-tail',radius=wide?3:2.35;
  at('sink',0,()=>{
-  a.to=c.fitBody(predict(t,.45),'land');
+  // Stop short of the predicted position so the tail can actually reach
+  // across it. The landing stays fixed even if the target dashes away.
+  const goal=predict(t,.45),axis=direction(a.origin,goal);
+  a.to=c.fitBody(c.sub(goal,c.mul(axis,2.35)),'land');
   c.telegraphLine(a.origin,a.to,.46,a.windup);
-  mark(a.to,2.35,a.windup,()=>{
+  mark(a.to,radius,a.windup,()=>{
    if(c.action!==a)return;
-   hurt(a.to,2.35,a.damage,{air:.55});
-   patch('puddle',a.to,2.35,7);
+   c.flash(a.to,radius);
+   patch('puddle',a.to,radius,wide?8:7);
   },'none');
  });
  const q=ease((a.age-.13)/(a.windup-.23));
  c.setBody(c.add(a.origin,c.mul(c.sub(a.to,a.origin),q)));
- if(a.age>=a.windup&&a.age<a.windup+.86)c.memory.exposedUntil=c.clock+.05;
+ if(a.age<a.windup)return;
+ if(a.age<a.windup+.86)c.memory.exposedUntil=c.clock+.05;
+ at('surface',a.windup,()=>{
+  a.close=!t.untargetable&&t.id===a.targetId&&c.distance(c.body,t.pos)<=a.tail.range;
+ });
+ if(!a.close||t.id!==a.targetId)return;
+ swipe('tail',a.windup+a.tail.windup,a.tail.range,wide?Math.PI*1.4:Math.PI,a.tail.damage,{air:.55},{...src,type:'dragon-tail'});
 }
 
 export function ocean(a,c,t){

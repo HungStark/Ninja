@@ -22,7 +22,7 @@ export function habitatPose(c,dt,previous,returning){
  const yaw=c.pose.yaw??0;
  const bank=Math.max(-1,Math.min(1,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/(dt*4)));
  const rest=wind?1.91+.21*Math.sin(c.clock*3.5):-.87+.12*Math.sin(c.clock*2.6);
- let height=rest,pitch=0,roll=-bank*(wind?.36:.11),fold=0;
+ let height=rest,pitch=0,roll=-bank*(wind?.36:.11),fold=0,spin=0,whip=0;
  const grounded=Math.max(0,(m.groundedUntil||0)-c.clock);
  if(wind){
   if(grounded>0){height=0;roll=.19;pitch=.16;fold=.83;}
@@ -47,21 +47,34 @@ export function habitatPose(c,dt,previous,returning){
   const phase=a.age/a.duration;
   if(a.type==='dragon-submerge'){
    height=rest-4.8*ease(a.age/.32)+6.2*ease((a.age-a.windup+.22)/.34)-1.4*ease((a.age-a.windup-.25)/.7);
+   const sweep=a.swipes?.tail;
+   if(sweep){
+    const u=a.age-a.windup-a.tail.windup;
+    // A short counter-turn unwinds harmlessly when the target dodges.
+    spin=-.54*ease((u+.42)/.3)*(1-ease(u/.19));
+    if(sweep.released){
+     spin+=Math.PI*2*ease(u/.32);
+     whip=ease(u/.14)*(1-ease((u-.17)/.27));
+     height+=.78*whip;
+     roll=.29*Math.sin(spin);
+    }
+   }
   }else if(a.type==='dragon-absorb'){
    height+=1.15*ease(a.age/.5)*(1-ease((a.age-a.windup)/.8));
    pitch=-.14*Math.sin(Math.PI*phase);
   }else if(a.type==='dragon-sky-ocean'){
    const rise=ease((a.age-.4)/2.1),fall=ease((a.age-2.8)/.82);
    height+=8.6*(rise-fall);pitch=.42*(Math.sin(fall*Math.PI)-Math.sin(rise*Math.PI));
-  }else if(a.type==='dragon-tail')roll=.22*Math.sin(phase*Math.PI*2);
+  }
  }
  // Face along the tangent in a bank, retain lock on the victim when aiming.
  const travel=speed>.2&&(returning||!a||a.circling||a.type==='dragon-submerge');
- const heading=travel?Math.atan2(dx,dz):yaw;
+ const locked=a?.swipes?.tail?.d;
+ const heading=travel?Math.atan2(dx,dz):locked?Math.atan2(locked[0],locked[2]):yaw;
  const turn=heading-(m.heading??heading);
  m.heading=(m.heading??heading)+Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*(travel?9:17)));
  m.altitude=mix(m.altitude??height,height,1-Math.exp(-dt*(grounded?9:24)));
  m.bank=mix(m.bank||0,roll,1-Math.exp(-dt*9));
- m.flightPose={y:m.altitude,lean:pitch,roll:m.bank,yaw:m.heading,fold};
+ m.flightPose={y:m.altitude,lean:pitch,roll:m.bank,yaw:m.heading+spin,fold,whip};
  Object.assign(m.summary,{grounded,submerged:!wind&&m.altitude < -2.8,altitude:m.altitude});
 }

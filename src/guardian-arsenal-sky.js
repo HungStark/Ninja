@@ -31,7 +31,7 @@ export function updateSkySkill(a,c,dt){
   at('spent',a.duration-.1,()=>{c.memory.momentum=0;c.memory.exposedUntil=c.clock+.8;});break;
  case 'eagle-tempest':cyclone(a,c,t,dt,true);break;
  case 'turtle-stomp':
-  at('tell',0,()=>mark(c.body,2,a.windup,()=>{},'none'));at('stomp',a.windup,()=>ring(c.body,a.damage,10));break;
+  at('tell',0,()=>mark(c.body,2,a.windup,()=>{},'none'));at('stomp',a.windup,()=>{if(!t.untargetable&&c.distance(c.body,t.pos)<=a.range)ring(c.body,a.damage,10);});break;
  case 'turtle-headbutt':
   {const d=rush('headbutt',a.windup,a.damage);if(d?.done&&!d.rocks){d.rocks=true;for(let i=1;i<=3;i++){const p=c.add(d.from,c.mul(c.sub(d.to,d.from),i/3));mark(p,1,.5,()=>c.object('rock',p,35,.8,5,{solid:true,src}));}}}break;
  case 'turtle-spin':
@@ -78,7 +78,7 @@ export function updateSkySkill(a,c,dt){
    }
   });break;
  case 'gold-double':
-  swipe(0,a.windup,5,Math.PI*.8);swipe(1,a.windup+.45,5,Math.PI*.9);at('edge',a.windup+.45,()=>fan(1,.1,null,{style:'goldarc',piercing:true}));break;
+  swipe(0,a.windup,5,Math.PI*.8);swipe(1,a.windup+.45,5,Math.PI*.9);at('edge',a.windup+.45,()=>{if(a.swipes?.[1]?.released)fan(1,.1,null,{style:'goldarc',piercing:true});});break;
  case 'gold-fan':
   at('fan',a.windup,()=>fan(Math.min(11,remainingFeathers(c)),1.5,null,{style:'feather',armorPiercing:true,featherLife:8}));break;
  case 'gold-hunt':

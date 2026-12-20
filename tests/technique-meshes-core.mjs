@@ -33,7 +33,12 @@ const boss=createGuardianArsenalCombat(scene);
 for(const [element,d] of Object.entries(designs))for(const [i,s] of d.skills.entries()){
   boss.reset(element);
   const f={hp:800,maxHp:1000},step=()=>boss.update(1/60,f,p,b,()=>({damage:0}),{aiEnabled:false});
-  step();assert.ok(boss.trigger(i,p,b,f),s.type);step();visible(s.type);
+  step();assert.ok(boss.trigger(i,p,b,f),s.type);step();visible(s.after||s.type);
+  if(s.after==='dragon-submerge'){
+    for(let j=0;j<94;j++)step();
+    assert.equal(boss.state().action.release.kind,'sweep');
+    visible('dragon-tail');
+  }
   boss.clear();assert.equal(scene.children.length,0);
 }
 boss.dispose();

@@ -24,7 +24,7 @@ export function updateStormSkill(a,c,dt){
   at('absorb',0,()=>{channel('tails');a.consumed=resources().fire.length;for(const e of resources().fire)c.destroy(e);for(const e of c.all('projectile').filter(e=>e.recallable)){e.v=c.unit(c.sub([c.body[0],1.5,c.body[2]],e.p));e.life=Math.min(e.life,e.age+1);e.piercing=true;}a.end=predict(t,.65);c.telegraphLine(c.body,a.end,1.6,a.windup);});
   at('breath',a.windup,()=>{if(c.memory.channel?.broken)return;const end=c.add(c.body,c.mul(direction(c.body,a.end),28));c.beam([c.body[0],1.5,c.body[2]],[end[0],1.5,end[2]],.6+Math.min(4,a.consumed)*.12,.6);c.attackLine(c.body,end,.7,a.damage*(1+Math.min(5,a.consumed)*.15),{},src);});break;
  case 'fox-tail-rage':
-  at('channel',0,()=>channel('tails'));for(let i=0;i<4;i++){const time=a.windup+i*(i%2?.8:.55);swipe(i,time,8,i%2?Math.PI*.35:Math.PI,a.damage);at('marks'+i,Math.max(0,time-.55),()=>{if(c.memory.channel?.broken)return;const p=predict(t,.2);for(const side of [-1,1])mark(c.add(p,[side*1.2,0,0]),1,.55,()=>hurt(c.add(p,[side*1.2,0,0]),1,a.damage),'flame');});}break;
+  at('channel',0,()=>channel('tails'));for(let i=0;i<4;i++){const time=a.windup+i*(i%2?.8:.55);swipe(i,time,a.range,i%2?Math.PI*.35:Math.PI,a.damage);at('marks'+i,Math.max(0,time-.55),()=>{if(c.memory.channel?.broken||c.distance(c.body,t.pos)>a.range)return;const p=predict(t,.2);for(const side of [-1,1])mark(c.add(p,[side*1.2,0,0]),1,.55,()=>hurt(c.add(p,[side*1.2,0,0]),1,a.damage),'flame');});}break;
  case 'fox-suns':
   at('suns',0,()=>{channel('tails',.12);a.suns=[];for(let i=0;i<9;i++){const p=c.fit(c.add(c.body,[Math.sin(i*.7)*3,0,Math.cos(i*.7)*3])),e=c.object('sun',p,18,.5,7,{src});e.update=()=>{e.root.position.y=4*Math.min(1,e.age/.7)**2;};e.root.name='guardian-sun';e.sun=true;a.suns.push(e);const goal=i<2?predict(t,.8):c.randomPoint({radius:1.3});later(.95+i*.8,()=>{if(e.dead)return;c.telegraphLine(e.p,goal,.13,.55);
    // Animate the sun along its announced path without moving its gameplay position early.
@@ -38,12 +38,8 @@ export function updateStormSkill(a,c,dt){
     remnant.update=()=>{remnant.root.position.fromArray(c.add(from,c.mul(c.sub(c.add(c.body,[0,1,0]),from),remnant.age/.75)));};
    }a.end=predict(t,.45);c.telegraphLine(c.body,a.end,2.2,.8);});
   at('final',a.duration-.35,()=>{if(c.memory.channel?.broken)return;const end=c.add(c.body,c.mul(direction(c.body,a.end),32));c.beam([c.body[0],1.5,c.body[2]],[end[0],1.5,end[2]],1,.5);c.attackLine(c.body,end,1.1,a.damage,{},c.source(a));});break;
- case 'dragon-claws':
-  swipe(0,a.windup,5,Math.PI*.7);swipe(1,a.windup+.45,5,Math.PI*.8);at('fan',a.windup+.9,()=>fan(5,1.3,null,{style:'waterball',speed:11}));break;
  case 'dragon-wave':
   at('wave',a.windup,()=>c.prepareWave({...a,speed:9,waveWidth:18,gapWidth:0,radius:.5},t,0));break;
- case 'dragon-tail':
-  swipe('tail',a.windup,6.5,Math.PI*1.7,a.damage);at('pool',a.windup+.15,()=>{patch('puddle',c.body,3,8);c.prepareWave({...a,speed:8,waveWidth:12,gapWidth:0,radius:.5},t,0);});break;
  case 'dragon-roaming-vortex':
   a.circling=true;
   const arc=a.age/a.duration*Math.PI*2;

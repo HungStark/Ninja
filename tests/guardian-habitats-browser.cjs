@@ -39,12 +39,18 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),asser
     g.combatTest.position('player',[0,1.72,-5]);g.advance(.24);
    },id);
    const ultimate=require('../src/guardian-arsenal.json')[id].skills.length-1;
-   for(const [name,art,time] of [['idle',null,0],['ultimate',ultimate,2.4],['impact',null,2.5],['end',null,3.8]]){
+   const breach=id==='water'?[['dive',5,.5],['surface',null,.69],['tail',null,.47],['rest',null,2.1]]:[];
+   for(const [name,art,time] of [['idle',null,0],...breach,['ultimate',ultimate,2.4],['impact',null,2.5],['end',null,3.8]]){
     const s=await page.evaluate(([art,time])=>{const g=__AN_HOA__;if(art!=null&&!g.guardianArt(art))throw Error('Failed to cast');for(let i=0;i<4;i++){g.setHealth('player',300);g.advance(time/4);}return g.state()},[art,time]);
     if(name==='idle'&&mobile&&id==='wood')assert.equal(s.guardianPhases.mechanics.parasite>0,key==='wood');
     console.log(key,name,s.guardianPhases.phase,s.guardianPhases.offset.y,s.graphics.drawCalls,s.guardianPhases.action?.type);
     await page.screenshot({path:out+'/'+(mobile?'road-':'')+key+'-'+name+'.png'});
     if(name==='idle'&&['water','wind'].includes(id))assert.ok(id==='water'?s.guardianPhases.offset.y<0:s.guardianPhases.offset.y>1.5);
+    if(name==='dive')assert.ok(s.guardianPhases.mechanics.submerged);
+    if(name==='tail'){
+     assert.equal(s.guardianPhases.action?.release?.kind,'sweep');
+     assert.ok(s.guardianPhases.offset.whip>.8);
+    }
     if(name==='ultimate'){
      if(['water','wind'].includes(id))assert.ok(s.guardianPhases.offset.y>5);
      assert.equal(s.guardianPhases.action?.role,'ultimate');

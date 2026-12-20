@@ -1,3 +1,4 @@
+import {guardianSkillStats} from './guardian-balance.js';
 import {guardianRecovery} from './guardian-rhythm.js';
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
 export function createGuardianCombatDirector(){
@@ -7,9 +8,16 @@ export function createGuardianCombatDirector(){
   endCombo(){chain=0;},
   observe(clock,targets){if(clock<nextSense)return;nextSense=clock+.24;observed=targets.filter(t=>!t.untargetable&&!(t.fighter?.hp<=0)).map(t=>({...t,pos:[...t.pos],velocity:[...(t.velocity||[0,0,0])]}));},
   target(body){if(!observed.length)return null;const ranked=observed.map(t=>({t,score:dist(body,t.pos)-((t.fighter?.hp||1)/(t.fighter?.maxHp||1)<.3?5:0)})).sort((a,b)=>a.score-b.score),held=ranked.find(x=>x.t.id===targetId);targetId=held&&held.score<ranked[0].score+4?held.t.id:ranked[0].t.id;return ranked.find(x=>x.t.id===targetId).t;},
-  select({design,available,stage,body,resources,random,blocked,incoming}){
+  select({design,available,stage,body,liveTargets=observed,resources,random,blocked,incoming}){
    const t=this.target(body);if(!t)return null;const distance=dist(body,t.pos),cluster=observed.filter(o=>dist(o.pos,t.pos)<4).length,fast=Math.hypot(...t.velocity)>5;
+   // Perception is delayed, but a melee commitment must also be possible now.
+   const live=liveTargets.find(o=>o.id===t.id&&!o.untargetable&&!(o.fighter?.hp<=0));
    const ready=available.filter(i=>{const s=design.skills[i];if(s.unlock>stage)return false;const type=s.type;
+    if(s.after)return false;
+    if(s.role==='melee'||type==='fox-tail-rage'){
+     const reach=guardianSkillStats(type).range;
+     if(!live||distance>reach||dist(body,live.pos)>reach)return false;
+    }
     if(/swap|net|incarnate/.test(type)&&!resources.images)return false;
     if(/recall|greatsword/.test(type)&&!resources.feathers)return false;
     if(/absorb/.test(type)&&!resources.zones)return false;

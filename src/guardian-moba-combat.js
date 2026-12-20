@@ -224,9 +224,16 @@ export function createGuardianBossCombat(scene,extension={}){
  function begin(index,player,boss,fighter,automatic=false){
   if(!design||!Number.isInteger(index)||index<0||index>=design.skills.length||returning)return false;
   if(!body){body=flat(boss);origin=[...boss];home=[...body];}cancel(false);
+  // A preview or scripted trigger of a follow-up also plays its required approach.
+  const requested=design.skills[index];
+  if(requested.after)index=design.skills.findIndex(s=>s.type===requested.after);
   const skill=design.skills[index],values=guardianSkillStats(skill.type),chosen=director?.target(body)||choose(true)||{id:'player',pos:player};
   const power=id==='wood'?1+rage*passive.ragePerSpirit:1;if(id==='wood')rage=0;
   action={...values,...skill,index,age:0,castId:++castSerial,targetId:chosen.id,target:[...chosen.pos],origin:[...body],events:new Set(),visuals:[],power,automatic};
+  if(skill.type==='dragon-submerge'){
+   const tail=requested.after?requested:design.skills.filter(s=>s.after===skill.type&&s.unlock<=combatStage).at(-1);
+   action.tail={...tail,...guardianSkillStats(tail.type)};
+  }
   queuedSkill=null;
   if(extension.requireTelegraphs)warning(body,2,Math.max(.4,values.windup||.6),()=>{},'none',0,source(action));
   action.commitment=automatic&&!design.arsenal?guardianCommitment(action):action.duration;
@@ -239,7 +246,7 @@ export function createGuardianBossCombat(scene,extension={}){
  }
  function once(a,key,at,fn){if(a.age+1e-7>=at&&!a.events.has(key)){a.events.add(key);fn();}}
  function chooseSkill(){
-  if(director){const available=design.skills.map((_,i)=>i).filter(i=>(cooldowns[i]||0)<=clock&&availableArt(design.skills[i].type,memory,clock)&&!(ctx.parasitized&&id==='wood'&&design.skills[i].role==='ultimate'));const images=all('afterimage').length+all('clone').length,feathers=all('feather').length,plants=entities.filter(e=>e.plant&&!e.dead).length,ice=all('ice').length;return director.select({design,available,stage:combatStage,body,resources:{images,feathers,plants,ice,zones:all('zone').length,count:images+feathers+plants+ice},random,blocked:blockedTime,incoming:ctx.incomingShots?.some(s=>s.owner==='player'&&distance(s.p,body)<12)});}
+  if(director){const available=design.skills.map((_,i)=>i).filter(i=>(cooldowns[i]||0)<=clock&&availableArt(design.skills[i].type,memory,clock)&&!(ctx.parasitized&&id==='wood'&&design.skills[i].role==='ultimate'));const images=all('afterimage').length+all('clone').length,feathers=all('feather').length,plants=entities.filter(e=>e.plant&&!e.dead).length,ice=all('ice').length;return director.select({design,available,stage:combatStage,body,liveTargets:ctx.targets,resources:{images,feathers,plants,ice,zones:all('zone').length,count:images+feathers+plants+ice},random,blocked:blockedTime,incoming:ctx.incomingShots?.some(s=>s.owner==='player'&&distance(s.p,body)<12)});}
   const synergy=id==='fire'?all('fire').length?1:0:id==='water'?all('vortex').length?0:1:id==='lightning'?all('electric').length?1:0:id==='wind'?all('tornado').length?0:1:id==='earth'?all('rock').length?1:0:id==='light'?all('feather').length>=4?2:0:id==='dark'?all('clone').length?2:1:id==='wood'?all('spirit').length?1:0:all('ice').length?1:0;
   if(comboCursor>=combo.length){
    let next=[...design.combo];if(enraged&&random()<.35)next=[synergy,...next.filter(i=>i!==synergy)];

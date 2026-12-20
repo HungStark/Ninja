@@ -9,9 +9,26 @@ export function skillTools(a,c){
  const hurt=(p,r=a.radius,damage=a.damage,extra={})=>{if(r>1.4&&damage>20)weightCue();return c.area(p,r,damage,extra,src);};
  const fire=(p,d,extra={})=>c.projectile(p,d,{damage:a.damage,speed:14,r:a.radius<.8?a.radius:.35,life:3.5,src,...extra});
  const fan=(count=a.count,spread=1.5,point=null,extra={})=>{const t=target();if(!t)return;const p=[c.body[0],1.5,c.body[2]],goal=point||predict(t,.3),theta=c.angle(p,goal);for(let i=0;i<count;i++){const angle=theta+(count===1?0:(i/(count-1)-.5)*spread);fire(p,[Math.sin(angle),0,Math.cos(angle)],extra);}};
- const swipe=(key,time,range=a.range,arc=Math.PI*.8,damage=a.damage,extra={})=>{
-  at('tell-'+key,Math.max(0,time-.42),()=>{const t=target();if(!t)return;a.swipes??={};const from=[...c.body],d=direction(from,predict(t,.15));a.swipes[key]={from,d};c.telegraphCone(from,d,range,arc,.42);for(const angle of [-arc/2,0,arc/2]){const theta=Math.atan2(d[0],d[2])+angle;c.telegraphLine(from,c.add(from,[Math.sin(theta)*range,0,Math.cos(theta)*range]),.13,.42);}});
-  at('hit-'+key,time,()=>{const s=a.swipes?.[key];if(!s)return;c.cone(s.from,s.d,range,arc,damage,extra,src);c.flash(c.add(s.from,c.mul(s.d,range*.6)),1.2);});
+ const swipe=(key,time,range=a.range,arc=Math.PI*.8,damage=a.damage,extra={},source=src)=>{
+  const inReach=t=>t&&!t.untargetable&&c.distance(c.body,t.pos)<=range;
+  at('tell-'+key,Math.max(0,time-.42),()=>{
+   const t=target();if(!inReach(t))return;
+   const from=[...c.body],d=direction(from,predict(t,.15));
+   (a.swipes??={})[key]={from,d,targetId:t.id};
+   c.telegraphCone(from,d,range,arc,.42);
+   for(const angle of [-arc/2,0,arc/2]){
+    const theta=Math.atan2(d[0],d[2])+angle;
+    c.telegraphLine(from,c.add(from,[Math.sin(theta)*range,0,Math.cos(theta)*range]),.13,.42);
+   }
+  });
+  at('hit-'+key,time,()=>{
+   const s=a.swipes?.[key];if(!s)return;
+   const victim=c.target(s.targetId);
+   if(!inReach(victim)||c.distance(s.from,victim.pos)>range)return;
+   s.released=true;
+   c.cone(s.from,s.d,range,arc,damage,extra,source);
+   c.flash(c.add(s.from,c.mul(s.d,range*.6)),1.2);
+  });
  };
  const rush=(key,time,damage=a.damage,extra={})=>{const t=target();if(!t)return;const lead=Math.max(0,time-a.age)+.2,d=c.dash(a,key,predict(t,lead),time,.3/(c.id==='ice'?(c.memory.iceSpeed||1):1),a.radius,damage,extra);if(d?.done&&!d.weightCue){d.weightCue=true;weightCue();}return d;};
  const patch=(tag,p,r=2,life=6,props={})=>c.zone(tag,p,r,life,{src,...props});

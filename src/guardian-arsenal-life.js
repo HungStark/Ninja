@@ -20,7 +20,7 @@ export function updateLifeSkill(a,c,dt){
   at('illusions',a.windup,()=>{for(let i=0;i<3;i++){const e=image(c.add(c.body,[Math.sin(i*2.1)*2.5,0,Math.cos(i*2.1)*2.5]),i===0,5);e.illusion=true;if(i===2){e.real=true;e.damage=a.damage*.2;}}});break;
  case 'shadow-claws':
   for(let i=0;i<3;i++)swipe(i,a.windup+i*.4,5,i===2?Math.PI:Math.PI*.6);
-  at('tear',a.windup+.8,()=>{const from=[...c.body],to=predict(t,.25);c.trail('dark',from,to,.5,3,{dps:5,slow:.1,src});(c.memory.replays??=[]).push({from,to,damage:a.damage*.6,at:c.clock});});break;
+  at('tear',a.windup+.8,()=>{const last=a.swipes?.[2];if(!last?.released)return;const from=last.from,to=c.add(from,c.mul(last.d,5));c.trail('dark',from,to,.5,3,{dps:5,slow:.1,src});(c.memory.replays??=[]).push({from,to,damage:a.damage*.6,at:c.clock});});break;
  case 'shadow-swap':
   at('tell',0,()=>{a.image=resources().images.sort((x,y)=>c.distance(x.p,t.pos)-c.distance(y.p,t.pos))[0];if(a.image)c.telegraphLine(a.image.p,predict(t,.3),.16,a.windup);});
   at('swap',a.windup,()=>{if(!a.image||a.image.dead)return;const old=[...c.body];c.teleport(a.image.p);a.image.p=old;a.image.root.position.fromArray(old);hurt(c.body,1.8,a.damage*.7);});break;
@@ -91,7 +91,7 @@ export function updateLifeSkill(a,c,dt){
   });
   for(let i=0;i<4;i++)at('growth'+i,a.windup+.7+i*1.1,()=>{if(!a.tree||a.tree.dead)return;for(const p of aimPoints(2)){mark(p,1.1,.75,()=>hurt(p,1.1,a.damage*.5),'vine');plant(i%2?'flower':'grass',p,20,5);}});break;
  case 'tiger-swipes':
-  for(let i=0;i<2;i++){swipe(i,a.windup+i*.45,5,Math.PI*.8);at('ice'+i,a.windup+i*.45,()=>ice(c.add(c.body,c.mul(direction(c.body,t.pos),2)),1.6,6));}break;
+  for(let i=0;i<2;i++){swipe(i,a.windup+i*.45,5,Math.PI*.8);at('ice'+i,a.windup+i*.45,()=>{if(a.swipes?.[i]?.released)ice(c.add(c.body,c.mul(a.swipes[i].d,2)),1.6,6);});}break;
  case 'tiger-bite':
   {const d=rush('bite',a.windup,a.damage);if(d?.done&&!d.frost){d.frost=true;ice(d.to,1.5,6);}}break;
  case 'tiger-pounce':

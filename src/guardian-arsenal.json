@@ -74,8 +74,9 @@
     "skills": [
       {
         "type": "dragon-claws",
-        "name": "Long Trảo Phá Lãng",
-        "description": "Dùng móng vuốt tấn công hai lần, cú thứ ba tạo một sóng nước hình quạt.",
+        "name": "Long Vĩ Phá Lãng",
+        "after": "dragon-submerge",
+        "description": "Khi trồi lên gần mục tiêu, Thủy Long xoay mình quật đuôi một lần. Lùi khỏi tầm quét để né.",
         "role": "melee",
         "unlock": 1
       },
@@ -96,7 +97,8 @@
       {
         "type": "dragon-tail",
         "name": "Long Vĩ Đoạn Hải",
-        "description": "Thủy Long quét đuôi thành vòng cung, tạo một con sóng lao về phía mục tiêu và để lại vùng nước xoáy.",
+        "after": "dragon-submerge",
+        "description": "Khi trồi lên sát mục tiêu, Thủy Long quật đuôi một lần theo vòng cung rộng hơn và để lại vùng nước xoáy.",
         "role": "melee",
         "unlock": 2
       },
@@ -110,9 +112,9 @@
       {
         "type": "dragon-submerge",
         "name": "Hải Uyên Tiềm Long",
-        "description": "Thủy Long lặn sâu rồi trồi lên ở vòng tròn đã báo. Né sang bên và phản công khi rồng vừa nổi.",
+        "description": "Thủy Long lặn sâu, trồi lên ở vòng tròn báo trước rồi quật đuôi nếu còn ở gần mục tiêu. Né ra xa để phản công.",
         "role": "pursuit",
-        "unlock": 2
+        "unlock": 1
       },
       {
         "type": "dragon-absorb",

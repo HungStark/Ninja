@@ -6,7 +6,7 @@ function flowingDragon(meshes){
  const x=new Float64Array(32),z=new Float64Array(32),times=new Float64Array(32),delta=Array.from({length:13},()=>new T.Vector3());let count=0,cursor=0,last=-Infinity;
  let wave=0;
  function past(wanted){let newer=(cursor+31)%32;for(let i=1;i<count;i++){const older=(cursor+31-i)%32;if(times[older]<=wanted){const t=clamp((wanted-times[older])/Math.max(.0001,times[newer]-times[older]));return [T.MathUtils.lerp(x[older],x[newer],t),T.MathUtils.lerp(z[older],z[newer],t)];}newer=older;}return [x[newer],z[newer]];}
- return {update(time,speed,position,yaw,scale,reduced){
+ return {update(time,speed,position,yaw,scale,reduced,whip=0){
   const px=position?.[0]||0,pz=position?.[2]||0,prev=(cursor+31)%32;
   if(time<last||count&&Math.hypot(px-x[prev],pz-z[prev])>12){count=cursor=0;}const dt=clamp(time-last,0,.1);last=time;
   x[cursor]=px;z[cursor]=pz;times[cursor]=time;cursor=(cursor+1)%32;count=Math.min(32,count+1);
@@ -16,6 +16,14 @@ function flowingDragon(meshes){
    let lx=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/(scale.x||1),lz=(dx*Math.sin(yaw)+dz*Math.cos(yaw))/(scale.z||1);
    const limit=(1-t)*.85,k=Math.min(1,limit/(Math.hypot(lx,lz)||1)),amplitude=(.055+moving*.32)*(1-t*.75)*(reduced?0:1),phase=wave+t*Math.PI*2;
    delta[i].set(lx*k+Math.sin(phase)*amplitude,Math.cos(phase)*amplitude*.22,lz*k+Math.cos(phase*.7)*amplitude*.18);
+   if(whip){
+    // Uncoil only the lower spine. The fins and scales use the same flow
+    // coordinate, so the moving tip stays attached through the sweep.
+    const tip=whip*Math.max(0,1-t*1.9)**2;
+    delta[i].x-=1.45*tip;
+    delta[i].y+=.72*tip;
+    delta[i].z-=2.2*tip;
+   }
   }
   for(const {mesh,rest,flow} of parts){
    const p=mesh.geometry.attributes.position;
@@ -46,6 +54,8 @@ export function createReferenceGuardianAnimation(id,body){
    const repeat=!timed&&['melee','finisher'].includes(a?.role)&&!['wolf-plunge','turtle-collapse'].includes(a?.type),interval=repeat?p.interval||0:0,strike=a&&a.role!=='defense'&&attackAge>=0?Math.exp(-(interval?attackAge%interval:attackAge)*9):0;
    charge=charging>charge?charging:damp(charge,charging,heavy?9:15);
    pulse=damp(pulse,strike,strike>pulse?44:18);
+   // A skipped combo beat must not inherit an old sweep on a slow frame.
+   if(release?.kind==='sweep'&&attackAge>=0)pulse=Math.min(pulse,Math.exp(-7.5*attackAge));
    const height=state.offset?.y||0,airborne=height>.15;if(previousHeight>.15&&!airborne)landAge=0;else landAge+=dt;previousHeight=height;
    const landing=Math.exp(-landAge*12),stride=reducedMotion||airborne?0:clamp(speed/2),yaw=state.offset?.yaw||0,movement=state.moveVelocity||[0,0,speed],n=Math.hypot(movement[0],movement[2])||1;
    const forward=(movement[0]*Math.sin(yaw)+movement[2]*Math.cos(yaw))/n,sideways=(movement[0]*Math.cos(yaw)-movement[2]*Math.sin(yaw))/n;
@@ -120,7 +130,7 @@ export function createReferenceGuardianAnimation(id,body){
     }
    }
    if(rig.groups.halo)rig.groups.halo.rotation.z=reducedMotion?0:id==='light'?time*.12:Math.sin(time*.35)*.048;
-   body.getWorldScale(worldScale);const swim=dragon?.update(time,speed,state.bossPosition,yaw,worldScale,reducedMotion);
+   body.getWorldScale(worldScale);const swim=dragon?.update(time,speed,state.bossPosition,yaw,worldScale,reducedMotion,state.offset?.whip);
    body.position.y=restY+(reducedMotion?0:Math.sin(time*2)*.018+Math.abs(Math.sin(gait*2))*.055*stride)-charge*.30+pulse*.20-landing*.3;
    body.position.z=restZ-charge*.2+pulse*.5;body.rotation.x=charge*.16-pulse*.20+landing*.08;
    body.rotation.z=turnOver*Math.PI*.5+(reducedMotion?0:Math.sin(gait)*.025*stride-lean*(heavy?.028:wings.length?.22:.083));
