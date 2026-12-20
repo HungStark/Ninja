@@ -224,7 +224,7 @@
       {
         "type": "eagle-grab",
         "name": "Thiên Ưng Trảo",
-        "description": "Lao xuống, dùng móng vuốt chộp mục tiêu. Nếu trúng, boss kéo mục tiêu đi một đoạn rồi thả xuống.",
+        "description": "Phong Ưng sà xuống chộp mục tiêu. Nếu gắp trúng người chơi, nó bay lên 10 m rồi thả rơi.",
         "role": "pursuit",
         "unlock": 1
       },
@@ -259,14 +259,14 @@
       {
         "type": "eagle-triple",
         "name": "Thiên Không Liệp Sát",
-        "description": "Bay lên cao, khóa một mục tiêu, sau đó thực hiện ba cú bổ nhào với góc tiếp cận khác nhau.",
+        "description": "Bay tầm thấp, khóa một mục tiêu, sau đó thực hiện ba cú bổ nhào với góc tiếp cận khác nhau.",
         "role": "finisher",
         "unlock": 3
       },
       {
         "type": "eagle-tempest",
         "name": "Bạo Phong Diệt Thế",
-        "description": "Phong Ưng lượn vòng hút mục tiêu vào tâm bão, sau đó bổ xuống giữa sân. Rời mắt bão khi xuất hiện vòng cảnh báo.",
+        "description": "Phong Ưng bay lên 5 m, lượn vòng hút mục tiêu vào tâm bão, sau đó bổ xuống giữa sân. Rời mắt bão khi xuất hiện vòng cảnh báo.",
         "role": "ultimate",
         "unlock": 3
       }

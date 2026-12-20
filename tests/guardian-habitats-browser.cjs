@@ -40,19 +40,28 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),asser
    },id);
    const ultimate=require('../src/guardian-arsenal.json')[id].skills.length-1;
    const breach=id==='water'?[['dive',5,.5],['surface',null,.69],['tail',null,.47],['rest',null,2.1]]:[];
-   for(const [name,art,time] of [['idle',null,0],...breach,['ultimate',ultimate,2.4],['impact',null,2.5],['end',null,3.8]]){
+   const grab=id==='wind'?[['grab',1,1.96],['fall',null,.7],['landed',null,2.1]]:[];
+   for(const [name,art,time] of [['idle',null,0],...breach,...grab,['ultimate',ultimate,2.4],['impact',null,2.5],['end',null,3.8]]){
     const s=await page.evaluate(([art,time])=>{const g=__AN_HOA__;if(art!=null&&!g.guardianArt(art))throw Error('Failed to cast');for(let i=0;i<4;i++){g.setHealth('player',300);g.advance(time/4);}return g.state()},[art,time]);
     if(name==='idle'&&mobile&&id==='wood')assert.equal(s.guardianPhases.mechanics.parasite>0,key==='wood');
     console.log(key,name,s.guardianPhases.phase,s.guardianPhases.offset.y,s.graphics.drawCalls,s.guardianPhases.action?.type);
     await page.screenshot({path:out+'/'+(mobile?'road-':'')+key+'-'+name+'.png'});
-    if(name==='idle'&&['water','wind'].includes(id))assert.ok(id==='water'?s.guardianPhases.offset.y<0:s.guardianPhases.offset.y>1.5);
+    if(name==='idle'&&['water','wind'].includes(id))assert.ok(id==='water'?s.guardianPhases.offset.y<0:s.guardianPhases.offset.y>1&&s.guardianPhases.offset.y<=2);
+    if(name==='grab'){
+     assert.equal(s.guardianPhases.offset.y,10);
+     assert.ok(s.playerPosition[1]>9);
+     if(s.campaignAlly.active)assert.ok(Math.abs(s.campaignAlly.position[1])<.01);
+    }
+    if(name==='fall')assert.ok(s.playerPosition[1]>2&&s.playerPosition[1]<9);
+    if(name==='landed')assert.ok(Math.abs(s.playerPosition[1]-1.72)<.01&&s.guardianPhases.offset.y<=2);
     if(name==='dive')assert.ok(s.guardianPhases.mechanics.submerged);
     if(name==='tail'){
      assert.equal(s.guardianPhases.action?.release?.kind,'sweep');
      assert.ok(s.guardianPhases.offset.whip>.8);
     }
     if(name==='ultimate'){
-     if(['water','wind'].includes(id))assert.ok(s.guardianPhases.offset.y>5);
+     if(id==='water')assert.ok(s.guardianPhases.offset.y>5);
+     if(id==='wind')assert.ok(s.guardianPhases.offset.y>4.99&&s.guardianPhases.offset.y<=5);
      assert.equal(s.guardianPhases.action?.role,'ultimate');
     }
     assert.equal(s.ultimate.active,false);assert.equal(s.guardianPhases.phase,2);

@@ -207,13 +207,13 @@ export function createGuardianBossCombat(scene,extension={}){
  function teleport(p){body=fitBody(p,'land');flash(body,1.2);}
  function dash(a,key,destination,at,duration,r,damage,extra={}){
   if(!a.dashes)a.dashes={};let d=a.dashes[key];
-  if(!d&&a.age>=at-.4){d=a.dashes[key]={from:null,to:fitBody(destination,'land'),hit:new Set()};const lead=Math.max(.15,at-a.age);telegraphLine(body,d.to,extension.requireTelegraphs?r*2:Math.max(.12,r*.18),lead,id==='dark'?'#b78ae8':'#d7bbff');if(extension.requireTelegraphs)warning(d.to,extra.air?Math.max(2.2,r):r,lead,()=>{},'none');}
+  if(!d&&a.age>=at-.4){d=a.dashes[key]={from:null,to:fitBody(destination,'land'),hit:new Set()};const lead=Math.max(.15,at-a.age);telegraphLine(body,d.to,extension.requireTelegraphs?r*2:Math.max(.12,r*.18),lead,id==='dark'?'#b78ae8':'#d7bbff');if(extension.requireTelegraphs)warning(d.to,extra.air||a.type==='eagle-grab'?Math.max(2.2,r):r,lead,()=>{},'none');}
   if(!d||a.age<at||d.done)return null;
   d.from??=[...body];const old=[...body],q=clamp((a.age-at)/duration,0,1);body=fitBody(add(d.from,mul(sub(d.to,d.from),q)));pose.y=Math.sin(q*Math.PI)*(id==='dark'?.6:1.8);
   if(damage>0&&(d.visualAt==null||clock-d.visualAt>=.05||q>=1)){
    present({kind:'lane',from:d.visualFrom||old,to:body,radius:r},source(a),.35);d.visualAt=clock;d.visualFrom=[...body];releasePose('rush',source(a),unit(flat(sub(d.to,d.from))));
   }
-  for(const t of targets())if(!d.hit.has(t.id)&&along(t.pos,old,body)<r+.45){d.hit.add(t.id);const marked=status(t.id).markTime>0;const result=emit(damage,t,extra,source(a));if(result.damage>0&&a.type==='eagle-grab')a.caught=t.id;if(result.damage>0&&marked&&a.cooldownReduction&&!a.markCooldownReduced){a.markCooldownReduced=true;a.recoveryScale=a.cooldownReduction;cooldowns[a.index]=Math.max(clock+Math.max(0,a.duration-a.age),clock+Math.max(0,(cooldowns[a.index]||clock)-clock)*a.cooldownReduction);}}
+  for(const t of targets())if(!d.hit.has(t.id)&&along(t.pos,old,body)<r+.45){d.hit.add(t.id);const marked=status(t.id).markTime>0;const result=emit(damage,t,extra,source(a));if(result.damage>0&&a.type==='eagle-grab'&&t.id==='player')a.caught=t.id;if(result.damage>0&&marked&&a.cooldownReduction&&!a.markCooldownReduced){a.markCooldownReduced=true;a.recoveryScale=a.cooldownReduction;cooldowns[a.index]=Math.max(clock+Math.max(0,a.duration-a.age),clock+Math.max(0,(cooldowns[a.index]||clock)-clock)*a.cooldownReduction);}}
   pose.lean=-.3;pose.yaw=angle(d.from,d.to);if(q>=1){d.done=true;extra.onFinish?.(d);}return d;
  }
  function gainArmor(amount){armor+=amount;flash(body,2,'#d3be8d');if(!armorShell||armorShell.dead){armorShell=entity('armor-visual',[...body],{life:1e6});mesh('orb',[0,1.8,0],[2.6,2,3.1],'#c8ba91',.2,armorShell.root);}}
@@ -426,7 +426,7 @@ export function createGuardianBossCombat(scene,extension={}){
     }
     radial(e.p,e.seedCount,e.damage,e.speed,{style:'seed',slow:e.slow,slowTime:e.slowTime,healFraction:e.healFraction,thornDamage:e.thornDamage,thornRadius:e.thornRadius,src:e.src});destroy(e);}
    else if(e.kind==='flash'){e.root.scale.setScalar(.6+.4*Math.min(1,e.age/e.life));e.root.children.forEach(m=>{if(m.material)m.material.opacity=Math.max(0,1-e.age/e.life);});}
-   else if(e.kind==='armor-visual'){e.root.position.fromArray(body);if(armor<=0)destroy(e);}
+   else if(e.kind==='armor-visual'){e.root.position.fromArray(body);e.root.position.y=ctx.displacement?.lift||0;if(armor<=0)destroy(e);}
    else if(e.update)e.update(dt);
    if(e.age>=e.life)destroy(e);
   }
@@ -439,7 +439,7 @@ export function createGuardianBossCombat(scene,extension={}){
   get mouthPosition(){return ctx?.mouthPosition?.(pose)||[body[0],1.6,body[2]];},
   interrupt(seconds=0){queuedSkill=null;cancel(false);director?.endCombo();comboSerial++;recoveryEnd=true;wait=guardianRest(enraged);stagger=Math.max(stagger,seconds);memory.exposedUntil=Math.max(memory.exposedUntil||0,clock+seconds);if(memory.toppledUntil>clock||id==='wind'&&memory.groundedUntil>clock){returning=excursion=null;}if(excursion){returning={from:[...body],to:[...excursion],age:0,duration:.7};excursion=null;}},
   forceSkill(type,targetId){const index=design.skills.findIndex(s=>s.type===type);if(index<0)return false;const result=action&&director?director.finish(action,true,enraged):{end:false};cancel(false);recoveryEnd=result.end;wait=guardianRecovery(enraged,recoveryEnd);if(result.end){comboSerial++;if(excursion&&distance(body,excursion)>.15)returning={from:[...body],to:[...excursion],age:0,duration:.7};excursion=null;}queuedSkill={index,targetId};return true;},
-  get parasitized(){return ctx?.parasitized;},get id(){return id;},get memory(){return memory;},get fighter(){return ctx?.fighter;},get action(){return action;},get stage(){return combatStage;},get home(){return home;},get incomingShots(){return ctx?.incomingShots||[];},get exposed(){return (memory.exposedUntil||0)>clock;},returnHome(){if(excursion&&distance(body,excursion)>.1)returning={from:[...body],to:[...excursion],age:0,duration:.7};excursion=null;},get body(){return body;},get targets(){return targets();},get aimTargets(){return targets().filter(t=>!t.untargetable);},get passive(){return passive;},get tails(){return tailCount;},get pose(){return pose;},get clock(){return clock;},
+  get controlLift(){return ctx?.displacement?.lift||0;},get parasitized(){return ctx?.parasitized;},get id(){return id;},get memory(){return memory;},get fighter(){return ctx?.fighter;},get action(){return action;},get stage(){return combatStage;},get home(){return home;},get incomingShots(){return ctx?.incomingShots||[];},get exposed(){return (memory.exposedUntil||0)>clock;},returnHome(){if(excursion&&distance(body,excursion)>.1)returning={from:[...body],to:[...excursion],age:0,duration:.7};excursion=null;},get body(){return body;},get targets(){return targets();},get aimTargets(){return targets().filter(t=>!t.untargetable);},get passive(){return passive;},get tails(){return tailCount;},get pose(){return pose;},get clock(){return clock;},
   target,choose,predict,random,randomPoint,bounds,attackBounds,fit,fitBody,source,once,all,warning,zone,trail,object,projectile,radial,wave,prepareWave,feather,flash,telegraphLine,beam,area,attackLine,cone,emit,control,applySlow,moveTarget,moveBody,teleport,dash,gainArmor,destroy,explodeObject,overlaps,status,
   parameters:a=>guardianSkillStats(a.type),get maxHp(){return ctx?.fighter.maxHp||1000;},get designColor(){return design.color;},
   setBody(p,mode='air'){body=fitBody(p,mode);},reveal(seconds){revealUntil=Math.max(revealUntil,clock+seconds);},
@@ -461,6 +461,11 @@ export function createGuardianBossCombat(scene,extension={}){
    });
    ctx={...options,fighter,player:[...player],boss:[...boss],impact,targets:targetList};clock+=dt;stagger=Math.max(0,stagger-dt);const wasEnraged=enraged;enraged=fighter.hp/fighter.maxHp<AI.enrageThreshold;
    if(enraged!==wasEnraged)wait*=guardianRecovery(enraged,recoveryEnd)/guardianRecovery(wasEnraged,recoveryEnd);if(enraged&&!wasEnraged)for(const key of Object.keys(cooldowns))if(cooldowns[key]>clock)cooldowns[key]=clock+(cooldowns[key]-clock)*AI.enrageCooldown;
+   // A return to the pre-attack point would snap the beast back on release.
+   if(phase===2&&options.displacement?.point){
+    body=flat(options.displacement.point);
+    excursion=returning=null;
+   }
    combatStage=fighter.hp/fighter.maxHp>.7?1:fighter.hp/fighter.maxHp>.35?2:3;director?.observe(clock,targetList);tickPassives(dt);previousBody=[...body];extension.tick?.(skillContext,dt);
    for(const cast of [...ongoing]){
      const foregroundPose=pose;pose={};cast.age+=dt;updateSkill(cast,skillContext,dt);pose=foregroundPose;
@@ -516,7 +521,8 @@ export function createGuardianBossCombat(scene,extension={}){
   breakPrison:damage=>extension.breakPrison?.(skillContext,damage)||false,
   intercept(shot,scale=1){
    if(!ctx||shot.owner!=='player'||!shot.old||!shot.p)return false;if(extension.intercept?.(skillContext,shot))return true;
-   const hit=entities.filter(e=>alive(e)&&e.hp>0&&along(e.p,shot.old,shot.p)<e.r+(shot.size||.1)&&Math.min(shot.old[1],shot.p[1])<((e.height??(e.kind==='tree'?5:3))+(shot.size||0))).sort((a,b)=>distance(a.p,shot.old)-distance(b.p,shot.old))[0];
+   const hit=entities.filter(e=>alive(e)&&e.hp>0&&along(e.p,shot.old,shot.p)<e.r+(shot.size||.1)&&Math.min(shot.old[1],shot.p[1])<((e.height??(e.kind==='tree'?5:3))+(shot.size||0)+(e.kind==='parasite'?e.p[1]:0))&&
+    (e.kind!=='parasite'||Math.max(shot.old[1],shot.p[1])+(shot.size||0)>=e.p[1])).sort((a,b)=>distance(a.p,shot.old)-distance(b.p,shot.old))[0];
    if(!hit)return false;const d=flat(sub(shot.p,shot.old)),q=clamp(flat(sub(hit.p,shot.old)).reduce((n,v,i)=>n+v*d[i],0)/(length(d)**2||1),0,1);shot.p=add(shot.old,mul(sub(shot.p,shot.old),q));hit.hp=Math.max(0,hit.hp-Math.max(0,shot.damage*scale*objectDamage(hit,shot)));if(hit.hp<=0)destroy(hit,true);return true;
   },
   areaDamage(shot,p,r,scale=1){if(shot.owner!=='player')return;if(design.arsenal)elementContact(skillContext,shot,p,r);for(const e of [...entities])if(alive(e)&&e.hp>0&&distance(e.p,p)<=r+e.r){e.hp=Math.max(0,e.hp-shot.damage*scale*objectDamage(e,shot));if(e.hp<=0)destroy(e,true);}},

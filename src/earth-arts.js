@@ -93,7 +93,7 @@ export class EarthArts {
     if(along<1.2||along>e.travel||side>.9)return 0;
     return .24*(1-ease(side/.9))*this.trailPulse(e,along/e.spell.speed);
   }
-  corePosition(e){const t=ease(e.age/e.throwEnd),p=add(e.coreOrigin,mul(sub(e.orb,e.coreOrigin),t));p[1]+=Math.sin(t*Math.PI)*3;return p;}
+  corePosition(e){const t=ease(e.age/e.throwEnd),p=add(e.coreOrigin,mul(sub(e.orb,e.coreOrigin),t));p[1]+=Math.sin(t*Math.PI)*.9;return p;}
   liftDistance(e,elapsed){const t=Math.max(0,elapsed);return e.spell.pullSpeed*t+.5*e.spell.pullAcceleration*t*t;}
   liftTravelTime(e,length){const speed=e.spell.pullSpeed,acceleration=e.spell.pullAcceleration;return (Math.sqrt(speed*speed+2*acceleration*length)-speed)/acceleration;}
   centerHeight(e){return Math.min(e.orb[1]-1.72,e.baseHeight+.14+this.liftDistance(e,e.age-e.chargeTime));}
@@ -159,7 +159,7 @@ export class EarthArts {
       const oldFlightTime=spell.chargeTime*.65;e.throwEnd=oldFlightTime*2;e.chargeTime=spell.chargeTime+(e.throwEnd-oldFlightTime);
       e.pullEnd=e.chargeTime+spell.pullTime;e.holdEnd=e.pullEnd+spell.holdTime;e.landTime=e.holdEnd+spell.fallTime;e.life=e.landTime+spell.craterTime;e.phase='charging';e.captureChecked=false;
       e.coreOrigin=add(pos,mul(axis,.8));e.coreOrigin[1]+=.12;
-      e.orb=[center[0],18+center[1],center[2]];e.core=this.mesh(root,'core',this.black,e.coreOrigin,[.28,.28,.28]);
+      e.orb=[center[0],center[1]+spell.liftHeight+1.72,center[2]];e.core=this.mesh(root,'core',this.black,e.coreOrigin,[.28,.28,.28]);
       e.mass=this.stoneModel(root,'EarthFallingMass')||this.mesh(root,'rock',this.dark,e.orb,[0,0,0]);e.mass.visible=false;
       e.platform=new T.Group();root.add(e.platform);
       this.mesh(e.platform,'slab',this.dark,[0,-.5,0],[1.85,1,1.85]);this.mesh(e.platform,'slab',this.soil,[0,-.02,0],[1.9,.12,1.9]);

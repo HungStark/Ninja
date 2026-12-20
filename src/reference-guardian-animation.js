@@ -57,6 +57,8 @@ export function createReferenceGuardianAnimation(id,body){
    // A skipped combo beat must not inherit an old sweep on a slow frame.
    if(release?.kind==='sweep'&&attackAge>=0)pulse=Math.min(pulse,Math.exp(-7.5*attackAge));
    const height=state.offset?.y||0,airborne=height>.15;if(previousHeight>.15&&!airborne)landAge=0;else landAge+=dt;previousHeight=height;
+   const held=reducedMotion?0:clamp((state.offset?.controlLift||0)/2);
+   const struggle=Math.sin(time*(heavy?4.2:7.4))*held;
    const landing=Math.exp(-landAge*12),stride=reducedMotion||airborne?0:clamp(speed/2),yaw=state.offset?.yaw||0,movement=state.moveVelocity||[0,0,speed],n=Math.hypot(movement[0],movement[2])||1;
    const forward=(movement[0]*Math.sin(yaw)+movement[2]*Math.cos(yaw))/n,sideways=(movement[0]*Math.cos(yaw)-movement[2]*Math.sin(yaw))/n;
    flight+=dt*(id==='wind'&&airborne?4.4+Math.min(speed,6)*.52:.74*(3.5+4.5*stride));
@@ -76,6 +78,10 @@ export function createReferenceGuardianAnimation(id,body){
     if(leg.knee)leg.knee.rotation.x=lift*.75*stride+charge*.9+landing*.7;
     if(leg.foot)leg.foot.rotation.x=-(leg.knee?.rotation.x||0)*.35;
     if(fold>.001){leg.g.rotation.x=T.MathUtils.lerp(leg.g.rotation.x,leg.front?-.8:.65,fold);if(leg.knee)leg.knee.rotation.x=T.MathUtils.lerp(leg.knee.rotation.x,.85,fold);}
+    if(held){
+     leg.g.rotation.x+=leg.side*struggle*(heavy?.11:.26);
+     if(leg.knee)leg.knee.rotation.x+=.17*held;
+    }
     if(heavy){
      leg.g.position.x*=1-.45*retract;leg.g.position.y+=.63*retract;
      if(type==='turtle-stomp'&&leg.front&&leg.side>0)leg.g.position.y+=.7*charge;
@@ -92,7 +98,7 @@ export function createReferenceGuardianAnimation(id,body){
      continue;
     }
     if(id==='wind'&&state.offset?.fold!=null){
-     const tuck=state.offset.fold,beatScale=reducedMotion?0:(.33+.1*Math.cos(time*2))*(1-tuck);
+     const tuck=Math.max(state.offset.fold,.47*held+.15*struggle),beatScale=reducedMotion?0:(.33+.1*Math.cos(time*2))*(1-tuck);
      g.rotation.z=side*(Math.sin(beat)*beatScale+.26*charge-.42*pulse-.36*tuck);
      g.rotation.y=side*(tuck*.96+Math.cos(beat)*beatScale*.28);
      g.rotation.x=-.1*charge+.29*pulse;
@@ -144,6 +150,8 @@ export function createReferenceGuardianAnimation(id,body){
     body.rotation.x+=.08*stride-(howl?.16:0);
    }
    if(id==='wood'){body.position.y+=.15*stride*Math.abs(Math.sin(gait));body.rotation.x+=charge*.15;}
+   body.rotation.z+=struggle*(heavy?.065:.12);
+   body.rotation.x-=held*(heavy?.09:.16);
    headPose={headPull:charge*.4-pulse*.15+retract*1.15,headTilt:-charge*.25+pulse*.3+(howl?-.48:id==='wood'?.34*charge:0),...swim};
    snapshot={speed,gait,stride,charge,strike:pulse,releaseKind:release?.kind||null,landing,airborne,swimming:!!swim,tailLag:swim?.tailLag||0,stage:airborne?'leap':landing>.2?'land':charge>0?'windup':pulse>.1?'strike':a?'recover':moving?'move':'idle',legCount:id==='water'?0:legs.length,wingCount:wings.length,dragonMeshes:dragon?rig.flowMeshes.length:0,tailCount:tails.length};
   }

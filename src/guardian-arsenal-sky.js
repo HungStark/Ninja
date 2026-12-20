@@ -8,12 +8,10 @@ export function updateSkySkill(a,c,dt){
  case 'eagle-wing':
   {const d=rush('wing',a.windup,a.damage);if(d?.done&&!d.cut){d.cut=true;c.trail('wind',d.from,d.to,.55,2,{dps:6,src});}}break;
  case 'eagle-grab':{
-  const d=rush('grab',a.windup,a.damage,{air:.84});
-  if(d?.done&&a.caught)a.liftFrom=[...c.body];
-  const held=c.target(a.caught);
-  if(held&&a.liftFrom&&a.age<a.windup+.96){
-   const delta=c.mul(direction(a.origin,a.liftFrom),Math.max(0,(a.age-a.windup-.3)*4));
-   c.setBody(c.add(a.liftFrom,delta));c.moveTarget(held,c.body);
+  const d=rush('grab',a.windup,a.damage);
+  if(d?.done){
+   if(!a.caught||!c.target(a.caught)){a.commitment=2.1;break;}
+   c.memory.carry={castId:a.castId,start:c.clock,origin:[...c.body],dir:direction(d.from,d.to),height:0};
   }
   break;
  }

@@ -50,8 +50,8 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),asser
   await advance(2.8);
   const held=await game();
   console.log('Gravity',before.pitch,held.pitch,held.cameraView,held.earthArt.enemyHeight);
-  assert.ok(held.earthArt.enemyHeight>2);
-  assert.ok(Math.abs(held.pitch-before.pitch)<.12);
+  assert.ok(Math.abs(held.earthArt.enemyHeight-5)<.01);
+  assert.ok(held.pitch>before.pitch+.12,'combat camera follows the lifted opponent');
   assert.equal(held.cameraView,before.cameraView);
   await snap('gravity');
   await page.keyboard.press('Escape');await click('#practiceJump');

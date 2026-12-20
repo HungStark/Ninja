@@ -127,14 +127,14 @@ function windspirit(s,a,p){
 }
 function earthgravity(s,a,p){
   const lift=ease(p,.13,.45),fracture=ease(p,.46,.74);
-  const core=lerp([0,1.86,.74],offset(a.target,0,18,0),lift);
-  core[1]+=Math.sin(lift*pi)*3;
+  const core=lerp([0,1.86,.74],offset(a.target,0,a.spell.liftHeight+1.72,0),lift);
+  core[1]+=Math.sin(lift*pi)*.9;
   if(p<.16)cast(s,a,p,core,[1.35,1.91,2.85]);
   else if(p<.48)s.shot(a,'gravity',offset(core,1.8+lift*1.7,.72+lift*.75,-2.36),core,54,-1,-.18*lift);
   else if(p<.69)s.shot(a,'fracture',offset(core,1.36,.52,1),a.target,70,-1,-.23+fracture*.35);
   else{
     const run=ease(p,.68,.96);
-    s.shot(a,'uplift',offset(a.target,4-run*5,.53+run*2.9,-3.8),offset(a.target,0,1+run*6,0),68);
+    s.shot(a,'uplift',offset(a.target,4-run*5,.53+run*2.9,-3.8),offset(a.target,0,1+run*a.spell.liftHeight,0),68);
   }
   s.item('gravity','Ball',0x090417,core,.23+lift*.35);
   for(let i=0;i<3;i++)s.item('gravityRing'+i,'Ring',i===1?0xffae42:0xffe4a5,core,(.37+.46*lift)*(1+i*.35),.91,[i*.9+p*2,p*2-i,0]);

@@ -88,13 +88,14 @@ export function updateInstincts(c){
  if(m.parasite&&!m.parasite.dead){
   const e=m.parasite,yaw=c.pose.yaw||0;
   e.p=c.fit(c.add(c.body,[Math.sin(yaw)*1.8,0,Math.cos(yaw)*1.8]));
+  e.p[1]=c.controlLift;
   e.root.position.fromArray(e.p);e.root.rotation.y=yaw;
  }
  const roots=a?.roots?.filter(e=>!e.dead)||[];
  const anchors=a?.type==='wolf-incarnate'?a.nodes?.filter(e=>!e.dead&&!e.activationDelay):null;
  const focus=roots.find(e=>!e.activationDelay)||(m.parasite&&!m.parasite.dead?m.parasite:null)
   ||anchors?.find(e=>c.distance(e.p,c.body)>2);
- m.summary.focus=focus?[focus.p[0],focus.mainRoot?1.2:focus.anchor?.78:2.35,focus.p[2]]:null;
+ m.summary.focus=focus?[focus.p[0],focus.mainRoot?1.2:focus.anchor?.78:2.35+focus.p[1],focus.p[2]]:null;
  m.summary.weakPart=focusPart(c);
  m.summary.roots=roots.length;
  m.summary.parasite=m.parasite?.hp||0;

@@ -20,19 +20,33 @@ function reset(id){
 }
 try{
  reset('wind');
- assert.ok(g.offset.y>=1.5&&g.offset.y<=2.5);
+ assert.ok(g.offset.y>=1&&g.offset.y<=2);
  cast(2);step(1.25);
  assert.ok(player[2]>5,'wingbeat pushes along the announced lane');
  reset('wind');cast(1);step(.58);
- assert.ok(g.offset.y>4.5,'climbs before diving');
- step(1);assert.ok(player[2]>5,'talons carry a caught player');
+ assert.ok(g.offset.y>1.75&&g.offset.y<=2,'low approach');
+ step(1);assert.ok(player[2]>5&&g.offset.carryHeight>0,'talons carry a caught player');
+ step(.38);assert.equal(g.offset.y,10);assert.ok(g.offset.carryHeight>7);
+ step(.66);assert.ok(g.offset.carryHeight>0&&g.offset.carryHeight<7);
+ step(1);assert.ok(!g.offset.carryHeight&&g.offset.y<=2);assert.equal(hits.length,1);
+ reset('wind');cast(1);step(.48);player[0]=10;
+ for(let i=0;i<35;i++){step(.1);assert.ok(g.offset.y<=2&&!g.offset.carryHeight,'miss stays low');}
+ reset('wind');cast(1);step(1.75);
+ const height=g.offset.carryHeight;assert.ok(height>0);
+ options.controlled=true;step(.15);delete options.controlled;
+ assert.ok(g.offset.carryHeight>0&&g.offset.carryHeight<height);
+ step(1.5);assert.ok(!g.offset.carryHeight);
+ for(const index of [0,2,3,4,5,6]){
+  reset('wind');cast(index);
+  for(let i=0;i<45;i++){step(.1);assert.ok(g.offset.y<=2);}
+ }
  reset('wind');cast(7);step(2.4);
- assert.ok(g.offset.y>5&&g.offset.y<=7);
+ assert.ok(g.offset.y>4.99&&g.offset.y<=5);
  g.onDamage(75,{guardianPart:'torso'});assert.ok(g.state().action);
  g.onDamage(75,{guardianPart:'wing-left'});
  const fallen=step(.7);assert.ok(fallen.mechanics.grounded>1&&fallen.offset.y<.1);
  assert.equal(fallen.action,null);assert.ok(!fallen.entities.some(e=>e.kind==='storm-eye'));
- assert.ok(step(2.25).offset.y>1.5);
+ assert.ok(step(2.25).offset.y>1);
  reset('wind');cast(7);const dive=step(6.45);
  assert.ok(Math.hypot(dive.bossPosition[0],dive.bossPosition[2]-COMBAT_RING.center[2])<.2);
  reset('water');cast(5);assert.ok(step(.46).mechanics.submerged);
