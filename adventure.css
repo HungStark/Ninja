@@ -1,3 +1,48 @@
+/* Stage selection for temporary practice journeys. */
+#practiceRoad {
+  margin:auto;width:min(770px,94vw);max-width:none;max-height:94dvh;padding:0;
+  border:1px solid #c4a16b;border-top:3px solid #f3cd8a;border-radius:12px;
+  background:linear-gradient(140deg,#213b42,#102329 70%);color:#f9efd9;
+  box-shadow:0 24px 85px #080d11aa;overflow:hidden;touch-action:pan-y;
+}
+#practiceRoad::backdrop{background:#081317aa;backdrop-filter:blur(5px)}
+#practiceRoad form{display:flex;flex-direction:column;box-sizing:border-box;height:min(680px,90dvh);gap:16px;padding:24px}
+#practiceRoad :is(.training-head,.training-footer,.training-fields){display:flex;align-items:center;justify-content:space-between;gap:12px}
+#practiceRoad h2{margin:5px 0 0;font:700 clamp(22px,3vw,32px)/1.2 Georgia,serif}
+#practiceRoad small{font-size:14px;color:#d0dcd6}
+#practiceRoad .training-head small{color:#efc588;font-weight:bold}
+#practiceRoad :is(button,input,select){box-sizing:border-box;min-height:43px;background:#10262e;color:inherit;border:1px solid #527076;border-radius:6px;font:inherit;touch-action:manipulation}
+#practiceRoad .training-head button{width:44px;font-size:26px}
+#practiceRoad label{display:grid;gap:5px;color:#dce5df;font-size:14px;font-weight:bold}
+#practiceRoad label:first-child{flex:1;min-width:0}
+#practiceRoad :is(select,input){padding:5px 12px;min-width:0;width:100%;font-size:16px;color:#fff2d6}
+#practiceRoad input{width:108px}
+#practiceRoad .training-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:1;min-height:0;align-content:start;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#ba9c6b #102329;padding-right:5px}
+#practiceRoad .training-stages button{display:flex;align-items:center;gap:10px;text-align:left;font-size:14px;line-height:1.25;padding:10px;min-height:53px}
+#practiceRoad .training-stages b{color:#d9b47b;min-width:2em;border-right:1px solid #af986655;padding-right:4px;font-variant-numeric:tabular-nums}
+#practiceRoad button:hover{border-color:#f0c880;background:#31464a}
+#practiceRoad button[aria-pressed=true]{background:#604b32;border-color:#f7cd83;box-shadow:inset 0 0 0 1px #f7cd83}
+#practiceRoad .training-footer button{background:#eccc92;color:#14252a;padding:0 20px;font-weight:750;flex-shrink:0}
+#practiceRoad .training-footer button:disabled{opacity:.45}
+#practiceRoad :focus-visible{outline:2px solid #8aecde;outline-offset:-3px}
+#practiceStep[hidden],#practiceJump[hidden]{display:none!important}
+@media(max-height:540px),(max-width:600px){
+  #practiceRoad form{height:91dvh;gap:8px;padding:12px 16px}
+  #practiceRoad .training-head>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap-reverse}
+  #practiceRoad h2{font-size:19px;margin:0}
+  #practiceRoad .training-head small,#practiceRoad small{font-size:12px}
+  #practiceRoad label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+  #practiceRoad .training-stages button{min-height:44px;font-size:13px;padding:6px;gap:6px}
+  #practiceRoad .training-stages{gap:6px}
+  #practiceRoad :is(button,input,select){min-height:36px}
+}
+@media(max-width:600px){
+  #practiceRoad .training-stages{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #practiceRoad label{display:grid}
+  #practiceRoad input{width:74px}
+  #practiceRoad .training-footer button{padding:5px 10px;font-size:13px}
+}
+
 /* Exploration uses the same renderer as the duel, with its own readable HUD. */
 body[data-journey=progression] #journeyToast{display:none!important}
 body[data-journey=progression] #startScreen{display:none!important}.journey-hud:has(~#progressionScreen:not([hidden])) #worldLabels{visibility:hidden}.journey-progression-launch{position:absolute;right:32px;bottom:48px;display:flex;align-items:center;gap:12px;padding:13px 16px;color:#eedbb0;background:#173239ed;border:1px solid #ccb78277;border-radius:4px;font-size:11px}.journey-progression-launch span{color:#a7d6c4;font-size:10px}.journey-progression-launch kbd{font:10px Arial;border:1px solid #b8c3a65c;padding:3px}.progression-card{width:min(980px,100%);max-height:92vh;overflow:auto;background:#1b3339;border:1px solid #c6bb9555;border-radius:5px}.progression-card .atlas-heading{position:sticky;top:0;z-index:2;background:#1b3339}.progression-card h2{font:28px Georgia;margin:8px 0 0}#progressionBody{padding:0 24px 24px}.progression-note,.progression-formula{font-size:12px;color:#b9cdbc;line-height:1.8}.progression-formula{font-size:10px;color:#a5bbaf}.attribute-heading{display:flex;align-items:center;gap:15px;font-size:10px;letter-spacing:1.6px;color:#ddc38e;margin:18px 0 12px}.attribute-heading strong{font:27px Georgia}.attribute-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.attribute-card{padding:17px;border:1px solid #b6c8ae33;background:#223e3f}.attribute-card small{font-size:10px;color:#b3c4b5}.attribute-card strong{display:block;font:23px Georgia;color:#eee0ba;margin:12px 0}.attribute-card p{font-size:10px;color:#abc1b0}.attribute-card button,.system-art button{background:#d9c18d;color:#203639;border:0;padding:8px 11px;border-radius:3px;font-size:10px}.system-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}.system-card{padding:17px;background:#122b3188;border:1px solid #b3c2a830}.system-card>div:first-child{display:flex;align-items:center;justify-content:space-between}.system-card h3{font:23px Georgia;margin:0;color:#dfcca1}.system-card>div>strong{font-size:11px;color:#d8dfc5}.system-card>small{font-size:9px;color:#a9c2ae;display:block;margin:10px 0}.system-xp{height:3px;background:#45635a66;margin-bottom:13px}.system-xp i{display:block;height:100%;background:#a2ceb9}.system-art{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #bad1b116;padding:10px 0}.system-art b{font-size:11px;font-weight:500;color:#e3dec8}.system-art small{display:block;font-size:9px;margin-top:6px;color:#a3bfae}.system-art em{font-size:12px;color:#a9cfb3;font-style:normal}.system-art button{flex-shrink:0;font-size:9px;padding:7px}.journal-card .atlas-heading{position:sticky;top:0;background:#1b3339;z-index:2}
