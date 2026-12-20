@@ -15,6 +15,23 @@ try{
   g.clear();assert.equal(scene.children.length,0);
  }
  assert.equal(count,80);
+ // Movement queries must work inside both static damage trails and the travelling gust.
+ for(const type of ['eagle-wing','eagle-tempest']){
+  reset('wind');
+  assert.ok(g.trigger(designs.wind.skills.findIndex(s=>s.type===type),player,boss,f));
+  step(1.85);
+  const trail=g.state().entities.find(e=>e.active&&e.tag==='wind'&&e.source===type);
+  assert.ok(trail,type);
+  player=[trail.position[0],1.7,trail.position[2]];
+  for(const direction of [[1,0,0],[-1,0,0],[0,0,1]])assert.equal(g.slowAt(player,direction),1,type);
+  hits.length=0;step(.55);
+  assert.ok(hits.some(shot=>shot.damage>0),type+' still deals damage');
+ }
+ reset('wind');step(13);
+ const gust=g.state().entities.find(e=>e.active&&e.tag==='wind');
+ assert.ok(gust);
+ assert.equal(g.slowAt(gust.position,[1,0,0]),1);
+ assert.ok(g.slowAt(gust.position,[-1,0,0])<1,'headwind still slows movement');
  assert.equal(designs.water.skills.length,8);
  reset('water');g.trigger(6,player,boss,f);step(.1);g.onDamage(110,{guardianPart:'dragon-white-underbelly'});assert.equal(g.state().action,null);assert.ok(g.state().exposed>0,'chest damage interrupts pressure buildup');
  reset('fire');g.trigger(8,player,boss,f);step(.1);g.onDamage(130,{guardianPart:'fire-tail-2'});step(.01);assert.ok(g.state().mechanics.tailGroupsDisabled>0);assert.ok(g.state().exposed>0);

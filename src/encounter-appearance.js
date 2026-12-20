@@ -83,14 +83,35 @@ function bindGuardianCreature(id,root,body,height,animated,materials=new Set()){
   root.updateMatrixWorld(true);const mouth=new T.Object3D();mouth.name='guardian-mouth-anchor';mouth.position.copy(head.worldToLocal(mouthPart.getWorldPosition(new T.Vector3())));mouth.position.z+=.55;head.add(mouth);
   const headWorldScale=new T.Vector3();
   const animation=createGuardianAnimation(id,body);
-  const fireTails=[];
-  if(id==='fire')root.traverse(m=>{if(m.isMesh&&/^fire-tail-\d+$/.test(m.name)){if(!body.referenceRig)m.material=sculptedSurface(m.material.clone(),{rim:.065});materials.add(m.material);fireTails.push(m);}});
+  const targets=new Map(),lights=[];
+  let weakPart=null,focus=null;
+  for(const [part,joint] of Object.entries(body.referenceRig?.groups||{})){
+    const meshes=joint.children.filter(o=>o.isMesh);
+    if(!meshes.length)continue;
+    // Compute local centres once. Joint transforms carry these through each pose.
+    const mesh=meshes[0];mesh.geometry.computeBoundingBox();
+    const point=mesh.geometry.boundingBox.getCenter(new T.Vector3());
+    if(id==='fire'&&part.startsWith('tail-'))point.y=mesh.geometry.boundingBox.max.y*.78;
+    targets.set(part,()=>mesh.localToWorld(point.clone()).toArray());
+    for(const o of meshes){
+      const mat=o.material;
+      if(mat.emissive)lights.push({part,mat,base:mat.emissive.clone(),intensity:mat.emissiveIntensity});
+    }
+  }
+  function guardianFocus(){return focus||targets.get(weakPart)?.();}
   function setCombatState(state={}){
     animation.setState(state);if(id==='dark')head.traverse(m=>{if(m.isMesh&&m.name==='guardian-eye'){m.material.emissive?.set(state.mechanics?.trueTell?'#b97bff':'#6affed');m.material.emissiveIntensity=state.mechanics?.trueTell?2:.25;}});
-    for(const m of fireTails){const lit=Number(m.name.slice(10))<=state.tailCount;m.material.emissive?.set(lit?'#ff6d0a':'#000000');m.material.emissiveIntensity=lit?1.1:0;}
+    weakPart=state.mechanics?.weakPart;focus=state.mechanics?.focus;
+    for(const {part,mat,base,intensity} of lights){
+      if(id==='dark')continue;
+      const lit=part===weakPart||id==='fire'&&part.startsWith('tail-')&&state.mechanics?.banks?.includes(Math.floor(Number(part.slice(5))/3));
+      if(lit)mat.emissive.set(id==='fire'?'#ff6814':'#ffc870');
+      else mat.emissive.copy(base);
+      mat.emissiveIntensity=lit?.94:intensity;
+    }
   }
   function setArtPose(p={}){const animated=animation.headPose;head.position.copy(headBase);head.position.x+=animated.headShiftX||0;head.position.y+=animated.headShiftY||0;head.position.z+=animated.headShiftZ||0;head.position.z-=((p.headPull||0)+(animated.headPull||0))/head.parent.getWorldScale(headWorldScale).z;head.rotation.x=(p.headTilt||0)+(animated.headTilt||0);head.rotation.y=animated.headYaw||0;}
-  return {root,height,animationState:()=>animation.state(),form:GUARDIAN_FORMS[id],setArtPose,setCombatState,mouthPosition(p){if(p)setArtPose(p);root.updateWorldMatrix(true,true);return mouth.getWorldPosition(new T.Vector3());},update(time,moving=false,reducedMotion=false,velocity=0){
+  return {root,height,guardianFocus,animationState:()=>animation.state(),form:GUARDIAN_FORMS[id],setArtPose,setCombatState,mouthPosition(p){if(p)setArtPose(p);root.updateWorldMatrix(true,true);return mouth.getWorldPosition(new T.Vector3());},update(time,moving=false,reducedMotion=false,velocity=0){
     animation.update(time,moving,reducedMotion,velocity);setArtPose();
     for(const a of animated){if(a.kind==='halo')a.mesh.rotation.z=time*.2;if(a.kind==='pulse')a.mesh.scale.setScalar(1+Math.sin(time*4)*.08);}
   },dispose(){const geometries=new Set();root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material)for(const m of [o.material].flat())materials.add(m);});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}};

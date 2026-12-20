@@ -35,7 +35,7 @@ export function createReferenceGuardianAnimation(id,body){
  const wings=entries.filter(([name])=>name.startsWith('wing-')),tails=entries.filter(([name])=>name.startsWith('tail-'));
  const dragon=id==='water'?flowingDragon(rig.flowMeshes):null;
  let state={},lastTime=null,gait=0,headPose={},snapshot={},previousHeight=0,landAge=1;
- let pace=0,flight=0,flow=0,lean=0,charge=0,pulse=0,fold=0,lateral=0,longitudinal=1;
+ let turnOver=0,retract=0,pace=0,flight=0,flow=0,lean=0,charge=0,pulse=0,fold=0,lateral=0,longitudinal=1;
  return {setState(value){state=value||{};},get headPose(){return headPose;},state:()=>({...snapshot,legs:legs.map(j=>({hip:j.g.rotation.x,knee:j.knee?.rotation.x||0})),wings:wings.map(([,g])=>g.rotation.z)}),
   update(time,moving,reducedMotion,velocity){
    const dt=lastTime==null?0:clamp(time-lastTime,0,.1);if(lastTime!=null&&time<lastTime)gait=0;lastTime=time;
@@ -49,12 +49,16 @@ export function createReferenceGuardianAnimation(id,body){
    const height=state.offset?.y||0,airborne=height>.15;if(previousHeight>.15&&!airborne)landAge=0;else landAge+=dt;previousHeight=height;
    const landing=Math.exp(-landAge*12),stride=reducedMotion||airborne?0:clamp(speed/2),yaw=state.offset?.yaw||0,movement=state.moveVelocity||[0,0,speed],n=Math.hypot(movement[0],movement[2])||1;
    const forward=(movement[0]*Math.sin(yaw)+movement[2]*Math.cos(yaw))/n,sideways=(movement[0]*Math.cos(yaw)-movement[2]*Math.sin(yaw))/n;
-   flight+=dt*(id==='wind'?1:.74)*(3.5+4.5*stride);
+   flight+=dt*(id==='wind'&&airborne?4.4+Math.min(speed,6)*.52:.74*(3.5+4.5*stride));
    flow+=dt*(1.8+stride*3.2);
    lateral=damp(lateral,sideways,10);longitudinal=damp(longitudinal,forward,10);
    lean=damp(lean,lateral*stride,6);
    fold=damp(fold,airborne?1:0,18);
    gait+=dt*speed*(heavy?.49:.7);
+   const type=a?.type,howl=type==='fox-suns'||type==='wolf-incarnate';
+   const tuck=heavy&&['turtle-spin','turtle-fortify'].includes(type);
+   retract=damp(retract,tuck?1:0,9);
+   turnOver=reducedMotion?Number(!!state.mechanics?.toppled):damp(turnOver,state.mechanics?.toppled?1:0,8);
    for(const leg of legs){
     const phase=gait+(heavy&&!leg.front?.63:0)+(leg.side>0?Math.PI:0)+(leg.front?Math.PI:0),swing=Math.sin(phase),lift=Math.max(0,Math.cos(phase));
     leg.g.rotation.set(-swing*(heavy?.32:.52)*stride*longitudinal-(leg.front?.6:.4)*charge-(leg.front?.85:-.3)*pulse,0,swing*.3*stride*lateral);
@@ -62,11 +66,28 @@ export function createReferenceGuardianAnimation(id,body){
     if(leg.knee)leg.knee.rotation.x=lift*.75*stride+charge*.9+landing*.7;
     if(leg.foot)leg.foot.rotation.x=-(leg.knee?.rotation.x||0)*.35;
     if(fold>.001){leg.g.rotation.x=T.MathUtils.lerp(leg.g.rotation.x,leg.front?-.8:.65,fold);if(leg.knee)leg.knee.rotation.x=T.MathUtils.lerp(leg.knee.rotation.x,.85,fold);}
+    if(heavy){
+     leg.g.position.x*=1-.45*retract;leg.g.position.y+=.63*retract;
+     if(type==='turtle-stomp'&&leg.front&&leg.side>0)leg.g.position.y+=.7*charge;
+    }
     if(heavy&&['turtle-ram','turtle-spin'].includes(a?.type)&&age>=windup){leg.g.rotation.x=leg.front?-.65:.55;if(leg.knee)leg.knee.rotation.x=.8;}
    }
    for(const [name,g]of wings){
     const side=name.endsWith('left')?1:-1;
     const beat=flight+Math.sin(flight)*.22;
+    if(id==='light'){
+     const remaining=(state.mechanics?.feathersOnWing??24)/24;
+     g.scale.x=.72+.28*remaining;
+     g.rotation.set(-.11*charge,side*((1-remaining)*.38+(reducedMotion?0:.075*Math.sin(time*2.6))),side*(.23+(reducedMotion?0:.19*Math.sin(time*2.6))+.38*charge-.45*pulse));
+     continue;
+    }
+    if(id==='wind'&&state.offset?.fold!=null){
+     const tuck=state.offset.fold,beatScale=reducedMotion?0:(.33+.1*Math.cos(time*2))*(1-tuck);
+     g.rotation.z=side*(Math.sin(beat)*beatScale+.26*charge-.42*pulse-.36*tuck);
+     g.rotation.y=side*(tuck*.96+Math.cos(beat)*beatScale*.28);
+     g.rotation.x=-.1*charge+.29*pulse;
+     continue;
+    }
     g.rotation.z=side*((reducedMotion?0:Math.sin(beat)*(.09+.21*stride))+charge*.5-pulse*.7);
     g.rotation.x=charge*-.15+pulse*.3;
     g.rotation.y=reducedMotion?0:side*Math.cos(beat)*(.044+.096*stride);
@@ -79,6 +100,9 @@ export function createReferenceGuardianAnimation(id,body){
      // Fan open on release, with a ripple from the middle to the outer pair.
      const side=(i-4)/4,wave=flow*.7-Math.abs(i-4)*.79;
      g.rotation.x+=Math.sin(wave)*.057;
+     if(state.mechanics?.banks?.includes(Math.floor(i/3))){
+      g.rotation.x+=.19+.08*Math.sin(time*5+i);g.rotation.y-=side*(howl?.39:.18);
+     }
      g.rotation.z=Math.cos(wave+i*.35)*.035+side*(charge*.12-pulse*.095);
     }else g.rotation.z=0;
    }
@@ -99,9 +123,18 @@ export function createReferenceGuardianAnimation(id,body){
    body.getWorldScale(worldScale);const swim=dragon?.update(time,speed,state.bossPosition,yaw,worldScale,reducedMotion);
    body.position.y=restY+(reducedMotion?0:Math.sin(time*2)*.018+Math.abs(Math.sin(gait*2))*.055*stride)-charge*.30+pulse*.20-landing*.3;
    body.position.z=restZ-charge*.2+pulse*.5;body.rotation.x=charge*.16-pulse*.20+landing*.08;
-   body.rotation.z=(state.mechanics?.toppled?Math.PI/2:0)+(reducedMotion?0:Math.sin(gait)*.025*stride-lean*(heavy?.028:wings.length?.22:.083));
+   body.rotation.z=turnOver*Math.PI*.5+(reducedMotion?0:Math.sin(gait)*.025*stride-lean*(heavy?.028:wings.length?.22:.083));
    body.scale.copy(restScale);if(!heavy)body.scale.y*=1-charge*.025-landing*.018;
-   headPose={headPull:charge*.4-pulse*.15,headTilt:-charge*.25+pulse*.3,...swim};
+   if(heavy){
+    body.position.y+=turnOver*2.1;
+    body.rotation.y=!reducedMotion&&type==='turtle-spin'?Math.PI*4*clamp((age-windup)/1.3):0;
+   }
+   if(id==='fire'||id==='ice'||id==='lightning'){
+    body.position.y-=.13*stride+.13*charge;
+    body.rotation.x+=.08*stride-(howl?.16:0);
+   }
+   if(id==='wood'){body.position.y+=.15*stride*Math.abs(Math.sin(gait));body.rotation.x+=charge*.15;}
+   headPose={headPull:charge*.4-pulse*.15+retract*1.15,headTilt:-charge*.25+pulse*.3+(howl?-.48:id==='wood'?.34*charge:0),...swim};
    snapshot={speed,gait,stride,charge,strike:pulse,releaseKind:release?.kind||null,landing,airborne,swimming:!!swim,tailLag:swim?.tailLag||0,stage:airborne?'leap':landing>.2?'land':charge>0?'windup':pulse>.1?'strike':a?'recover':moving?'move':'idle',legCount:id==='water'?0:legs.length,wingCount:wings.length,dragonMeshes:dragon?rig.flowMeshes.length:0,tailCount:tails.length};
   }
  };

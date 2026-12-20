@@ -67,7 +67,7 @@
       }
     ],
     "passive": "Cửu Vĩ Đồng Tâm",
-    "counter": "Phá nhóm đuôi đang gồng để ngắt tổ hợp; tránh dấu chân lửa và giữ lối thoát khỏi tường lửa."
+    "counter": "Đánh nhóm đuôi phát sáng để ngắt chiêu và khóa nhóm đó 5 giây. Dùng Thủy dập lửa."
   },
   "water": {
     "title": "Hải Uyên Chân Long",
@@ -96,7 +96,7 @@
       {
         "type": "dragon-tail",
         "name": "Long Vĩ Đoạn Hải",
-        "description": "Boss xoay thân, dùng đuôi quét một vòng lớn. Sau cú quét, một vùng nước trũng xuất hiện trên mặt đất.",
+        "description": "Thủy Long quét đuôi thành vòng cung, tạo một con sóng lao về phía mục tiêu và để lại vùng nước xoáy.",
         "role": "melee",
         "unlock": 2
       },
@@ -110,7 +110,7 @@
       {
         "type": "dragon-submerge",
         "name": "Hải Uyên Tiềm Long",
-        "description": "Boss lặn xuống nước, di chuyển dưới mặt đất rồi bất ngờ trồi lên. Hướng di chuyển được thể hiện qua sóng nước.",
+        "description": "Thủy Long lặn sâu rồi trồi lên ở vòng tròn đã báo. Né sang bên và phản công khi rồng vừa nổi.",
         "role": "pursuit",
         "unlock": 2
       },
@@ -124,7 +124,7 @@
       {
         "type": "dragon-sky-ocean",
         "name": "Hải Thiên Nghịch Chuyển",
-        "description": "Boss kéo nước lên trời, tạo một đại dương lơ lửng. Các dòng nước rơi xuống theo từng đợt, sau đó boss lao xuyên qua khối nước và kéo toàn bộ nó đổ xuống chiến trường.",
+        "description": "Thủy Long kéo cột nước lên cao rồi bổ xuống giữa hồ. Lách qua khoảng trống giữa hai đầu xanh của từng đợt sóng đồng tâm.",
         "role": "ultimate",
         "unlock": 3
       }
@@ -138,7 +138,7 @@
       {
         "type": "wolf-bite",
         "name": "Lôi Nha",
-        "description": "Lao tới cắn mục tiêu, gây sát thương và đánh dấu Lôi Ấn.",
+        "description": "Lao tới cắn và để lại dư ảnh. Ba đòn trúng trong 6 giây đặt Lôi Ấn lên mục tiêu.",
         "role": "pursuit",
         "unlock": 1
       },
@@ -207,7 +207,7 @@
       }
     ],
     "passive": "Lôi Tốc Liên Kích",
-    "counter": "Phá dư ảnh để cắt đường nối chiêu; đánh từ sau để phá tư thế phản kích."
+    "counter": "Phá dư ảnh để cắt lưới điện. Sau khi phóng điện, Lôi Thần Lang yếu đi trong 2 giây."
   },
   "wind": {
     "title": "Thiên Không Bá Chủ",
@@ -229,7 +229,7 @@
       {
         "type": "eagle-fan",
         "name": "Liệt Phong Vũ",
-        "description": "Bắn hàng loạt lông vũ theo hình quạt trong lúc bay.",
+        "description": "Phong Ưng đập cánh đẩy lùi mục tiêu trong dải gió đã báo trước.",
         "role": "ranged",
         "unlock": 1
       },
@@ -264,13 +264,13 @@
       {
         "type": "eagle-tempest",
         "name": "Bạo Phong Diệt Thế",
-        "description": "Boss tạo một siêu bão bao quanh đấu trường. Trong cơn bão, nó liên tục xuất hiện từ các hướng khác nhau, kết thúc bằng một cú bổ nhào tạo sóng xung kích khổng lồ.",
+        "description": "Phong Ưng lượn vòng hút mục tiêu vào tâm bão, sau đó bổ xuống giữa sân. Rời mắt bão khi xuất hiện vòng cảnh báo.",
         "role": "ultimate",
         "unlock": 3
       }
     ],
     "passive": "Phong Thế",
-    "counter": "Đánh cánh khi bổ nhào để làm boss rơi; tâm Phong Nhãn là vùng an toàn."
+    "counter": "Đánh vào cánh khi Phong Ưng đang bay để hạ nó xuống. Tâm Phong Nhãn an toàn cho đến khi có cảnh báo bổ nhào."
   },
   "earth": {
     "title": "Vạn Sơn Huyền Quy",
@@ -333,7 +333,7 @@
       }
     ],
     "passive": "Sơn Thể",
-    "counter": "Đánh hai chân cùng phía để lật boss; đánh đầu để ngắt phun đá, tránh tập trung vào mai."
+    "counter": "Đánh gãy hai chân cùng bên để lật Sơn Quy trong 4 giây. Đòn Lôi phá khớp nhanh hơn."
   },
   "light": {
     "title": "Kim Sí Thần Vương",
@@ -403,7 +403,7 @@
       }
     ],
     "passive": "Vạn Vũ Quy Tông",
-    "counter": "Quan sát lông cắm đất và đường hồi kiếm; đánh từ sau khi boss khép cánh phản đạn."
+    "counter": "Càng nhiều lông kiếm rời cánh, Kim Ưng càng yếu giáp. Tránh đường hồi kiếm."
   },
   "dark": {
     "title": "Vô Tướng Minh Lang",
@@ -473,7 +473,7 @@
       }
     ],
     "passive": "Hư Thực",
-    "counter": "Mắt tím lóe báo đòn thật; phá ảo ảnh để giảm lựa chọn hoán vị của boss."
+    "counter": "Mắt tím lóe báo đòn thật. Dùng Quang để buộc U Minh Lang lộ diện."
   },
   "wood": {
     "title": "Vạn Sinh Thần Lộc",
@@ -543,7 +543,7 @@
       }
     ],
     "passive": "Sinh Mệnh Tuần Hoàn",
-    "counter": "Phá cây đang lớn và rễ chính của cây thần; cân nhắc xử lý thực vật trước khi đánh boss."
+    "counter": "Phá ký sinh hoặc ba rễ chính đang phát sáng. Dùng Hỏa để đốt cây nhanh hơn."
   },
   "ice": {
     "title": "Hàn Thiên Bạch Hổ",
@@ -620,6 +620,6 @@
       }
     ],
     "passive": "Hàn Băng Liệp Địa",
-    "counter": "Phá băng và gương để hạn chế truy đuổi; rời các vùng băng đã báo vỡ."
+    "counter": "Dùng Hỏa phá gương băng. Né cú vồ rồi đánh khi Băng Hổ trượt dài trong 1,5 giây."
   }
 }

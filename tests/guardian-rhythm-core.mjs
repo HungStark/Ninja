@@ -33,7 +33,11 @@ try{
    if(previous.action&&!s.action){close(s.recovery,guardianRecovery(enraged,s.recoveryKind==='rest'),id+' recovery after skill');if(s.recoveryKind==='combo-gap')assert.equal(s.returning,null,id+' continues combo without retreat');restStart=s.returning?null:{time,kind:s.recoveryKind};}
    if(previous.returning&&!s.returning){assert.equal(s.action,null,id+' finishes returning before attacking');close(s.recovery,guardianRest(enraged),id+' rest starts after return');restStart={time,kind:'rest'};}
    if(s.attacks>previous.attacks&&restStart!==null){assert.ok(time-restStart.time>=guardianRecovery(enraged,restStart.kind==='rest')-dt-1e-6,id+' mandatory recovery');gaps++;restStart=null;}
-   if(!s.action&&!s.returning&&s.recoveryKind==='rest'&&s.recovery>0&&s.moving){assert.ok(s.bossPosition[2]<-2,id+' patrol stays in home court');if(Math.abs(s.moveVelocity[0])>.1)directions.add(Math.sign(s.moveVelocity[0]));patrol++;}
+   if(!s.action&&!s.returning&&s.recoveryKind==='rest'&&s.recovery>0&&s.moving){if(id==='water'||id==='wind'){
+     const [x,,z]=s.bossPosition,b=options.bounds;
+     assert.ok(x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ,id+' orbits inside the arena during recovery');
+     if(!previous.action&&!previous.returning)assert.ok(s.moveSpeed<=6,id+' glides between casts at '+s.moveSpeed);
+    }else assert.ok(s.bossPosition[2]<-2,id+' patrol stays in home court');if(Math.abs(s.moveVelocity[0])>.1)directions.add(Math.sign(s.moveVelocity[0]));patrol++;}
    previous=s;
   }
   assert.ok(gaps>=5,id+' multiple recovery intervals checked');assert.ok(patrol>5,id+' moves during rest');assert.equal(directions.size,2,id+' patrols in both directions');checkedGaps+=gaps;patrolFrames+=patrol;

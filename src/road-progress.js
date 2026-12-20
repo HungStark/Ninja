@@ -1,7 +1,7 @@
 import {newJourney} from './adventure-data.js';
 import {flaskState,grantFlask,refillFlask} from './healing-flask.js';
 import {syncCompanionGrowth} from './companion-health.js';
-import {gainExperience,learnFromBook,addBooks,SKILL_LEVELS} from './progression.js';
+import {gainExperience,learnFromBook,addBooks,SKILL_LEVELS,SYSTEMS,LEVEL_XP} from './progression.js';
 import {awardTournamentEquipment,shopStock,ownsBook,ammoCount,bagById} from './equipment.js';
 import {PLAYER_Z,ENEMY_Z} from './road-layout.js';
 import {pendingTournamentMatch,registerTournament,resolveTournamentMatch,readTournament} from './wood-tournament.js';
@@ -11,6 +11,27 @@ export const ROAD_KEY='cuu-an-road-v1';
 export function newRoad(name){
   const s=newJourney(name);
   s.road={n:1,checkpoint:1,cleared:[],paths:{},dry:0,rested:[],mana:1};
+  return s;
+}
+// Build a fresh, ephemeral journey. Replay the same story decisions and
+// tournament draws so jumping directly into any round has a valid opponent.
+export function practiceRoad(name,n,loadout,random=Math.random){
+  if(!Number.isInteger(n)||!STAGES[n-1])throw RangeError('Invalid practice stage');
+  const s=newRoad(name),r=s.road;
+  r.practice=true;
+  s.learnedSpells=SYSTEMS.flatMap(el=>Object.keys(SKILL_LEVELS[el]));
+  s.fieldLoadout=[...loadout];
+  for(const el of SYSTEMS)s.progression.xp[el]=LEVEL_XP.at(-1);
+  while(r.n<n){
+    // Follow the safe route and use a fixed loot roll for skipped encounters.
+    resolveStage(s,0,tournamentStage(r.n)?random:()=>.1);
+    collectDrop(s);
+    nextStage(s);
+  }
+  delete r.trail;
+  r.checkpoint=n;
+  s.healthFraction=r.mana=1;
+  healAlly(s);refillFlask(s);
   return s;
 }
 export function readRoad(storage){
@@ -145,7 +166,7 @@ export function resolveStage(s,choice,random=Math.random,position={}){
   }
   if(n===2){
     grantFlask(s);
-    for(const e of ['water','fire','lightning'])s.progression.xp[e]=0;
+    for(const e of ['water','fire','lightning'])s.progression.xp[e]??=0;
     addBooks(s,['fire-volley','lightning-lance','water-barrier']);
     s.story.starter='fire-volley';s.equipment.ammo.iron=10;
   }
@@ -185,7 +206,7 @@ export function resolveStage(s,choice,random=Math.random,position={}){
     s.healthFraction=r.mana=1;refillFlask(s);notes.push(tr('restored'));
   }
   if(stage.clinic){rest(s);notes.push(tr('rest'));}
-  if(stage.checkpoint)r.checkpoint=n;
+  if(stage.checkpoint&&!r.practice)r.checkpoint=n;
   r.cleared.push(n);
   notes.push(...study(s));
   return [...new Set(notes.filter(Boolean))].join('  ·  ');
@@ -195,6 +216,7 @@ export function nextStage(s){
   if(r.drop||!r.cleared.includes(r.n)||r.done)return;
   if(r.n===STAGES.length){r.done=true;return;}
   r.n++;s.village=STAGES[r.n-1].village;
+  if(r.practice)r.checkpoint=r.n;
   if(!s.visited.includes(s.village))s.visited.push(s.village);
   if(r.n>40){s.progression.xp[s.village]??=0;syncCompanionGrowth(s);}
 }
@@ -206,7 +228,7 @@ export function respawn(s,random=Math.random){
     s.healthFraction=r.mana=1;refillFlask(s);
     return;
   }
-  s.gold-=Math.min(100,Math.floor(s.gold*.1));
+  if(!r.practice)s.gold-=Math.min(100,Math.floor(s.gold*.1));
   delete r.trail;healAlly(s);
   r.n=r.checkpoint;s.village=STAGES[r.n-1].village;
   s.healthFraction=r.mana=1;refillFlask(s);

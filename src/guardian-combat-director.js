@@ -28,6 +28,9 @@ export function createGuardianCombatDirector(){
     if(s.role==='defense')score+=incoming?4:-4;
     if(s.role==='finisher')score+=chain>=2||cluster>1?5:1;
     if(s.role==='ultimate')score+=stage===3&&chain===0?7:-6;
+    if(s.type==='dragon-absorb'&&resources.zones>0)score+=8;
+    if(s.type==='eagle-eye'&&stage>=2)score+=2;
+    if(s.type==='eagle-grab'&&distance>15)score-=3;
     if(last?.index===i)score-=4;
     if(last?.hit===false&&s.role==='pursuit'&&distance>8)score+=2;
     return {i,score};

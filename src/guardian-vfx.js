@@ -70,7 +70,7 @@ export function createGuardianVfx(){
    time=clock;strikes.update(dt,clock);techniques.update(clock,entities,body,action,options,strikes);for(const m of materials)if(m.uniforms)m.uniforms.uTime.value=time;
    if(chargeElement!==element){charge.clear();part(charge,geo.orb,glow(.4));for(let i=0;i<2;i++){const ring=part(charge,geo.ring,glow(.4));ring.rotation.x=i?Math.PI/2:0;}chargeElement=element;}
    const windup=action?.windup||action?.warning||.6,charging=action&&action.age<windup;charge.visible=!!charging;
-   if(charging){const k=Math.min(1,action.age/windup);if(action.type==='dragon-prison'&&action.prisonFrom)charge.position.fromArray(action.prisonFrom);else charge.position.set(body[0],1.9,body[2]);charge.scale.setScalar(.2+k*.5);charge.rotation.set(time*.8,time*2,time*.3);}
+   if(charging){const k=Math.min(1,action.age/windup);if(action.type==='dragon-prison'&&action.prisonFrom)charge.position.fromArray(action.prisonFrom);else charge.position.set(body[0],1.9+(body[1]||0),body[2]);charge.scale.setScalar(.2+k*.5);charge.rotation.set(time*.8,time*2,time*.3);}
    for(const e of entities)if(!e.dead){
     if(e.activationDelay||!e.root.visible)continue;
     if(e.kind==='projectile'&&clock-(e.sparkAt||0)>.09){e.sparkAt=clock;spawn(e.p,[-e.v[0]*.5,.25,-e.v[2]*.5],.22,e.r*.16);}

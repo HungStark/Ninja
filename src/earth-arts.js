@@ -100,10 +100,6 @@ export class EarthArts {
   rockProgress(e,n){return clamp(this.liftDistance(e,e.age-n.liftAt)/n.pathLength);}
   rockPosition(e,n){return n.path.getPointAt(this.rockProgress(e,n)).toArray();}
   gravityStage(e){return e.age<e.throwEnd?'throwing':e.age<e.chargeTime?'fracturing':e.age<e.chargeTime+.6?'lifting-center':e.age<e.pullEnd?'gathering':e.age<e.holdEnd?'caged':e.age<e.landTime?'falling':'crater';}
-  viewTarget(e){
-    const down=ease((e.age-e.throwEnd)/.18),ground=add(e.center,[0,1+Math.max(0,this.centerHeight(e)-e.baseHeight),0]);
-    return add(mul(this.corePosition(e),1-down),mul(ground,down));
-  }
   target(owner,pos,dir,actors){
     const victim=actors.find(a=>a.owner!==owner&&a.fighter.hp>0),axis=unit(dir);
     if(victim){const delta=sub(victim.pos,pos),along=delta.reduce((sum,v,i)=>sum+v*axis[i],0),off=Math.hypot(...sub(delta,mul(axis,along)));if(along>0&&along<55&&off<1.2+actorHitPadding(victim))return [victim.pos[0],this.heightAt(victim.pos[0],victim.pos[2]),victim.pos[2]];}
@@ -283,15 +279,15 @@ export class EarthArts {
         e.phase=e.eruptedAt===undefined?'tunneling':e.age-e.eruptedAt<.95?'erupting':'ridge';
         for(const node of e.nodes){const age=e.age-node.delay;
           if(age>=0&&!node.started){node.started=true;this.burst(node.p,.45);blast(e.owner,node.p,.8);}
-          for(const victim of victims)if(age>=.12&&age<=.55&&!e.hitOwners.has(victim.id||victim.owner)&&distance(victim.pos,node.p)<1.15+actorHitPadding(victim)&&victim.pos[1]-node.p[1]<2.8){this.hit(e,victim,e.spell.damage,damage,blast);e.hitOwners.add(victim.id||victim.owner);event('spike',e,victim);}
+          for(const victim of victims)if(age>=.12&&age<=.55&&!e.hitOwners.has(victim.id||victim.owner)&&distance(victim.pos,node.p)<1.15+actorHitPadding(victim)&&(victim.lowFlight||victim.pos[1]-node.p[1]<2.8)){this.hit(e,victim,e.spell.damage,damage,blast);e.hitOwners.add(victim.id||victim.owner);event('spike',e,victim);}
         }
       }else if(e.kind==='craterspikes'){
         e.phase=e.age<.45?'rising':'spiked';
-        for(const victim of victims)if(e.age>=.25&&!e.hitOwners.has(victim.id||victim.owner)&&distance(victim.pos,e.center)<e.spell.radius+actorHitPadding(victim)&&victim.pos[1]<this.heightAt(victim.pos[0],victim.pos[2])+3.5){this.hit(e,victim,e.spell.damage,damage,blast);e.hitOwners.add(victim.id||victim.owner);event('spike',e,victim);}
+        for(const victim of victims)if(e.age>=.25&&!e.hitOwners.has(victim.id||victim.owner)&&distance(victim.pos,e.center)<e.spell.radius+actorHitPadding(victim)&&(victim.lowFlight||victim.pos[1]<this.heightAt(victim.pos[0],victim.pos[2])+3.5)){this.hit(e,victim,e.spell.damage,damage,blast);e.hitOwners.add(victim.id||victim.owner);event('spike',e,victim);}
       }else if(e.kind==='quake'){
         e.phase=e.age<e.spell.duration?'shifting':'rubble';
         const total=Math.min(e.spell.count,Math.floor((e.age+1e-6)*e.spell.count/e.spell.duration));e.ticks??=0;
-        while(e.ticks<total){e.ticks++;event('quake',e,victim);blast(e.owner,e.center,e.spell.radius);for(const victim of victims)if(distance(victim.pos,e.center)<e.spell.radius+actorHitPadding(victim)&&victim.pos[1]<this.heightAt(victim.pos[0],victim.pos[2])+2.8)this.hit(e,victim,e.spell.damage,damage,blast);}
+        while(e.ticks<total){e.ticks++;event('quake',e,victim);blast(e.owner,e.center,e.spell.radius);for(const victim of victims)if(distance(victim.pos,e.center)<e.spell.radius+actorHitPadding(victim)&&(victim.lowFlight||victim.pos[1]<this.heightAt(victim.pos[0],victim.pos[2])+2.8))this.hit(e,victim,e.spell.damage,damage,blast);}
       }else if(e.kind==='wall'){
         e.phase=e.hp/e.maxHp<.4?'cracked':'wall';if(e.hp<=0){this.burst(e.center,2);event('wallbreak',e);this.remove(e,walls);continue;}
       }else if(e.kind==='gravity'){

@@ -103,7 +103,7 @@ export async function createOpponent(scene,spawnPosition,playerModel=false){
     const hit=raycaster.intersectObject(creature.root,true)[0];
     return hit?{point:hit.point.toArray(),part:hit.object.userData.guardianPart||hit.object.name,t:hit.distance/length}:null;
   }
-  return {group,rig,update,shield,aura,guardianContact,
+  return {group,rig,update,shield,aura,guardianContact,guardianFocus:()=>creature?.guardianFocus?.(),
     cast(spell){leader?.playCombatAction('cast',spell.style);ninja?.castSpell(spell.style);},setNaturalCombat:value=>{naturalCombat=!!value;attackAge=1;lastSealPose=-1;naturalMotion.reset();ninja?.setCombatMode(!naturalCombat);},throwWeapon:()=>{attackAge=0;leader?.playCombatAction('throw');},setMonsterStrike:value=>creature?.setStrike?.(value),setGuardianCombatState:s=>{creature?.setCombatState?.(s);guardianAura?.setCombatState(s);},get guardianAnimation(){return creature?.animationState?.()||guardianAura?.animationState()||null;},get ninja(){return ninja;},guardianMouth:p=>(creature||guardianAura)?.mouthPosition(p).toArray(),setGuardianArtPose:p=>{creature?.setArtPose?.(p);guardianAura?.setArtPose(p);},get guardianAura(){return guardianAura?.root;},get legs(){return ninja?.legs||[];},setInkViewport:(w,h)=>{rig.setInkViewport(w,h);leader?.setInkViewport(w,h);ninja?.setInkViewport(w,h);},setAppearance};
 }
 

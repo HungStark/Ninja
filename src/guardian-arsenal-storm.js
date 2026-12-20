@@ -1,7 +1,10 @@
+import {foxVolley} from './guardian-instincts.js';
+import {dive,ocean} from './guardian-weather-skills.js';
 import {skillTools,arsenalResources} from './guardian-arsenal-patterns.js';
 export function updateStormSkill(a,c,dt){
  const s=(a.skillTools??=skillTools(a,c)),{at,target,src,predict,direction,later,mark,hurt,fire,fan,swipe,rush,patch,image,ring,aimPoints,channel}=s,t=target();if(!t)return false;
  const resources=()=>arsenalResources(c);
+ if(c.id==='fire')foxVolley(a,c);
  switch(a.type){
  case 'fox-tail':
   swipe(0,a.windup,5,Math.PI, a.damage);swipe(1,a.windup+.45,7,Math.PI*.3,a.damage*1.2);if(c.distance(c.body,t.pos)<5)swipe(2,a.windup+.95,5,Math.PI*.8,a.damage);break;
@@ -23,36 +26,39 @@ export function updateStormSkill(a,c,dt){
  case 'fox-tail-rage':
   at('channel',0,()=>channel('tails'));for(let i=0;i<4;i++){const time=a.windup+i*(i%2?.8:.55);swipe(i,time,8,i%2?Math.PI*.35:Math.PI,a.damage);at('marks'+i,Math.max(0,time-.55),()=>{if(c.memory.channel?.broken)return;const p=predict(t,.2);for(const side of [-1,1])mark(c.add(p,[side*1.2,0,0]),1,.55,()=>hurt(c.add(p,[side*1.2,0,0]),1,a.damage),'flame');});}break;
  case 'fox-suns':
-  at('suns',0,()=>{channel('tails',.12);a.suns=[];for(let i=0;i<9;i++){const p=c.fit(c.add(c.body,[Math.sin(i*.7)*3,0,Math.cos(i*.7)*3])),e=c.object('sun',p,18,.5,7,{src});e.root.position.y=3;e.root.name='guardian-sun';e.sun=true;a.suns.push(e);const goal=i<2?predict(t,.8):c.randomPoint({radius:1.3});later(.7+i*.45,()=>{if(e.dead)return;c.telegraphLine(e.p,goal,.13,.55);
+  at('suns',0,()=>{channel('tails',.12);a.suns=[];for(let i=0;i<9;i++){const p=c.fit(c.add(c.body,[Math.sin(i*.7)*3,0,Math.cos(i*.7)*3])),e=c.object('sun',p,18,.5,7,{src});e.update=()=>{e.root.position.y=4*Math.min(1,e.age/.7)**2;};e.root.name='guardian-sun';e.sun=true;a.suns.push(e);const goal=i<2?predict(t,.8):c.randomPoint({radius:1.3});later(.95+i*.8,()=>{if(e.dead)return;c.telegraphLine(e.p,goal,.13,.55);
    // Animate the sun along its announced path without moving its gameplay position early.
    const from=e.root.position.toArray(),start=e.age;e.update=()=>{const q=Math.min(1,(e.age-start)/.55);e.root.position.set(from[0]+(goal[0]-from[0])*q,from[1]*(1-q)+Math.sin(q*Math.PI)*2,from[2]+(goal[2]-from[2])*q);};
    later(.55,()=>{if(e.dead)return;e.update=null;e.p=[...goal];e.root.position.fromArray(e.p);mark(e.p,1.6,.65,()=>{if(e.dead)return;hurt(e.p,1.6,a.damage*.7);patch('fire',e.p,1.3,3,{dps:5});c.destroy(e);},'flame');});});}});
-  at('last-breath',a.duration-1.15,()=>{const left=(a.suns||[]).filter(e=>!e.dead);a.power=1+left.length*.12;for(const e of left)c.destroy(e);a.end=predict(t,.45);c.telegraphLine(c.body,a.end,2.2,.8);});
+  at('last-breath',a.duration-1.15,()=>{const left=(a.suns||[]).filter(e=>!e.dead);a.power=1+left.length*.12;
+   for(const e of left){
+    const from=e.root.position.toArray();c.destroy(e);
+    const remnant=c.entity('sun-recall',from,{life:.75});
+    c.mesh('orb',[0,0,0],[.49,.49,.49],'#ffb638',1,remnant.root);
+    remnant.update=()=>{remnant.root.position.fromArray(c.add(from,c.mul(c.sub(c.add(c.body,[0,1,0]),from),remnant.age/.75)));};
+   }a.end=predict(t,.45);c.telegraphLine(c.body,a.end,2.2,.8);});
   at('final',a.duration-.35,()=>{if(c.memory.channel?.broken)return;const end=c.add(c.body,c.mul(direction(c.body,a.end),32));c.beam([c.body[0],1.5,c.body[2]],[end[0],1.5,end[2]],1,.5);c.attackLine(c.body,end,1.1,a.damage,{},c.source(a));});break;
  case 'dragon-claws':
   swipe(0,a.windup,5,Math.PI*.7);swipe(1,a.windup+.45,5,Math.PI*.8);at('fan',a.windup+.9,()=>fan(5,1.3,null,{style:'waterball',speed:11}));break;
  case 'dragon-wave':
   at('wave',a.windup,()=>c.prepareWave({...a,speed:9,waveWidth:18,gapWidth:0,radius:.5},t,0));break;
  case 'dragon-tail':
-  swipe('tail',a.windup,6.5,Math.PI*1.7,a.damage);at('pool',a.windup+.15,()=>patch('puddle',[...c.body],3,8));break;
+  swipe('tail',a.windup,6.5,Math.PI*1.7,a.damage);at('pool',a.windup+.15,()=>{patch('puddle',c.body,3,8);c.prepareWave({...a,speed:8,waveWidth:12,gapWidth:0,radius:.5},t,0);});break;
  case 'dragon-roaming-vortex':
+  a.circling=true;
+  const arc=a.age/a.duration*Math.PI*2;
+  c.setBody(c.add(a.origin,[Math.sin(arc)*2.7,0,(1-Math.cos(arc))*2.7]));
   at('vortex-tell',0,()=>{const p=c.flat(t.pos);mark(p,1.5,Math.max(1.1,a.windup),()=>{const e=c.entity('vortex',p,{r:1.5,life:1.5,activeTime:1.5,centers:new Map(),tick:0,damage:3,pullSpeed:1.2,centerTime:.7,controlDuration:.35,growth:1,absorbRange:0,src});e.fixedWarningPoint=[...p];},'none');});break;
  case 'dragon-prison':
   at('tell',0,()=>{a.prisonFrom=[...c.mouthPosition];a.prisonAim=[...t.pos];a.prisonDirection=c.unit(c.sub(a.prisonAim,a.prisonFrom));const end=c.add(a.prisonFrom,c.mul(a.prisonDirection,a.range));c.telegraphLine([a.prisonFrom[0],.1,a.prisonFrom[2]],[end[0],.1,end[2]],a.radius*2,a.windup);c.setDirection(direction(c.body,a.prisonAim));});
   at('launch',a.windup,()=>{if(c.launchWaterPrison(a.prisonFrom,a.prisonDirection,a))return;fire(a.prisonFrom,a.prisonDirection,{style:'waterball',homing:0,speed:a.speed,r:a.radius,life:a.range/a.speed,range:a.range,onHit:(victim,result)=>{if(!(result.damage>0))return;c.control(victim,'root',a.controlDuration);c.control(victim,'water',a.controlDuration);const e=c.object('prison',victim.pos,0,1.1,a.controlDuration,{victim:victim.id,breakable:false,src});c.memory.prison=e;e.updateArsenal=()=>{const held=c.target(e.victim);if(held){e.p=c.flat(held.pos);e.root.position.fromArray(e.p);}};}});});break;
- case 'dragon-submerge':
-  at('sink',0,()=>{a.from=[...c.body];a.to=predict(t,.5);c.memory.hiddenUntil=c.clock+a.windup;const line=c.telegraphLine(a.from,a.to,.4,a.windup);line.waterTrail=true;});
-  if(a.age<a.windup)c.pose.y=-Math.sin(a.age/a.windup*Math.PI)*1.5;
-  rush('rise',a.windup,a.damage,{air:.5});at('rise-zone',a.windup+.32,()=>patch('puddle',c.body,2.4,7));break;
+ case 'dragon-submerge':dive(a,c,t);break;
  case 'dragon-absorb':
   at('collect',0,()=>{channel('pressure',.1);a.pressure=resources().water.length;c.memory.pressure=a.pressure;for(const e of resources().water)c.destroy(e);a.end=predict(t,.7);c.telegraphLine(c.body,a.end,1.6,a.windup);});
   at('pressure',a.windup,()=>{if(c.memory.channel?.broken)return;const d=direction(c.body,a.end),end=c.add(c.body,c.mul(d,36)),mouth=c.mouthPosition,visualEnd=c.add(mouth,c.mul(c.unit(c.sub(a.end,mouth)),Math.min(36,c.distance(mouth,a.end)+2)));visualEnd[1]=Math.max(.4,visualEnd[1]);c.beam(mouth,visualEnd,.7,1);c.attackLine(c.body,end,.8,a.damage*(1+Math.min(5,a.pressure)*.15),{blockable:true},src);});break;
- case 'dragon-sky-ocean':
-  at('ocean',0,()=>{channel('pressure',.12);const b=c.attackBounds(),canopy=c.entity('sky-ocean',[(b.minX+b.maxX)/2,9,(b.minZ+b.maxZ)/2],{life:a.duration});c.mesh('box',[0,0,0],[b.maxX-b.minX,.2,b.maxZ-b.minZ],c.designColor,.12,canopy.root);});
-  for(let i=0;i<4;i++)at(i,a.windup+i*1.15,()=>{for(const p of aimPoints(3))mark(p,1.5,.9,()=>{hurt(p,1.5,a.damage*.55);patch('puddle',p,1.5,3);});});
-  rush('ocean-dive',a.duration-1.2,a.damage);at('ocean-wave',a.duration-.8,()=>c.prepareWave({...a,speed:9,waveWidth:18,gapWidth:4.6,radius:.5},t,1));break;
+ case 'dragon-sky-ocean':ocean(a,c,t);break;
  case 'wolf-bite':
-  {const d=rush('bite',a.windup,a.damage);if(d?.done&&!d.image){d.image=true;image(d.from,false,5);c.status(t.id).markTime=5;}}break;
+  {const d=rush('bite',a.windup,a.damage);if(d?.done&&!d.image){d.image=true;image(d.from,false,7);}}break;
  case 'wolf-flash':
   {const d=rush('flash',a.windup,0);if(d?.done&&!d.image){d.image=true;image(d.from,false,5);image(d.to,false,5);}}break;
  case 'wolf-claws':
@@ -67,14 +73,54 @@ export function updateStormSkill(a,c,dt){
  case 'wolf-hunt':
   for(let i=0;i<3;i++){const marked=c.aimTargets.filter(o=>c.status(o.id).markTime>0);if(marked.length)a.targetId=marked[i%marked.length].id;const d=rush(i,a.windup+i*.7,a.damage*.7);if(d?.done&&!d.image){d.image=true;image(d.from,false,5);image(d.to,false,5);}}break;
  case 'wolf-net':
-  at('net',a.windup,()=>{const imgs=resources().images;for(let i=1;i<imgs.length;i++){const from=[...imgs[i-1].p],to=[...imgs[i].p];c.telegraphLine(from,to,.15,.65);later(.65,()=>c.trail('electric',from,to,.35,2,{dps:10,src}));}});break;
+  at('net',a.windup,()=>{
+   const imgs=resources().images;
+   for(let i=1;i<imgs.length;i++){
+    const left=imgs[i-1],right=imgs[i],from=[...left.p],to=[...right.p];
+    c.telegraphLine(from,to,.7,.65);
+    later(.65,()=>{
+     if(left.dead||right.dead||c.wallContact(from,to,.35))return;
+     const field=c.trail('electric',from,to,.35,2,{dps:10,src});
+     left.links??=[];right.links??=[];left.links.push(field);right.links.push(field);
+    });
+   }
+  });break;
  case 'wolf-zigzag':
-  for(let i=0;i<3;i++){const d=rush(i,a.windup+i*.7);if(d?.done&&!d.image){d.image=true;image(d.to,false,5);}}break;
+  for(let i=0;i<3;i++){const d=rush(i,a.windup+i*.7);if(d?.done&&!d.image){d.image=true;image(d.to,false,7);}}break;
  case 'wolf-incarnate':
-  at('images',0,()=>{if(resources().images.length<3)for(const side of [-1,1])image(c.add(c.body,[side*3,0,1]),false,7);});
-  for(let i=0;i<5;i++){const imgs=resources().images;if(imgs.length){const goal=imgs[i%imgs.length].p;const d=c.dash(a,i,goal,a.windup+i*.9,.25,1.1,a.damage*.7);if(d?.done)c.pose.lean=-.35;}}
-  at('net-warning',a.duration-.95,()=>{a.center=predict(t,.4);for(const e of resources().images)c.telegraphLine(e.p,a.center,.9,.7);});
-  at('net-final',a.duration-.25,()=>{for(const e of resources().images){c.attackLine(e.p,a.center,.45,a.damage*.55,{},src);c.destroy(e);}c.memory.exposedUntil=c.clock+1.1;});break;
+  at('images',0,()=>{
+   const nodes=resources().images.slice(-5);
+   for(const e of nodes)e.life=e.age+a.duration;
+   const center=predict(t,.45);
+   for(let i=nodes.length;i<5;i++){
+    const angle=i*2.51;
+    nodes.push(image(c.add(center,[Math.sin(angle)*5,0,Math.cos(angle)*5]),false,a.duration+.2));
+   }
+   a.nodes=nodes;mark(c.body,1.4,.76,()=>{},'bolt');
+  });
+  for(let i=0;i<5;i++){
+   const node=a.nodes[i],time=a.windup+i*.85;
+   if(node.dead||c.wallContact(c.body,node.p,.35))continue;
+   const d=c.dash(a,i,node.p,time,.26,1.1,a.damage*.7);
+   if(d&&!d.lit){d.lit=true;c.beam(c.add(d.from,[0,1,0]),c.add(d.to,[0,1,0]),.16,.32);}
+   if(d)c.pose.y=.15;
+  }
+  at('net-warning',a.duration-1,()=>{
+   a.center=predict(t,.4);
+   mark(a.center,1.45,.75,()=>hurt(a.center,1.45,a.damage*.45),'bolt');
+   for(const e of a.nodes)if(!e.dead)c.telegraphLine(e.p,a.center,.9,.75);
+  });
+  at('net-final',a.duration-.25,()=>{
+   for(const e of a.nodes){
+    if(e.dead)continue;
+    if(!c.wallContact(e.p,a.center,.45)){
+     c.beam(c.add(e.p,[0,1,0]),c.add(a.center,[0,1,0]),.11,.32);
+     c.attackLine(e.p,a.center,.45,a.damage*.32,{},src);
+    }
+    c.destroy(e);
+   }
+   c.memory.exposedUntil=c.clock+2.25;
+  });break;
  default:return false;
  }
  return true;

@@ -17,7 +17,7 @@ function button(parent,label,fn,primary=false){
   b.type='button';b.onclick=fn;parent.append(b);return b;
 }
 const sequence=n=>n===8?'ASD':n<=40?'DSAW':['SWDA','ADSW','DWASD','WSADA','DAWSW','SADWA','AWDSA','DSAWDS'][Math.floor((n-41)/30)];
-export function createRoad({write,battle,home,sign,roadVillage,explorationQuality,onPanel}){
+export function createRoad({write,battle,home,changePracticeStage,sign,roadVillage,explorationQuality,onPanel}){
   const root=node('section');root.id='road';root.hidden=true;
   const bar=node('div',null,'road-bar'),panel=node('section',null,'road-card'),progress=node('div',null,'road-progress');
   const fill=node('i');progress.append(fill);
@@ -32,7 +32,7 @@ export function createRoad({write,battle,home,sign,roadVillage,explorationQualit
     scene?.setQuality(index);
   }
   function start(save){
-    s=save;scene??=createRoadScene(roadVillage);
+    s=save;root.inert=false;scene??=createRoadScene(roadVillage);
     scene.setQuality(quality);
     arrive(s.road.cleared.includes(s.road.n));
   }
@@ -63,7 +63,7 @@ export function createRoad({write,battle,home,sign,roadVillage,explorationQualit
     const stats=combatStats(s.progression),f=flaskState(s),{n}=stage;
     const zone=node('div',null,'road-location');
     if(s.road.done){zone.append(node('small',tr('epilogue')),node('strong',tr('home')));bar.replaceChildren(node('span'),zone,node('span'));return;}
-    zone.append(node('small',tr(stage.village)+'   /   '+tr('step')+' '+n+' · '+STAGES.length),node('strong',tr(zones[stage.zone])));
+    zone.append(node('small',(s.road.practice?tr('practice')+' · ':'')+tr(stage.village)+'   /   '+tr('step')+' '+n+' · '+STAGES.length),node('strong',tr(zones[stage.zone])));
     const meters=node('div',null,'road-life');
     for(const [label,val,max] of [['HP',s.healthFraction,stats.maxHp],['MP',s.road.mana,stats.maxChakra]]){
       const row=node('div',label+'   '+Math.ceil(val*max)+' / '+max);
@@ -174,6 +174,7 @@ export function createRoad({write,battle,home,sign,roadVillage,explorationQualit
     if(tab==='pause'){
       const a=card(tr('pause'),tr('checkpoint')+' '+s.road.checkpoint,tr('step')+' '+n);
       button(a,tr('resume'),()=>tabTo(''),true);
+      if(s.road.practice)button(a,tr('trainingChange'),changePracticeStage);
       explorationQuality.className='';
       a.append(explorationQuality);
       button(a,tr('menu'),depart);return;
