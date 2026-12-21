@@ -1,3 +1,5 @@
+import {rollShell} from './guardian-shell.js';
+import {fracture} from './guardian-terrain.js';
 import {remainingFeathers} from './guardian-instincts.js';
 import {cyclone,wingGust,bankBetweenPasses} from './guardian-weather-skills.js';
 import {skillTools,arsenalResources} from './guardian-arsenal-patterns.js';
@@ -33,12 +35,12 @@ export function updateSkySkill(a,c,dt){
  case 'turtle-headbutt':
   {const d=rush('headbutt',a.windup,a.damage);if(d?.done&&!d.rocks){d.rocks=true;for(let i=1;i<=3;i++){const p=c.add(d.from,c.mul(c.sub(d.to,d.from),i/3));mark(p,1,.5,()=>c.object('rock',p,35,.8,5,{solid:true,src}));}}}break;
  case 'turtle-spin':
-  {const d=rush('spin',a.windup,a.damage);c.pose.y=0;if(d?.done&&!d.smashed){d.smashed=true;for(const rock of c.all('rock'))if(c.along(rock.p,d.from,d.to)<rock.r+1.5)c.explodeObject(rock,12,5,{src});}}break;
+  rollShell(a,c,dt,t);break;
  case 'turtle-rockfall':
   at('tell',0,()=>{channel('head',.08);for(const p of aimPoints(6))mark(p,1.2,a.windup+.35,()=>{if(c.memory.channel?.broken)return;hurt(p,1.2,a.damage);c.object('rock',p,20,.7,4,{solid:true,src});});});break;
  case 'turtle-fissure':
   at('tell',0,()=>{a.from=[...c.body];a.to=predict(t,.35);c.telegraphLine(a.from,a.to,1.8,a.windup);});
-  at('crack',a.windup,()=>{c.attackLine(a.from,a.to,.9,a.damage,{ground:true},src);for(let i=0;i<4;i++){const p=c.add(a.from,c.mul(c.sub(a.to,a.from),(i+1)/4));later(i*.12,()=>c.flash(p,1));}});break;
+  at('crack',a.windup,()=>fracture(c,a,src));break;
  case 'turtle-fortify':
   at('rocks',0,()=>{channel('shell',.12);a.rocks=[];for(const side of [-1,1])for(const z of [-1,1])a.rocks.push(c.object('rock',c.add(c.body,[side*2,0,z*2]),24,.6,3,{src,formingArmor:true}));});
   for(const e of a.rocks||[]){
@@ -68,7 +70,7 @@ export function updateSkySkill(a,c,dt){
    for(const e of a.pillars||[]){
     if(e.dead)continue;
     const end=c.add(e.p,c.mul(direction(e.p,predict(t,.3)),5));
-    c.telegraphLine(e.p,end,1.52,1.25);
+    e.fallWarning=c.telegraphLine(e.p,end,1.52,1.25);
     const start=e.age;
     e.root.rotation.order='YXZ';e.root.rotation.y=c.angle(e.p,end);
     e.update=()=>{e.root.rotation.x=Math.PI*.5*c.clamp((e.age-start-.7)/.55,0,1)**2;};

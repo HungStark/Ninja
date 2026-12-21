@@ -83,7 +83,7 @@ function bindGuardianCreature(id,root,body,height,animated,materials=new Set()){
   root.updateMatrixWorld(true);const mouth=new T.Object3D();mouth.name='guardian-mouth-anchor';mouth.position.copy(head.worldToLocal(mouthPart.getWorldPosition(new T.Vector3())));mouth.position.z+=.55;head.add(mouth);
   const headWorldScale=new T.Vector3();
   const animation=createGuardianAnimation(id,body);
-  const targets=new Map(),lights=[];
+  const targets=new Map(),lights=[],tailTips=[];
   let weakPart=null,focus=null;
   for(const [part,joint] of Object.entries(body.referenceRig?.groups||{})){
     const meshes=joint.children.filter(o=>o.isMesh);
@@ -92,6 +92,12 @@ function bindGuardianCreature(id,root,body,height,animated,materials=new Set()){
     const mesh=meshes[0];mesh.geometry.computeBoundingBox();
     const point=mesh.geometry.boundingBox.getCenter(new T.Vector3());
     if(id==='fire'&&part.startsWith('tail-'))point.y=mesh.geometry.boundingBox.max.y*.78;
+    if(id==='fire'&&part.startsWith('tail-')){
+      const pos=mesh.geometry.attributes.position,tip=new T.Vector3(),v=new T.Vector3();
+      for(let k=0;k<pos.count;k++)if(v.fromBufferAttribute(pos,k).lengthSq()>tip.lengthSq())tip.copy(v);
+      const world=new T.Vector3();
+      tailTips[Number(part.slice(5))]=()=>mesh.localToWorld(world.copy(tip));
+    }
     targets.set(part,()=>mesh.localToWorld(point.clone()).toArray());
     for(const o of meshes){
       const mat=o.material;
@@ -111,7 +117,7 @@ function bindGuardianCreature(id,root,body,height,animated,materials=new Set()){
     }
   }
   function setArtPose(p={}){const animated=animation.headPose;head.position.copy(headBase);head.position.x+=animated.headShiftX||0;head.position.y+=animated.headShiftY||0;head.position.z+=animated.headShiftZ||0;head.position.z-=((p.headPull||0)+(animated.headPull||0))/head.parent.getWorldScale(headWorldScale).z;head.rotation.x=(p.headTilt||0)+(animated.headTilt||0);head.rotation.y=animated.headYaw||0;}
-  return {root,height,guardianFocus,animationState:()=>animation.state(),form:GUARDIAN_FORMS[id],setArtPose,setCombatState,mouthPosition(p){if(p)setArtPose(p);root.updateWorldMatrix(true,true);return mouth.getWorldPosition(new T.Vector3());},update(time,moving=false,reducedMotion=false,velocity=0){
+  return {root,height,guardianFocus,tailTip:i=>tailTips[i]?.(),animationState:()=>animation.state(),form:GUARDIAN_FORMS[id],setArtPose,setCombatState,mouthPosition(p){if(p)setArtPose(p);root.updateWorldMatrix(true,true);return mouth.getWorldPosition(new T.Vector3());},update(time,moving=false,reducedMotion=false,velocity=0){
     animation.update(time,moving,reducedMotion,velocity);setArtPose();
     for(const a of animated){if(a.kind==='halo')a.mesh.rotation.z=time*.2;if(a.kind==='pulse')a.mesh.scale.setScalar(1+Math.sin(time*4)*.08);}
   },dispose(){const geometries=new Set();root.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material)for(const m of [o.material].flat())materials.add(m);});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}};

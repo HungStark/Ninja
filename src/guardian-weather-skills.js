@@ -20,6 +20,7 @@ function spiral(c,t,point,speed,dt){
 
 // Each crest has a real opening. The two bright tips and the hit test
 // use the same angle, so the safe side remains legible from either camera.
+import {tide,passTide} from './guardian-tides.js';
 function crest(c,a,p,angle,damage){
  const src=c.source(a),speed=8,lead=.65,halfGap=.46;
  const e=c.entity('tidal-crest',p,{r:0,life:lead+4.2,src});
@@ -38,11 +39,12 @@ function crest(c,a,p,angle,damage){
   tips.forEach((m,i)=>m.position.set(Math.sin(i?halfGap:-halfGap)*radius,.27,Math.cos(halfGap)*radius));
   if(c.hasWarningTrace)c.traceWarning({kind:'ring',at:c.clock,position:p,radius,lead});
   if(e.age<lead)return;
+  tide(c,e,angle);
   for(const t of c.targets){
    const d=c.distance(t.pos,p);
    if(e.hit.has(t.id)||d<old-.5||d>e.r+.5)continue;
    e.hit.add(t.id);
-   if(Math.cos(c.angle(p,t.pos)-angle)>Math.cos(halfGap)||t.pos[1]>3.5)continue;
+   if(Math.cos(c.angle(p,t.pos)-angle)>Math.cos(halfGap)||t.pos[1]>3.5||passTide(c,e,t))continue;
    c.emit(damage,t,{ground:true},src);
   }
  };
@@ -55,7 +57,9 @@ export function dive(a,c,t){
   // Stop short of the predicted position so the tail can actually reach
   // across it. The landing stays fixed even if the target dashes away.
   const goal=predict(t,.45),axis=direction(a.origin,goal);
-  a.to=c.fitBody(c.sub(goal,c.mul(axis,2.35)),'land');
+  // Leave room for the snout and raised neck in first person.
+  const reach=Math.min(3.55,a.tail.range-.45,c.distance(a.origin,goal));
+  a.to=c.fitBody(c.sub(goal,c.mul(axis,reach)),'land');
   c.telegraphLine(a.origin,a.to,.46,a.windup);
   mark(a.to,radius,a.windup,()=>{
    if(c.action!==a)return;
@@ -85,12 +89,12 @@ export function ocean(a,c,t){
   a.circling=false;
   c.setBody(c.add(a.to,c.mul([Math.sin(a.azimuth),0,Math.cos(a.azimuth)],4.2*(1-ease((a.age-2.8)/.82)))));
  }
- at('impact-tell',2.3,()=>mark(a.to,4,1.32,()=>{
+ if(!a.signature)at('impact-tell',2.3,()=>mark(a.to,4,1.32,()=>{
   if(c.action!==a)return;
   hurt(a.to,4,a.damage,{air:.48});
   c.memory.exposedUntil=c.clock+1.1;
  },'none'));
- for(let i=0;i<3;i++)at('tide'+i,3.62+1.13*i,()=>crest(c,a,a.to,a.azimuth+[.55,-.18,.49][i],a.damage*.56));
+ for(let i=0;i<3;i++)at('tide'+i,(a.signature ? .85 : 3.62)+1.13*i,()=>crest(c,a,a.to,a.azimuth+[.55,-.18,.49][i],a.damage*.56));
 }
 
 export function cyclone(a,c,t,dt,ultimate){
@@ -147,6 +151,8 @@ export function bankBetweenPasses(a,c,count){
  }
 }
 
+import {reverseGust,brace} from './guardian-reactions.js';
+
 export function wingGust(a,c,t,dt){
  const {at,direction,src}=a.skillTools;
  at('aim',0,()=>{
@@ -154,10 +160,11 @@ export function wingGust(a,c,t,dt){
   c.telegraphLine(a.origin,c.add(a.origin,c.mul(a.axis,31)),7,a.windup);
  });
  if(a.age<a.windup||a.age>a.windup+.48)return;
+ if(reverseGust(c,a,a.origin,c.add(a.origin,c.mul(a.axis,31)),3.5,a.damage))return;
  for(const v of c.targets){
   const rel=c.sub(v.pos,a.origin),d=rel[0]*a.axis[0]+rel[2]*a.axis[2];
   if(d<0||d>31||Math.abs(rel[0]*a.axis[2]-rel[2]*a.axis[0])>3.5)continue;
   at('gust'+v.id,a.windup,()=>c.emit(a.damage,v,{ground:true},src));
-  if(!(v.fighter?.invulnerableTime>0))c.moveTarget(v,c.add(v.pos,c.mul(a.axis,8*dt)));
+  if(!brace(c,a,v)&&!(v.fighter?.invulnerableTime>0))c.moveTarget(v,c.add(v.pos,c.mul(a.axis,8*dt)));
  }
 }

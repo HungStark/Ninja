@@ -21,7 +21,8 @@ try{
   try{
    const idle=step(null);
    const lifted=step(guardianDisplacement(null,3.1,boss[1]));
-   close(lifted.offset.y,idle.offset.y+3.1,.1);
+   if(village==='water')assert.ok(idle.offset.y<-5);
+   close(lifted.offset.y,(village==='water'?-.87:idle.offset.y)+3.1,.1);
    creature.setCombatState(lifted);creature.update(.1,false);
    assert.ok(creature.animationState().airborne,village);
    const held=step(guardianDisplacement(gravity,0,boss[1],point));

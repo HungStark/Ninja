@@ -45,6 +45,7 @@ function carryPlayer(c,flight,rest){
  c.control(player,'carry',remaining);
 }
 
+import {swimPath} from './guardian-swim.js';
 export function habitatPose(c,dt,previous,returning){
  const wind=c.id==='wind',a=c.action,m=c.memory;
  const [dx,,dz]=c.sub(c.body,previous),speed=Math.hypot(dx,dz)/dt;
@@ -96,14 +97,21 @@ export function habitatPose(c,dt,previous,returning){
   }
  }
  // Face along the tangent in a bank, retain lock on the victim when aiming.
+ if(!wind){
+  const held=c.fighter?.controlTime>0||m.trappedUntil>c.clock;
+  if(held)height=rest;
+  else if(!a)height=-5.65;
+  else if(a.type==='dragon-submerge'&&a.age<a.windup-.22)height=-5.65;
+ }
  const travel=speed>.2&&(returning||!a||a.circling||a.type==='dragon-submerge');
  const locked=a?.swipes?.tail?.d;
  const heading=travel?Math.atan2(dx,dz):locked?Math.atan2(locked[0],locked[2]):yaw;
  const turn=heading-(m.heading??heading);
  m.heading=(m.heading??heading)+Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*(travel?9:17)));
- m.altitude=mix(m.altitude??height,height,1-Math.exp(-dt*(grounded?9:24)));
+ m.altitude=!wind&&!a&&height<-5?Math.max(height,(m.altitude??height)-dt*10):mix(m.altitude??height,height,1-Math.exp(-dt*(grounded?9:24)));
  m.bank=mix(m.bank||0,roll,1-Math.exp(-dt*9));
  m.flightPose={y:m.altitude,lean:pitch,roll:m.bank,yaw:m.heading+spin,fold,whip};
+ if(!wind)swimPath(c,dt,speed);
  if(wind){
   if(m.carry)carryPlayer(c,m.flightPose,rest);
   const limit=m.carry&&m.carry.castId===a?.castId?10:a?.type==='eagle-tempest'?5:2;

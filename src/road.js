@@ -1,3 +1,4 @@
+import {counters} from './guardian-challenge.js';
 import {roadStage,tournamentStage,STAGES,SHOPS,CLINICS,zones,routeBattle,tr} from './road-stages.js';
 import {SEGMENT_LENGTH,PLAYER_Z} from './road-layout.js';
 import {TOURNAMENT_PLAYER,tournamentRecord,pendingTournamentMatch} from './wood-tournament.js';
@@ -223,6 +224,12 @@ export function createRoad({write,battle,home,changePracticeStage,sign,roadVilla
       button(a,tr(n===STAGES.length?'endingButton':'next')+'  →',proceed,true);return;
     }
     if(kind==='fight'){
+      const boss=routeBattle(stage,currentPath(s),s).bossId,counter=counters[boss];
+      if(boss==='earth')a.before(node('p','Mai giảm 85% sát thương. Đánh đầu hoặc đánh từ dưới bụng gây 150%. Dùng Địa Mạch Phá Kích để dựng cột bật ngược cú xoay.'));
+      if(counter){
+        const spell=globalThis.SealGameCore.spells.find(s=>s.id===counter.id);
+        a.before(node('strong',counter.tip+' · '+spell.name+' · '+spell.sequence.join(' ').toUpperCase()+' · '+spell.cost+' MP'));
+      }
       button(a,tr('scroll'),()=>begin(false));
       button(a,tr('battle'),event=>begin(event),true);
     }else if(kind==='fork'){

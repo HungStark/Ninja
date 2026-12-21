@@ -13,6 +13,7 @@ export function createGuardianBossCombat(scene){
   absorbDamage:(amount,...args)=>current.absorbDamage?.(amount,...args)??amount,
   constrainMovement:(from,to,...args)=>current.constrainMovement?.(from,to,...args)||to,
   targetStatus:key=>current.targetStatus?.(key)||null,obscures:p=>current.obscures?.(p)||false,
+  get arena(){return current.arena;},
   get offset(){return current.offset;},state:()=>({...current.state(),thirdPerson:current===third}),
   dispose(){legacy.dispose();third.dispose();}
  };

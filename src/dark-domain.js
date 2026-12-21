@@ -159,10 +159,10 @@ export class DarkDomain {
   commandable(owner){return this.clones.filter(c=>c.owner===owner&&!['carried','windup','charging'].includes(c.mode));}
   cloneCount(owner){return this.clones.filter(c=>(c.summonerOwner??c.owner)===owner&&!c.domain).length;}
   canSummon(owner,max=4){return this.cloneCount(owner)<max;}
-  summonClone(owner,position,target,spell,slot,fighter,domain=null){
+  summonClone(owner,position,target,spell,slot,fighter,domain=null,wolf=false){
     const clone=this.makeClone(owner,position,target,spell,slot);
     clone.summonerOwner=owner;clone.summonerFighter=fighter;clone.domain=domain;
-    if(Math.random()<.5)this.configureBull(clone,spell);
+    if(!wolf&&Math.random()<.5)this.configureBull(clone,spell);
     return clone;
   }
   startSummoning(owner,fighter,spell,position,region=null){
@@ -345,7 +345,8 @@ export class DarkDomain {
           this.destroyClone(c);continue;
         }
       }
-      c.p[1]=this.ground(c.p[0],c.p[2]);c.root.position.fromArray(c.p);c.root.rotation.y=Math.atan2(delta[0],delta[1]);
+      c.p[1]=this.ground(c.p[0],c.p[2]);c.root.position.fromArray(c.p);
+      if(c.stolenFrom&&c.mode==='rising')c.root.position.lerp(new T.Vector3(...c.stolenFrom),1-ease(c.age/.45));c.root.rotation.y=Math.atan2(delta[0],delta[1]);
       const gait=c.age*(c.form==='bull'?22:28),animate=moving&&!this.reducedMotion;
       c.body.position.y=c.mode==='rising'?-c.riseDepth*(1-ease(c.age/.45)):animate?.1+Math.abs(Math.sin(gait))*.16:0;
       c.body.rotation.x=animate?.12+Math.sin(gait)*.045:0;c.body.rotation.z=animate?Math.sin(gait)*.025:0;c.ring.scale.setScalar(.75+Math.sin(time*2+c.id)*.06);

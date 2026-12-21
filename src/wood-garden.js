@@ -178,11 +178,11 @@ export class WoodGarden {
   emitCloud(owner,spell,flower){
     const root=this.group(),material=this.cloudMaterial.clone(),puffs=new T.InstancedMesh(this.cloudGeometry,material,24);
     puffs.instanceMatrix.setUsage(T.DynamicDrawUsage);puffs.frustumCulled=false;puffs.userData.ownedMaterial=true;root.add(puffs);root.position.fromArray(flower.p);
-    const mouth=flower.parts.head;mouth.updateWorldMatrix(true,false);const origin=mouth.localToWorld(new T.Vector3(0,0,.38)).toArray();
+    const mouth=flower.parts?.head;mouth?.updateWorldMatrix(true,false);const origin=mouth?mouth.localToWorld(new T.Vector3(0,0,.38)).toArray():add(flower.p,[0,1,0]);
     flower.pulse=1;flower.exhaleTime=6;
     const region=this.garden(owner)?.region;
     const radius=region?Math.min(spell.poisonRadius,region.radius-distance(flower.p,region.center)):spell.poisonRadius;
-    this.clouds.push({owner,root,puffs,material,origin,center:[...flower.p],region,age:0,life:6,radius,height:2.4+spell.growth*.8,damageRate:spell.damage/6,inside:new Set()});
+    this.clouds.push({owner,root,puffs,material,origin,center:[...flower.p],region,age:0,life:flower.infected?3:6,radius,height:2.4+spell.growth*.8,damageRate:spell.damage/6,inside:new Set()});
   }
   cast(owner,spell,pos,dir,actors,walls=[],shots=[],aimPoint,region){
     if(!this.canCast(owner,spell,pos))return false;if(spell.style==='woodseed')return this.sow(owner,spell,pos,actors,aimPoint,region);
@@ -190,7 +190,10 @@ export class WoodGarden {
     const target=projectIntoSpellZone(g.region,[...(aimPoint||victim?.pos||pos)],.8),growth=this.growth(owner),scale=this.scale(owner),id=++this.serial;
     if(spell.style==='flowerpoison'){
       for(const c of [...this.clouds])if(c.owner===owner){this.dispose(c.root);this.clouds.splice(this.clouds.indexOf(c),1);}
-      for(const flower of g.plants.filter(p=>p.kind==='flower'))this.emitCloud(owner,spell,flower);
+      const seed={spell,used:false};
+      for(const flower of g.plants.filter(p=>p.kind==='flower')){
+        this.emitCloud(owner,spell,flower);this.clouds.at(-1).seed=seed;
+      }
       return true;
     }
     if(spell.style==='bamboostab'){
@@ -257,7 +260,7 @@ export class WoodGarden {
     }
     for(const e of [...this.attacks]){
       e.age+=dt;const victim=actors.find(a=>a.owner!==e.owner&&a.fighter.hp>0);
-      if(e.kind==='vinebind'&&!e.hit[0]&&e.age>=.85){
+      if(e.kind==='vinebind'&&!e.hit[0]&&e.age>=.85&&!(e.linkEnd>e.age)){
         e.hit[0]=true;e.connected=!!victim&&insideSpellZone(e.region,victim.pos)&&distance(victim.pos,e.target)<1.65+.3*e.growth+actorHitPadding(victim);
         for(const a of actors.filter(a=>a.owner!==e.owner&&a.fighter.hp>0))if(insideSpellZone(e.region,a.pos)&&distance(a.pos,e.target)<1.65+.3*e.growth+actorHitPadding(a))this.hit({owner:e.owner,victimId:a.id,element:'wood',style:'vinehit',color:'#75b94d',damage:e.spell.damage,controlDuration:e.spell.controlDuration,unreflectable:true,v:[0,0,0]},a.pos,actors,impact);
       }

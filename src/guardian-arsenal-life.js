@@ -1,3 +1,4 @@
+import {mirrorStep} from './guardian-links.js';
 import {skillTools,arsenalResources} from './guardian-arsenal-patterns.js';
 export function updateLifeSkill(a,c,dt){
  const s=(a.skillTools??=skillTools(a,c)),{target,at,src,predict,direction,later,mark,hurt,fan,swipe,rush,patch,image,plant,ice,ring,aimPoints,channel}=s,t=target();if(!t)return false;
@@ -43,8 +44,8 @@ export function updateLifeSkill(a,c,dt){
  case 'stag-bloom':
   at('flowers',a.windup,()=>{for(const p of aimPoints(4))plant('flower',p,24,8);});break;
  case 'stag-transfer':
-  at('channel',0,()=>{channel('grove');a.plants=resources().plants;for(const e of a.plants)c.telegraphLine(c.body,e.p,.06,a.duration);});
-  at('transfer',a.windup,()=>{if(c.memory.channel?.broken)return;if(c.fighter.hp<c.maxHp*.55){for(const e of a.plants||[])if(!e.dead){c.fighter.hp=Math.min(c.maxHp,c.fighter.hp+c.maxHp*.025);c.destroy(e);}}else for(const e of a.plants||[])if(!e.dead){e.age+=2;e.growth=1;e.hp=e.maxHp;}});break;
+  at('channel',0,()=>{channel('grove');a.plants=resources().plants;a.draining=c.fighter.hp<c.maxHp*.55;for(const e of a.plants)c.telegraphLine(c.body,e.p,.06,a.duration);});
+  at('transfer',a.windup,()=>{if(c.memory.channel?.broken)return;if(a.draining){for(const e of a.plants||[])if(!e.dead&&!e.severed){c.fighter.hp=Math.min(c.maxHp,c.fighter.hp+c.maxHp*.025);c.destroy(e);}}else for(const e of a.plants||[])if(!e.dead){e.age+=2;e.growth=1;e.hp=e.maxHp;}});break;
  case 'stag-trunk':
   at('trunks',a.windup,()=>{for(const p of aimPoints(3))mark(p,1,.7,()=>{hurt(p,1,a.damage,{air:.5});plant('ironwood',p,45,9);},'vine');});break;
  case 'stag-leaves':
@@ -120,14 +121,14 @@ export function updateLifeSkill(a,c,dt){
  case 'tiger-shatter':
   at('shatter-tell',0,()=>{a.ice=[...resources().ice];for(const e of a.ice)mark(e.p,e.r+.5,a.windup,()=>{if(e.dead)return;c.explodeObject(e,a.damage*.45,5,{speed:10,style:'ice-shard',src});},'ice');});break;
  case 'tiger-rampage':
-  for(let i=0;i<3;i++){at('mirror-'+i,Math.max(0,a.windup+i*.9-.45),()=>{const mirrors=c.all('ice-spike').filter(e=>e.mirror);if(mirrors.length)c.teleport(mirrors[i%mirrors.length].p);});const slowed=c.aimTargets.filter(o=>c.status(o.id).slowTime>0||c.status(o.id).stacks>0);if(slowed.length)a.targetId=slowed[i%slowed.length].id;rush(i,a.windup+i*.9,a.damage*.8);}break;
+  for(let i=0;i<3;i++){mirrorStep(c,a,i,a.windup+i*.9);if(c.action!==a)break;const slowed=c.aimTargets.filter(o=>c.status(o.id).slowTime>0||c.status(o.id).stacks>0);if(slowed.length)a.targetId=slowed[i%slowed.length].id;rush(i,a.windup+i*.9,a.damage*.8);}break;
  case 'tiger-everwinter':
   at('winter',0,()=>{for(const p of aimPoints(5))ice(p,2,8);for(const side of [-1,1])c.object('ice-spike',c.fitBody(c.add(c.home,[side*4,0,0]),'walk'),24,.7,7,{mirror:true,src});});
   for(let i=0;i<2;i++)at('feint-'+i,.8+i*1.05,()=>{
    const mirror=c.all('ice-spike').filter(e=>e.mirror)[i];
    if(mirror){const fake=image(mirror.p,false,2);fake.illusion=true;fake.attackAt=.68;}
   });
-  for(let i=0;i<3;i++){at('mirror-'+i,Math.max(0,a.windup+i*1.05-.45),()=>{const mirrors=c.all('ice-spike').filter(e=>e.mirror);if(mirrors.length)c.teleport(mirrors[i%mirrors.length].p);});rush(i,a.windup+i*1.05,a.damage*.6);}
+  for(let i=0;i<3;i++){mirrorStep(c,a,i,a.windup+i*1.05);if(c.action!==a)break;rush(i,a.windup+i*1.05,a.damage*.6);}
   at('last-ice',a.duration-1.8,()=>{a.final=predict(t,.45);mark(a.final,2.3,.9,()=>hurt(a.final,2.3,a.damage),'ice');
    for(const mirror of c.all('ice-spike').filter(e=>e.mirror))mark(mirror.p,1.4,.9,()=>{
     if(!mirror.dead)c.explodeObject(mirror,10,4,{speed:8,style:'ice-shard',src});

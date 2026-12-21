@@ -46,10 +46,10 @@ export function hitLimb(c,amount,shot){
   for(const sun of a.suns||[])c.destroy(sun);
   m.channel=null;c.interrupt(1.2);
  }
- if(c.id!=='earth'||m.toppledUntil>c.clock)return;
+ if(c.id!=='earth'||m.toppledUntil>c.clock||a?.type==='turtle-spin')return;
  const leg=legPart(part);if(!leg)return;
  const parts=m.parts??={};
- parts[leg]=(parts[leg]||0)+amount*(shot.element==='lightning'?1.6:1);
+ parts[leg]=(parts[leg]||0)+amount;
  m.broken=Object.keys(parts).filter(k=>parts[k]>=c.maxHp*.09);
  m.brokenLegs=m.broken.length;
  if(m.broken.filter(k=>k.endsWith(leg.split('-')[1])).length>=2){
@@ -61,8 +61,8 @@ export function hitLimb(c,amount,shot){
 export function focusPart(c){
  const a=c.action,m=c.memory;
  if(c.id==='earth'){
-  if(m.toppledUntil>c.clock)return null;
-  if(['turtle-spin','turtle-fortify','turtle-rockfall'].includes(a?.type))return 'head';
+  if(m.toppledUntil>c.clock||a?.type==='turtle-spin')return null;
+  if(['turtle-headbutt','turtle-stomp','turtle-fissure','turtle-rockfall'].includes(a?.type))return 'head';
   const side=m.broken?.[0]?.split('-')[1]||'left';
   return (m.broken?.includes('front-'+side)?'back-':'front-')+side+'-knee';
  }
@@ -108,26 +108,4 @@ export function remainingFeathers(c){
  if(c.id!=='light')return 0;
  if(c.action?.type==='gold-greatsword')return 0;
  return Math.max(0,24-c.all('feather').length-c.all('projectile').filter(e=>e.style==='feather').length);
-}
-export function elementContact(c,shot,p,r,old=null){
- const el=shot.element;
- if(c.id==='dark'&&el==='light'&&(old?c.along(c.body,old,p):c.distance(c.body,p))<r+3){
-  c.memory.hiddenUntil=0;c.memory.trueTellUntil=c.clock+2;c.reveal(2);
- }
- const tag=c.id==='fire'&&el==='water'?'fire':c.id==='lightning'&&el==='earth'?'electric':null;
- if(!tag)return;
- for(const e of c.all(tag)){
-  if(!c.overlaps(e,p,r)&&!(old&&c.overlaps(e,old,r)))continue;
-  c.destroy(e);c.flash(p,1,'#d1f6ff');
-  if(tag==='fire'){
-   const steam=c.entity('steam',c.flat(p),{life:.75});
-   for(let i=-1;i<=1;i++)c.mesh('orb',[i*.42,.34,0],[.53,.68,.5],'#dcedff',.3,steam.root);
-   steam.update=()=>{steam.root.position.y=steam.age*2;for(const m of steam.root.children)m.material.opacity=.3*(1-steam.age/.75);};
-  }
- }
-}
-export function objectDamage(e,shot){
- if(shot.element==='fire'&&(e.plant||e.tag==='ice'||e.kind==='ice-spike'))return 2.5;
- if(shot.element==='earth'&&e.anchor)return 2;
- return 1;
 }

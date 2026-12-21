@@ -1,3 +1,4 @@
+import {groundContact,SHELL_RADIUS} from './guardian-shell.js';
 import {actorHitPadding} from './combat-size.js';
 import * as T from 'three';
 import {addSpellModel} from './spell-models.js';
@@ -258,12 +259,25 @@ export class EarthArts {
     if(this.effects.length)this.revision++;
     for(const e of [...this.effects]){
       if(!this.effects.includes(e))continue;
+      if(e.life<=0){this.remove(e,walls);continue;}
       const old=e.age;e.age+=Math.min(dt,e.life);e.life=Math.max(0,e.life-dt);const victims=actors.filter(a=>a.owner!==e.owner&&a.fighter.hp>0),victim=victims[0];
       if(e.kind==='spikes'){
         if(e.eruptedAt===undefined){
           const from=e.travel,old=[...e.headPosition];e.travel=Math.min(e.spell.range,e.travel+e.spell.speed*dt);e.headPosition=add(e.origin,mul(e.axis,e.travel));
           if(intercept({owner:e.owner,old,p:[...e.headPosition],size:.45})){this.remove(e,walls);continue;}
           for(const victim of victims){
+            if(victim.turtle){
+              const d=groundContact(old,e.axis,e.travel-from,victim.pos,SHELL_RADIUS);
+              if(d===null||victim.pos[1]-victim.height*.55-this.heightAt(victim.pos[0],victim.pos[2])>.5)continue;
+              e.travel=from+d;e.headPosition=add(e.origin,mul(e.axis,e.travel));
+              e.center=[e.headPosition[0],0,e.headPosition[2]];
+              e.eruptedAt=e.age;e.head.visible=false;e.life=.8;
+              // Strike immediately. The obstacle owns the rising column and its lifetime.
+              event('pillar',e,victim);
+              this.hit(e,victim,e.spell.damage,damage,blast);
+              e.hitOwners.add(victim.id);event('spike',e,victim);
+              break;
+            }
             const delta=sub(victim.pos,e.origin),along=delta[0]*e.axis[0]+delta[2]*e.axis[2],nearest=clamp(along,from,e.travel),point=add(e.origin,mul(e.axis,nearest));
             if(distance(victim.pos,point)<1.2+actorHitPadding(victim)){
               e.eruptedAt=e.age;e.center=[victim.pos[0],this.heightAt(victim.pos[0],victim.pos[2]),victim.pos[2]];e.head.visible=false;e.life=e.spell.duration+.95;
@@ -351,7 +365,7 @@ export class EarthArts {
         const descent=drop*drop*(e.orb[1]-this.heightAt(e.center[0],e.center[2]));
         e.mass.visible=packed>.001&&e.age<e.landTime;
         e.mass.position.set(e.orb[0],e.orb[1]-descent,e.orb[2]);
-        e.mass.scale.setScalar(3.7*Math.cbrt(packed));
+        e.mass.scale.setScalar((3.7+.4*(e.boulders||0))*Math.cbrt(packed));
         e.core.visible=e.age<e.holdEnd;e.core.position.fromArray(e.coreRaised?e.orb:this.corePosition(e));e.core.scale.setScalar(e.coreRaised?.5:.28+.22*ease(e.age/e.throwEnd));e.warning.visible=e.age>=e.throwEnd&&e.age<e.pullEnd;e.warning.position.y=this.heightAt(e.center[0]+e.spell.radius,e.center[2])+.18;
         e.platform.visible=visible&&e.age>=e.chargeTime;e.platform.position.set(e.center[0],this.centerHeight(e)-descent,e.center[2]);e.platform.rotation.z=fall*.6;
         for(let i=0;i<e.nodes.length;i++){const n=e.nodes[i],pull=this.rockProgress(e,n);n.mesh.visible=visible&&e.age>=n.liftAt;

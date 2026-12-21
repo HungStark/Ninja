@@ -1,3 +1,4 @@
+import {swimmingBody} from './guardian-swim.js';
 import * as T from 'three';
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 
@@ -41,9 +42,10 @@ export function createReferenceGuardianAnimation(id,body){
  const rig=body.referenceRig,entries=Object.entries(rig.groups),restY=body.position.y,restZ=body.position.z,restScale=body.scale.clone(),worldScale=new T.Vector3();
  const legs=entries.filter(([name])=>/^(front|back)-(left|right)$/.test(name)).map(([name,g])=>({name,g,knee:rig.groups[name+'-knee'],foot:rig.groups[name+'-foot'],front:name.startsWith('front'),side:name.endsWith('left')?1:-1,base:g.position.clone()}));
  const wings=entries.filter(([name])=>name.startsWith('wing-')),tails=entries.filter(([name])=>name.startsWith('tail-'));
+ const extended=id==='water'?swimmingBody(rig):null;
  const dragon=id==='water'?flowingDragon(rig.flowMeshes):null;
  let state={},lastTime=null,gait=0,headPose={},snapshot={},previousHeight=0,landAge=1;
- let turnOver=0,retract=0,pace=0,flight=0,flow=0,lean=0,charge=0,pulse=0,fold=0,lateral=0,longitudinal=1;
+ let turnOver=0,retract=0,shellFold=0,pace=0,flight=0,flow=0,lean=0,charge=0,pulse=0,fold=0,lateral=0,longitudinal=1;
  return {setState(value){state=value||{};},get headPose(){return headPose;},state:()=>({...snapshot,legs:legs.map(j=>({hip:j.g.rotation.x,knee:j.knee?.rotation.x||0})),wings:wings.map(([,g])=>g.rotation.z)}),
   update(time,moving,reducedMotion,velocity){
    const dt=lastTime==null?0:clamp(time-lastTime,0,.1);if(lastTime!=null&&time<lastTime)gait=0;lastTime=time;
@@ -70,6 +72,7 @@ export function createReferenceGuardianAnimation(id,body){
    const type=a?.type,howl=type==='fox-suns'||type==='wolf-incarnate';
    const tuck=heavy&&['turtle-spin','turtle-fortify'].includes(type);
    retract=damp(retract,tuck?1:0,9);
+   shellFold=damp(shellFold,heavy&&type==='turtle-spin'?1:0,13);
    turnOver=reducedMotion?Number(!!state.mechanics?.toppled):damp(turnOver,state.mechanics?.toppled?1:0,8);
    for(const leg of legs){
     const phase=gait+(heavy&&!leg.front?.63:0)+(leg.side>0?Math.PI:0)+(leg.front?Math.PI:0),swing=Math.sin(phase),lift=Math.max(0,Math.cos(phase));
@@ -84,7 +87,12 @@ export function createReferenceGuardianAnimation(id,body){
     }
     if(heavy){
      leg.g.position.x*=1-.45*retract;leg.g.position.y+=.63*retract;
-     if(type==='turtle-stomp'&&leg.front&&leg.side>0)leg.g.position.y+=.7*charge;
+     leg.g.position.z*=1-.65*shellFold;
+     leg.g.scale.setScalar(1-.82*shellFold);
+     if(type==='turtle-stomp'&&leg.front&&leg.side>0){
+      const lift=age<windup?Math.sin(Math.min(1,age/windup*1.42)*Math.PI*.5):0;
+      leg.g.position.y+=1.18*lift;leg.g.rotation.x-=lift*.46;
+     }
     }
     if(heavy&&['turtle-ram','turtle-spin'].includes(a?.type)&&age>=windup){leg.g.rotation.x=leg.front?-.65:.55;if(leg.knee)leg.knee.rotation.x=.8;}
    }
@@ -99,9 +107,10 @@ export function createReferenceGuardianAnimation(id,body){
     }
     if(id==='wind'&&state.offset?.fold!=null){
      const tuck=Math.max(state.offset.fold,.47*held+.15*struggle),beatScale=reducedMotion?0:(.33+.1*Math.cos(time*2))*(1-tuck);
-     g.rotation.z=side*(Math.sin(beat)*beatScale+.26*charge-.42*pulse-.36*tuck);
+     const gust=type==='eagle-fan'&&!reducedMotion?Math.sin(Math.PI*clamp((age-windup)/.48)):0;
+     g.rotation.z=side*(Math.sin(beat)*beatScale+.26*charge-.42*pulse-.36*tuck-.58*gust);
      g.rotation.y=side*(tuck*.96+Math.cos(beat)*beatScale*.28);
-     g.rotation.x=-.1*charge+.29*pulse;
+     g.rotation.x=-.1*charge+.29*pulse+.56*gust;
      continue;
     }
     g.rotation.z=side*((reducedMotion?0:Math.sin(beat)*(.09+.21*stride))+charge*.5-pulse*.7);
@@ -117,7 +126,8 @@ export function createReferenceGuardianAnimation(id,body){
      const side=(i-4)/4,wave=flow*.7-Math.abs(i-4)*.79;
      g.rotation.x+=Math.sin(wave)*.057;
      if(state.mechanics?.banks?.includes(Math.floor(i/3))){
-      g.rotation.x+=.19+.08*Math.sin(time*5+i);g.rotation.y-=side*(howl?.39:.18);
+      const flick=clamp(1-Math.abs(age-windup-(i%3)*.08)/.21);
+      g.rotation.x+=.19+.08*Math.sin(time*5+i)+flick*.35;g.rotation.y-=side*(howl?.39:.18);
      }
      g.rotation.z=Math.cos(wave+i*.35)*.035+side*(charge*.12-pulse*.095);
     }else g.rotation.z=0;
@@ -136,14 +146,21 @@ export function createReferenceGuardianAnimation(id,body){
     }
    }
    if(rig.groups.halo)rig.groups.halo.rotation.z=reducedMotion?0:id==='light'?time*.12:Math.sin(time*.35)*.048;
-   body.getWorldScale(worldScale);const swim=dragon?.update(time,speed,state.bossPosition,yaw,worldScale,reducedMotion,state.offset?.whip);
+   body.getWorldScale(worldScale);const long=extended?.(state,worldScale);
+   const swim=long?{tailLag:1}:dragon?.update(time,speed,state.bossPosition,yaw,worldScale,reducedMotion,state.offset?.whip);
    body.position.y=restY+(reducedMotion?0:Math.sin(time*2)*.018+Math.abs(Math.sin(gait*2))*.055*stride)-charge*.30+pulse*.20-landing*.3;
    body.position.z=restZ-charge*.2+pulse*.5;body.rotation.x=charge*.16-pulse*.20+landing*.08;
    body.rotation.z=turnOver*Math.PI*.5+(reducedMotion?0:Math.sin(gait)*.025*stride-lean*(heavy?.028:wings.length?.22:.083));
    body.scale.copy(restScale);if(!heavy)body.scale.y*=1-charge*.025-landing*.018;
    if(heavy){
     body.position.y+=turnOver*2.1;
-    body.rotation.y=!reducedMotion&&type==='turtle-spin'?Math.PI*4*clamp((age-windup)/1.3):0;
+    if(type==='turtle-stomp'&&!reducedMotion){
+     const slam=age>=windup?Math.exp(-12*(age-windup)):0;
+     body.rotation.z+=.19*charge-.12*slam;body.position.y+=.34*charge-.46*slam;
+    }
+    rig.head.scale.setScalar(1-.86*shellFold);
+    body.position.y-=.62*shellFold;
+    body.rotation.y=!reducedMotion&&type==='turtle-spin'?Math.PI*6*clamp((age-windup)/Math.max(.01,(p.duration||2.2)-windup)):0;
    }
    if(id==='fire'||id==='ice'||id==='lightning'){
     body.position.y-=.13*stride+.13*charge;
@@ -152,6 +169,9 @@ export function createReferenceGuardianAnimation(id,body){
    if(id==='wood'){body.position.y+=.15*stride*Math.abs(Math.sin(gait));body.rotation.x+=charge*.15;}
    body.rotation.z+=struggle*(heavy?.065:.12);
    body.rotation.x-=held*(heavy?.09:.16);
+   if(long){
+    body.position.y=restY;body.position.z=restZ;body.rotation.set(0,0,0);
+   }
    headPose={headPull:charge*.4-pulse*.15+retract*1.15,headTilt:-charge*.25+pulse*.3+(howl?-.48:id==='wood'?.34*charge:0),...swim};
    snapshot={speed,gait,stride,charge,strike:pulse,releaseKind:release?.kind||null,landing,airborne,swimming:!!swim,tailLag:swim?.tailLag||0,stage:airborne?'leap':landing>.2?'land':charge>0?'windup':pulse>.1?'strike':a?'recover':moving?'move':'idle',legCount:id==='water'?0:legs.length,wingCount:wings.length,dragonMeshes:dragon?rig.flowMeshes.length:0,tailCount:tails.length};
   }

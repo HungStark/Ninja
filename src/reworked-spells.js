@@ -1,3 +1,4 @@
+import {arc} from './guardian-links.js';
 import * as T from 'three';
 import {createFireballVisual,poseOrbitDragon} from './fire-orbit-visuals.js';
 import {poseWindWard} from './wind-ward-visual.js';
@@ -11,7 +12,7 @@ export const BIRD_WINDUP=.4, BIRD_SPEED=16, BOAT_DURATION=5, BOAT_SPEED=10;
 const schedules={'fire-volley':4,'fire-lance':1.2,'water-lance':.5,'water-volley':BOAT_DURATION,'lightning-volley':BIRD_WINDUP+2,'lightning-thunder':6,'wind-barrier':5,'wood-barrier':8};
 
 
-export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,hit,fireOrb,releaseDragon,swordWave,strike,heading,splash=()=>{},launchBoat,flightInput=()=>null,moveBird=()=>{},transform=()=>{},flightPoint=(owner,p)=>p,arenaRange=base=>base}){
+export function createReworkedSpells(scene,{arena=()=>null,wind,models,actors,ground,canReach,hit,fireOrb,releaseDragon,swordWave,strike,heading,splash=()=>{},launchBoat,flightInput=()=>null,moveBird=()=>{},transform=()=>{},flightPoint=(owner,p)=>p,arenaRange=base=>base}){
   const active=[],edges=new Map(),reusable=new Map();
   const bolts=[];
   const ringGeometry=new T.TorusGeometry(1,.045,5,32);
@@ -102,7 +103,7 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
       const distance=rangeXZ(actor.pos,effect.point);
       effect.flight=Math.min(.95,Math.max(.25,distance/40));
       effect.arc=Math.min(6,distance*.21);
-      effect.lifetime+=effect.flight;
+      effect.lifetime=effect.flight+(spell.lake?3:.5);
     }
     if(id==='lightning-volley'){
       effect.dir=flatUnit(dir);
@@ -190,7 +191,12 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
       if(orb.visible){
         orb.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(...delta(point,effect.origin)).add(new T.Vector3(0,4*effect.arc*(1-2*t),0)).normalize());
         orb.rotateZ(age*7);
-      }else pool.scale.y=.13+Math.min(1,(age-effect.flight)/.5)*.55;
+      }else{
+        const growth=Math.min(1,(age-effect.flight)/.5);
+        const radius=spell.lake ? .6+2.9*growth : 2.2;
+        rim.scale.setScalar(radius/2.2);
+        pool.scale.set(radius,spell.lake?radius:.13+growth*.55,radius);
+      }
       return;
     }
     if(id==='lightning-thunder'){
@@ -227,7 +233,7 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
       root.rotation.y=Math.atan2(d[0],d[2]);
       const rise=T.MathUtils.smoothstep(age,0,.28);
       // Seat the caster on the aft deck, behind both sails.
-      boat.position.set(0,-1.1+1.72*rise,1.36);
+      boat.position.set(0,-1.1+1.72*rise+(effect.crest>age?Math.sin((effect.crest-age)*Math.PI/1.2):0),1.36);
       ripple.position.set(0,.06,1.36);
       ripple.material.opacity=.34+.17*Math.sin(age*8);
       boat.userData.wake.userData.ribbonMaterial.uniforms.uTime.value=age;
@@ -263,10 +269,10 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
       return;
     }
     strike([point[0],y,point[2]]);
-    if(marked)hit(effect,marked,effect.spell.damage);
-    else{
-      for(const victim of radiusTargets(effect,[point[0],y+1.25,point[2]],effect.spell.blastRadius))hit(effect,victim,effect.spell.damage);
-    }
+    const victims=marked?[marked]:radiusTargets(effect,[point[0],y+1.25,point[2]],effect.spell.blastRadius);
+    for(const victim of victims)hit(effect,victim,effect.spell.damage);
+    if(effect.owner==='player')arc(arena(),point,victims.some(v=>v.id==='primary'));
+
   }
   function clearBolt(bolt){
     bolt.flash.removeFromParent();bolt.flash.geometry.dispose();bolt.flash.material.dispose();
@@ -299,9 +305,27 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
       if(id==='lightning-volley')fly(effect,actor,oldAge);
       if(id==='water-lance'&&oldAge<effect.flight){
         if(wind?.spirits.length)repelWaterOrb(effect,oldAge);
+        const lake=effect.spell.lake&&arena();
+        if(lake?.id==='water'&&lake.memory.altitude>=-2.8&&effect.age<effect.flight){
+          const u=effect.age/effect.flight,at=effect.origin.map((x,i)=>x+(effect.point[i]-x)*u);
+          at[1]+=4*effect.arc*u*(1-u);
+          if(lake.distance(at,lake.body)<=1.35&&Math.abs(at[1]-lake.bridge.enemyPos()[1])<1.8){
+            effect.point=[at[0],ground(at[0],at[2])+.05,at[2]];
+            effect.flight=effect.age;effect.lifetime=effect.flight+3;
+          }
+        }
         if(effect.age>=effect.flight)splash(effect.point);
       }
       updateVisual(effect,actor);
+      if(id==='water-lance'&&effect.spell.lake&&!effect.captured&&effect.age>=effect.flight+.5){
+        const c=arena();
+        if(c?.id==='water'&&c.distance(c.body,effect.point)<=3.5&&c.memory.altitude<3.5){
+          effect.captured=true;effect.lifetime=effect.age+2;
+          c.interrupt();c.memory.trappedUntil=c.clock+2;
+          c.bridge.hit('water',15,{style:'prison',controlDuration:2});
+          c.flash(effect.point,3.5);
+        }
+      }
       if(id==='fire-volley'&&effect.launched<3&&effect.age>=effect.nextOrb){
         const victim=radiusTargets(effect,actor.pos,arenaRange(12))[0];
         if(victim){
@@ -314,7 +338,7 @@ export function createReworkedSpells(scene,{wind,models,actors,ground,canReach,h
         while(effect.ticks<ticks){effect.ticks++;lightningPulse(effect);}
       }
       if(effect.age+1e-7<effect.lifetime&&!(id==='fire-volley'&&effect.launched===3)&&!(id==='wood-barrier'&&actor.fighter.shield<=0))continue;
-      if(id==='water-lance'){
+      if(id==='water-lance'&&!effect.spell.lake){
         const p=effect.root.position.toArray();p[1]+=1.25;
         const victim=radiusTargets(effect,p,2.2)[0];if(victim)hit(effect,victim,effect.spell.damage);
       }

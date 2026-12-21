@@ -141,9 +141,12 @@ export function createGuardianPhases(scene){
     trigger(index,player,boss,fighter){if(!config||phase===1||transition)return false;if(usesDistinct())return distinct.trigger(index,player,boss,fighter);if(!Number.isInteger(index)||index<0||index>4||(config.village==='nameless'&&index===3))return false;removeAction(false);return makeAction(index,player,boss,fighter);},
     dispose(){clear();basicArt.dispose();distinct.dispose();warningVfx.dispose();for(const geometry of [sphere,ring,disk,cylinder,box,crystal,leaf])geometry.dispose();root.removeFromParent();},
     get transitioning(){return !!transition;},get phase(){return phase;},get active(){return !!config;},get form(){return phase===1?'human':phase===2?'beast':'avatar';},
+    get arena(){return phase===2&&!transition&&usesDistinct()?distinct.arena:null;},
     get offset(){
       const p=usesDistinct()?distinct.offset:{...pose};
       if(displacement){
+        // A lifted dragon clears the lake instead of remaining beneath the surface.
+        if(config.village==='water'&&displacement.lift>0)p.y=Math.max(-.87,p.y);
         p.y=p.y*displacement.native+displacement.lift;
         p.controlLift=displacement.lift;
       }

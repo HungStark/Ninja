@@ -30,11 +30,11 @@ try{
  }
  start('fire');cast('fox-firewalls');step(1.6);
  const zone=state().entities.find(e=>e.tag==='fire'&&e.active);assert.ok(zone);
- area(zone.position,5,'water');assert.ok(state().entities.some(e=>e.kind==='steam'));
+ area(zone.position,5,'water');assert.ok(!state().entities.some(e=>e.kind==='steam'));assert.ok(state().entities.some(e=>e.id===zone.id));
  start('earth');
  assert.equal(g.defense({guardianPart:'torso'}).multiplier,.15);
  assert.equal(g.defense({guardianPart:'head'}).multiplier,1.5);
- hit('front-left-knee',60,'lightning');step(.05);assert.equal(mechanics().weakPart,'back-left-knee');
+ hit('front-left-knee',60,'lightning');step(.05);assert.equal(mechanics().brokenLegs,0);hit('front-left-knee',31);step(.05);assert.equal(mechanics().weakPart,'back-left-knee');
  hit('back-left-foot',91);step(.05);assert.ok(mechanics().toppled);
  assert.equal(g.defense({guardianPart:'torso'}).multiplier,2);
  step(3.86);assert.ok(mechanics().toppled);step(.2);assert.equal(mechanics().brokenLegs,0);
@@ -42,25 +42,25 @@ try{
  assert.equal(state().entities.filter(e=>e.solid&&e.active).length,12);
  start('lightning');cast('wolf-incarnate');step(.7);
  assert.equal(mechanics().afterimages,5);
- const anchor=state().entities.find(e=>e.anchor);area(anchor.position,11,'earth');step(.1);
- assert.ok(mechanics().afterimages<5);step(5.2);assert.ok(state().exposed>=1.9);
+ const anchor=state().entities.find(e=>e.anchor);area(anchor.position,11,'earth');step(.1);assert.equal(mechanics().afterimages,5);area(anchor.position,30);step(.1);
+ assert.ok(mechanics().afterimages<5);step(5.1);assert.ok(state().exposed>=1.9);
  start('wood',1000,{parasitized:true});step(.75);
  assert.ok(mechanics().parasite>0);
  area(mechanics().focus,260);step(.1);assert.equal(mechanics().parasite,0);assert.ok(f.hp<=480);
  start('wood');cast('stag-worldtree');step(2);
  assert.equal(mechanics().roots,3);
- for(let i=0;i<3;i++){area(mechanics().focus,10,'fire');step(.05);}
+ for(let i=0;i<3;i++){area(mechanics().focus,25,'fire');step(.05);}
  assert.equal(state().action,null);assert.ok(state().exposed>0);assert.equal(mechanics().roots,0);
  start('ice');cast('tiger-pounce');step(.46);player[0]=9;step(.55);assert.ok(state().exposed>1.3);
  start('ice');cast('tiger-mirrors');step(1.35);
  const mirror=state().entities.find(e=>e.mirror);area(mirror.position,10,'fire');
- assert.ok(!state().entities.find(e=>e.id===mirror.id));
+ assert.ok(state().entities.find(e=>e.id===mirror.id));
  start('light');const armored=g.defense({}).multiplier;
  cast('gold-fan');step(.8);assert.equal(mechanics().feathersOnWing,13);assert.ok(g.defense({}).multiplier>armored);
  start('light');cast('gold-greatsword');assert.equal(mechanics().feathersOnWing,0);
  assert.equal(state().entities.filter(e=>e.kind==='sword-shard').length,24);
- start('dark');cast('shadow-step');assert.ok(!g.lockable());area(home,10,'light');step(.05);
- assert.ok(g.lockable());assert.equal(mechanics().trueTell,true);
+ start('dark');cast('shadow-step');assert.ok(!g.lockable());const beforeLight=mechanics().trueTell;area(home,10,'light');step(.05);
+ assert.ok(!g.lockable());assert.equal(mechanics().trueTell,beforeLight);
  g.clear();
  const environment=new T.Group(),draw=createGuardianArena(scene,[environment]);
  scene.add(environment);

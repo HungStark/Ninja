@@ -1,4 +1,6 @@
+import {shelterRing,sheltered} from './guardian-terrain.js';
 import {gameAudio} from './game-audio.js';
+import {reverseGust,brace} from './guardian-reactions.js';
 export function skillTools(a,c){
  const target=()=>c.target(a.targetId)||c.choose(true),src=c.source(a),at=(key,time,fn)=>c.once(a,key,time,fn);
  const direction=(from,to)=>c.unit(c.flat(c.sub(to,from)));
@@ -38,7 +40,36 @@ export function skillTools(a,c){
   const e=c.object(mapped,p,hp,kind==='worldtree'?1.8:1,life,{plant:kind,growth:0,tick:0,healRate:kind==='grass'?.002:kind==='worldtree'?.006:0,linkMultiplier:.2,rootInterval:2,warning:.7,damage:a.damage*.6,r:1,delay:2.2,seedCount:6,speed:8,slow:.15,slowTime:1,healFraction:0,thornDamage:5,thornRadius:1.5,solid:kind==='ironwood',mainRoot:kind==='ironwood'&&a.type==='stag-worldtree',links:[],src});return e;
  };
  const ice=(p,r=2.1,life=8)=>{const e=c.object('ice-spike',p,26,r,life,{tag:'ice',height:.35,src});e.root.scale.y=.055;e.kind='ice-sheet';return e;};
- const ring=(p,damage=a.damage,speed=10,gap=null)=>{const lead=.6,e=c.entity('arsenal-ring',c.flat(p),{life:3+lead,r:.1,hit:new Set(),src});const mesh=c.circle([0,0,0],1,c.designColor,false,e.root),tell=c.circle([0,0,0],1,'#ff6477',false,e.root);mesh.visible=false;c.warning(p,Math.max(1,speed*lead),lead,()=>{},'none');e.update=dt=>{tell.scale.setScalar(Math.max(.1,e.age*speed));if(c.hasWarningTrace)c.traceWarning({kind:'ring',at:c.clock,position:[...p],radius:Math.max(.1,e.age*speed),lead});if(e.age<lead)return;mesh.visible=true;const old=e.r;e.r=Math.max(.1,(e.age-lead)*speed);mesh.scale.setScalar(e.r);for(const t of c.targets){if(e.hit.has(t.id)||gap&&Math.abs(t.pos[0]-gap.x)<gap.width/2)continue;const d=c.distance(p,t.pos);if(d>=old-.6&&d<=e.r+.6){e.hit.add(t.id);c.emit(damage,t,{ground:true},src);}}};return e;};
+ const ring=(p,damage=a.damage,speed=10,gap=null)=>{
+  const lead=.6,e=c.entity('arsenal-ring',c.flat(p),{life:3+lead,r:.1,hit:new Set(),src});
+  const fault=c.id==='earth'?c.fault(e):null;
+  const mesh=fault?null:c.circle([0,0,0],1,c.designColor,false,e.root);
+  const tell=fault?null:c.circle([0,0,0],1,'#ff6477',false,e.root);
+  if(mesh)mesh.visible=false;
+  c.warning(p,Math.max(1,speed*lead),lead,()=>{},'none');
+  e.update=()=>{
+   const front=Math.max(.1,e.age*speed);
+   tell?.scale.setScalar(front);
+   if(c.hasWarningTrace)c.traceWarning({kind:'ring',at:c.clock,position:[...p],radius:front,lead});
+   if(e.age<lead){fault?.(0,front);return;}
+   const old=e.r;
+   e.r=Math.max(.1,(e.age-lead)*speed);
+   if(mesh){mesh.visible=true;mesh.scale.setScalar(e.r);}
+   if(fault){shelterRing(c,e);fault(e.r,front);}
+   if(a.type==='eagle-turn'&&c.bridge){
+    const hero=c.target('player'),dir=hero&&direction(p,hero.pos);
+    if(hero&&reverseGust(c,e,p,c.add(p,c.mul(dir,e.r)),.5,damage)){c.destroy(e);return;}
+   }
+   for(const t of c.targets){
+    if(e.hit.has(t.id)||sheltered(c,e,t.pos)||gap&&Math.abs(t.pos[0]-gap.x)<gap.width/2)continue;
+    const d=c.distance(p,t.pos);
+    if(d<old-.6||d>e.r+.6)continue;
+    e.hit.add(t.id);c.emit(damage,t,{ground:true},src);
+    if(a.type==='eagle-turn'&&!brace(c,e,t)&&!t.fighter?.invulnerableTime)c.moveTarget(t,c.add(t.pos,c.mul(direction(p,t.pos),2)));
+   }
+  };
+  return e;
+ };
  const aimPoints=(count=a.count)=>{const t=target();return Array.from({length:count},(_,i)=>i===0&&t?predict(t,.35):c.randomPoint({radius:a.radius}));};
  const channel=(kind,threshold=.09)=>{c.memory.channel={kind,until:c.clock+a.duration-a.age,hp:c.maxHp*threshold,broken:false};};
  return {target,src,at,direction,predict,later,mark,hurt,fire,fan,swipe,rush,patch,image,plant,ice,ring,aimPoints,channel};

@@ -677,9 +677,10 @@
   // leaving a field in one frame. Velocity stays intact, so exiting restores it.
   function projectileTimeStep(start, velocity, dt, owner, fields) {
     if(dt<=0)return { travelTime: 0, slowFactor: 1 };
-    const delta=velocity.map(v=>v*dt),intervals=[];
+    const horizon=dt*(fields.some(f=>f.owner===owner&&f.haste>1)?1.25:1);
+    const delta=velocity.map(v=>v*horizon),intervals=[];
     for(const f of fields) {
-      if(f.owner===owner||f.life<=0)continue;
+      if(f.life<=0||f.owner===owner&&!f.haste)continue;
       const x=start[0]-f.p[0],z=start[2]-f.p[2],a=delta[0]**2+delta[2]**2;
       let enter=0,leave=1;
       if(a<1e-12){if(x*x+z*z>f.radius*f.radius)continue;}
@@ -694,13 +695,14 @@
         const t1=(low-start[1])/delta[1],t2=(high-start[1])/delta[1];
         enter=Math.max(enter,Math.min(t1,t2));leave=Math.min(leave,Math.max(t1,t2));
       }
-      if(enter<leave)intervals.push({enter:enter*dt,leave:leave*dt,factor:f.slowFactor});
+      if(enter<leave)intervals.push({enter:enter*horizon,leave:leave*horizon,factor:f.owner===owner?f.haste:f.slowFactor});
     }
-    const events=[0,dt,...intervals.flatMap(i=>[i.enter,i.leave])].sort((a,b)=>a-b);
+    const events=[0,horizon,...intervals.flatMap(i=>[i.enter,i.leave])].sort((a,b)=>a-b);
     let remaining=dt,travelTime=0;
     for(let i=1;i<events.length&&remaining>0;i++) {
       const a=events[i-1],b=events[i],mid=(a+b)/2;
-      const factor=Math.min(1,...intervals.filter(v=>mid>=v.enter&&mid<=v.leave).map(v=>v.factor));
+      const active=intervals.filter(v=>mid>=v.enter&&mid<=v.leave);
+      const factor=active.length?Math.min(...active.map(v=>v.factor)):1;
       const travel=Math.min(b-a,remaining*factor);travelTime+=travel;remaining-=travel/factor;
     }
     return { travelTime, slowFactor: travelTime/dt };

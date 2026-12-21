@@ -30,7 +30,10 @@ export function projectileMotionStep(shot,dt,fields,fieldStep){
   const before=profiled?flightDistanceAt(time,speed):speed*time;
   const distance=profiled?flightDistanceAt(time+dt,speed)-before:speed*dt;
   const average=shot.v.map(v=>v*distance/(speed*dt));
-  const field=fieldStep(shot.p,average,dt,shot.owner,fields),next=time+field.travelTime;
+  const area=shot.style==='tsunami'||shot.style==='snowball';
+  const owner=shot.sourceId==='ha-ly'?'ha-ly':shot.owner;
+  const applicable=area?fields.filter(f=>f.owner!==owner):fields;
+  const field=fieldStep(shot.p,average,dt,owner,applicable),next=time+field.travelTime;
   const fullDistance=profiled?flightDistanceAt(next,speed)-before:speed*field.travelTime;
   const remaining=Number.isFinite(shot.fieldRange)?Math.max(0,shot.fieldRange-(shot.motionDistance||0)):Infinity;
   const travelled=Math.min(fullDistance,remaining);

@@ -1,3 +1,4 @@
+import {waterTrail} from './guardian-swim.js';
 import {biome} from './guardian-biomes.js';
 import * as T from 'three';
 import {COMBAT_RING} from './road-layout.js';
@@ -16,12 +17,13 @@ const output=`
 
 function landscape(id){
  const water=id==='water',theme=biome(id,COMBAT_RING.center[2]);
- const group=new T.Group(),uniforms={time:{value:0},storm:{value:0},foot:{value:new T.Vector3()},beast:{value:new T.Vector3()},
+ const group=new T.Group(),uniforms={time:{value:0},storm:{value:0},drain:{value:0},foot:{value:new T.Vector3()},beast:{value:new T.Vector3()},
   ripples:{value:Array.from({length:6},()=>new T.Vector4(0,0,10,0))}};
+ const wake=water?waterTrail(group):null;
  const mid=COMBAT_RING.center[2],radius=COMBAT_RING.radius;
  const shader=(geometry,body,opts={})=>{
   const m=new T.Mesh(geometry,new T.ShaderMaterial({uniforms,vertexShader:vertex,
-   fragmentShader:'varying vec3 p;uniform float time,storm;uniform vec3 foot,beast;uniform vec4 ripples[6];\n'+body+output,...opts}));
+   fragmentShader:'varying vec3 p;uniform float time,storm,drain;uniform vec3 foot,beast;uniform vec4 ripples[6];\n'+body+output,...opts}));
   group.add(m);return m;
  };
  const sky=shader(new T.SphereGeometry(110,32,16),theme?.sky||`
@@ -60,7 +62,13 @@ function landscape(id){
    col+=vec3(.44,.8,.87)*foam;
    col+=vec3(.17,.28,.32)*smoothstep(.64,.94,h*.49+chop*.25)*storm;
    col*=1.-storm*.26;
-   gl_FragColor=vec4(col,1.);
+   if(drain>0.){
+    float front=drain*18.;
+    float dry=1.-smoothstep(front-.8,front+.4,dist);
+    col=mix(col,vec3(.115,.163,.164)*(.85+.09*h+.08*chop),dry*.85);
+    col+=vec3(.55,.88,.89)*(1.-smoothstep(.05,.62,abs(dist-front)));
+   }
+   gl_FragColor=vec4(col,.69+drain*.3);
  `:`
   void main(){
    vec2 q=p.xz-vec2(0.,${mid.toFixed(2)});
@@ -79,6 +87,11 @@ function landscape(id){
    col+=vec3(.36,.25,.1)*(1.-smoothstep(.0,.05,abs(r-15.2)));
    gl_FragColor=vec4(col*(1.-storm*.28),1.);
  `));
+ if(water){
+  ground.material.transparent=true;ground.renderOrder=-2;
+  const bed=new T.Mesh(new T.CircleGeometry(72,48),new T.MeshBasicMaterial({color:'#073849'}));
+  bed.rotation.x=-Math.PI/2;bed.position.set(0,-8,mid);group.add(bed);
+ }
  ground.rotation.x=-Math.PI/2;ground.position.set(0,.003,mid);
  // Bake all static scenery into one coloured mesh. No environment maps or
  // per-frame reflections; the layer uses the same geometry in both modes.
@@ -247,7 +260,9 @@ function landscape(id){
   }
   const dt=Math.max(0,Math.min(.1,t-last));last=t;
   const a=state.action,kind=a?.type,age=a?.age||0;
-  const ocean=kind==='dragon-sky-ocean',storm=kind==='eagle-tempest',gust=kind==='eagle-fan';
+  const ocean=kind==='dragon-sky-ocean',storm=kind==='eagle-tempest',gust=kind==='eagle-fan'&&!a.reversed&&age>=a.parameters.windup&&age<a.parameters.windup+.48;
+  const q=state.mechanics?.challenge;
+  uniforms.drain.value=water&&q?.active?1-q.time/3:0;
   const stormTarget=state.combatStage===3||ocean||storm?1:state.combatStage===2?.31:0;
   intensity=T.MathUtils.damp(intensity,stormTarget,2,dt);
   uniforms.storm.value=intensity;
@@ -255,6 +270,7 @@ function landscape(id){
   uniforms.foot.value.copy(player);uniforms.beast.value.copy(boss);
   shadow.position.set(boss.x,.016,boss.z);
   if(water){
+   wake(state.mechanics?.swimPath,reduced?0:t,low,reduced);
    for(const r of uniforms.ripples.value)r.z+=dt;
    if(t>=nextFoot&&player.distanceToSquared(previous)>.06){
     ripple(player,.59);nextFoot=t+.18;previous.copy(player);
@@ -287,7 +303,7 @@ function landscape(id){
    rainPos.needsUpdate=true;rainGeo.setDrawRange(0,count);
   }
   const eye=state.entities.find(e=>e.kind==='storm-eye'||e.kind==='vortex');
-  const column=ocean&&age<3.8,absorb=kind==='dragon-absorb'&&age<1.12;
+  const column=ocean&&age<3.8&&!q?.active,absorb=kind==='dragon-absorb'&&age<1.12;
   for(const [k,ribbon] of ribbons.entries()){
    ribbon.visible=!!(column||absorb||eye||gust)&&(!low||k<3);
    if(!ribbon.visible)continue;
@@ -297,7 +313,7 @@ function landscape(id){
     const q=(i%39)/38,edge=i>=39?1:0;
     const theta=q*7.7+(reduced?0:t*4.6)+k*TAU/4;
     if(gust&&dir){
-     const d=Math.max(0,(age-.34)*26)+q*8,side=(k-1.5)*1.57+.4*Math.sin(theta);
+     const d=Math.max(0,(age-a.parameters.windup)*46)+q*8,side=(k-1.5)*1.57+.4*Math.sin(theta);
      attr.setXYZ(i,boss.x+dir[0]*d+dir[2]*side,1+(1-q)*1.2+edge*.16,boss.z+dir[2]*d-dir[0]*side);
     }else{
      const r=column?1.85-.87*Math.sin(q*Math.PI):absorb?6*(1-q)+.16:(eye?.radius||3)*(.47+.48*q);
