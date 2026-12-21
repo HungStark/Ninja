@@ -1,4 +1,13 @@
+import {insideDomain} from './field-spell-zones.js';
 import {transfer} from './guardian-elements-vfx.js';
+// A cut vine may resolve after the channel has been interrupted.
+export function drainGrove(c,a){
+ if(a.drained)return;
+ a.drained=true;
+ const plants=(a.plants||[]).filter(e=>!e.dead&&!e.severed);
+ c.healFraction(.025*plants.length);
+ for(const plant of plants)c.destroy(plant);
+}
 // Connections are sampled in the floor plane, independently of model height.
 function crossing(c,a,b,u,v){
  const d=c.sub(b,a),h=c.sub(v,u),k=c.sub(u,a),cross=(x,y)=>x[0]*y[2]-x[2]*y[0],den=cross(d,h);
@@ -58,7 +67,7 @@ export function garden(c){
  const wood=c.bridge.natureArts.wood,a=c.action;
  for(const cloud of wood.clouds){
   if(cloud.owner!=='player'||cloud.age<.35||!cloud.seed||cloud.seed.used)continue;
-  const bud=c.all('flower').find(e=>!e.infected&&e.age<e.delay&&c.distance(e.p,cloud.center)<=wood.cloudRadius(cloud));
+  const bud=c.all('flower').find(e=>!e.infected&&e.age<e.delay&&insideDomain(cloud.region,e.p)&&c.distance(e.p,cloud.center)<=wood.cloudRadius(cloud));
   if(!bud)continue;
   transfer(c,cloud.center,bud.p,'stolen',.38);
   cloud.seed.used=true;bud.infected=cloud.seed.spell;
@@ -90,9 +99,7 @@ export function garden(c){
    const due=a.windup-a.age;
    rest.update=()=>{
     if(rest.age<due)return;
-    for(const plant of a.plants)if(!plant.dead&&!plant.severed){
-     c.fighter.hp=Math.min(c.maxHp,c.fighter.hp+c.maxHp*.025);c.destroy(plant);
-    }
+    drainGrove(c,a);
     c.destroy(rest);
    };
    c.bridge.hit('wood',18,{style:'vinehit',controlDuration:2});

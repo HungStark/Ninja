@@ -66,7 +66,7 @@ export function updateStormSkill(a,c,dt){
   at('swap-warning',0,()=>{a.image=resources().images.sort((x,y)=>c.distance(x.p,t.pos)-c.distance(y.p,t.pos))[0];if(a.image)c.telegraphLine(a.image.p,predict(t,.3),.2,a.windup);});
   at('swap',a.windup,()=>{if(!a.image||a.image.dead)return;const old=[...c.body];c.teleport(a.image.p);a.image.p=old;a.image.root.position.fromArray(old);hurt(c.body,2,a.damage);});break;
  case 'wolf-plunge':
-  rush('plunge',a.windup,a.damage);at('ring',a.windup+.32,()=>ring(c.body,a.damage*.7,11));break;
+  rush('plunge',a.windup,a.damage);at('ring',a.windup+.32,()=>ring(a.dashes?.plunge?.to||c.body,a.damage*.7,11));break;
  case 'wolf-counter':
   at('tell',0,()=>mark(c.body,2,a.windup,()=>{},'none'));at('stance',a.windup,()=>{c.memory.counter={kind:'wolf',until:c.clock+a.duration-a.windup,hp:18,used:false};c.pose.lean=.15;});break;
  case 'wolf-hunt':

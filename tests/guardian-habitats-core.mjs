@@ -48,7 +48,7 @@ try{
  assert.equal(fallen.action,null);assert.ok(!fallen.entities.some(e=>e.kind==='storm-eye'));
  assert.ok(step(2.25).offset.y>1);
  reset('wind');cast(7);const dive=step(6.45);
- assert.ok(Math.hypot(dive.bossPosition[0],dive.bossPosition[2]-COMBAT_RING.center[2])<.2);
+ assert.ok(Math.abs(Math.hypot(dive.bossPosition[0],dive.bossPosition[2]-COMBAT_RING.center[2])-2.8)<.2,'eagle stops short of the impact at arena center');
  reset('water');cast(5);assert.ok(step(.46).mechanics.submerged);
  player[0]=7;const risen=step(.72);
  assert.equal(hits.length,0,'dodge a locked breach');

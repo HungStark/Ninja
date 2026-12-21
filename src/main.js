@@ -4,6 +4,7 @@ import {createSealEffects} from './seal-effects.js';
 import {decorateTitleSettings} from './journey-title.js';
 import {tr as roadText} from './road-stages.js';
 import {createCombatRing} from './combat-ring.js';
+import {createCombatTracking} from './combat-tracking.js';
 import {PLAYER_Z,COMBAT_RING,ARENA_RANGE} from './road-layout.js';
 import {createRoadMonsterCombat} from './road-monster-combat.js';
 import {createReworkedSpells} from './reworked-spells.js';
@@ -86,7 +87,7 @@ import { projectileMotionStep, flightTimeAt, FLIGHT_PROFILE } from './projectile
 import { aimMagneticShots } from './elemental-combat.js';
 import { setupScrollOpening } from './scroll-ui.js';
 import { readLearnedSpells } from './spell-learning.js';
-import {createEnemyNameplates} from './enemy-nameplates.js';
+import {createEnemyNameplates,createParasiteMeter} from './enemy-nameplates.js';
 import {setupAndroidControls,androidInterface} from './android-controls.js';
 import {transfer as guardianTransfer} from './guardian-elements-vfx.js';
 import {raisePillar} from './guardian-terrain.js';
@@ -114,6 +115,7 @@ async function main() {
   const battleMetrics=createBattleMetrics();let opportunities=[],lastPlayerSpell=null;
   function saveBattleStatistics(outcome){if(adventure?.adminEnabled)return battleMetrics.finish(outcome);try{return battleMetrics.finish(outcome,localStorage);}catch{return battleMetrics.finish(outcome);}}
   window.addEventListener('pagehide',()=>saveBattleStatistics('left'));
+  const updateParasiteMeter=createParasiteMeter($('enemyHP').parentElement);
   const enemyNameplates=createEnemyNameplates($('hud'),document.querySelector('.enemy-status'));
   const canvas = $("world");
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
@@ -420,17 +422,26 @@ async function main() {
     }
     return target;
   }
-  function faceTarget(){
+  let tracking=createCombatTracking(),birdExit=0;
+  const birdExitPos=new T.Vector3(),birdExitRotation=new T.Quaternion(),birdExitEuler=new T.Euler(0,0,0,'YXZ');
+  function faceTarget(dt=0){
+    const flying=player.birdCasting||player.lightningBird;
+    birdExit=flying ? .24 : Math.max(0,birdExit-dt);
     const target=lockTarget();
     if(!target){
-      if(guardianPhases.active&&guardianPhases.phase===2)camera.pitch=0;
+      if(guardianPhases.active&&guardianPhases.phase===2){
+        tracking.eyePitch*=Math.exp(-dt*8);
+        camera.pitch=tracking.eyePitch;
+      }
       return;
     }
-    const [x,y,z]=vsub(target.pos,playerPos()),length=Math.hypot(x,z);
-    if(length>.001)camera.yaw=Math.atan2(-x,-z);
-    // The wolf can surface inside the player's shadow. Keep a level horizon
-    // while the two actors overlap. Projectiles still use the exact aim vector.
-    camera.pitch=Math.atan2(y,guardianPhases.active?Math.max(1.25,length):length);
+    const pos=playerPos(),beast=guardianPhases.active&&guardianPhases.phase===2;
+    const actor=target.id==='primary'?opponent.group:squad.root(target.id);
+    const human=actor&&!target.fighter.birdPosition&&!adventure?.encounter?.monsterType&&!beast;
+    const chest=human?actor.position.y+(actor.userData.height||3)*characterScale()*.68:target.pos[1];
+    const eye=pos[1]+revisedArts.deckHeight(player)+(playerAvatar.group.userData.eyeHeight??2.6)*characterScale()-1.72;
+    tracking.update(camera,dt,vsub(target.pos,pos),chest-eye,beast,
+      flying?revisedArts.flightDirection(player):null,reducedMotion);
   }
   function aimedEnemy(){if(started&&ringCombat())return lockTarget();const origin=playerPos(),direction=aim();return selectableEnemies().map(a=>({a,score:dot(vnorm(vsub(a.pos,origin)),direction)})).sort((a,b)=>b.score-a.score)[0]?.a||(!fieldBattle()?combatEnemies()[0]:null);}
   function combatMoveVector(){
@@ -1004,7 +1015,7 @@ async function main() {
     practiceOverhead.update({showFences:false,fencesEnabled:false,enabled:overheadPractice()&&started,active:started&&!paused&&!won&&!cinematicActive(),aimPoint,spell:ready,available:!$('castButton').disabled,position:playerPos(),target:practiceSpellTarget(ready,aimPoint),heightAt:(x,z)=>earthFloor('player',x,z)});
     document.querySelectorAll('.seal').forEach(el => { el.classList.toggle('active', el.dataset.key === keys[activePose]); el.classList.toggle('pending', seq.includes(el.dataset.key)); });
     const availabilityContext=playerCastContext();
-    document.querySelectorAll('[data-spell]').forEach((el, i) => { el.classList.toggle('selected', i === selected);const remaining=rules.remaining(rules.spells[i].id);updateSpellAvailability(el,rules.spells[i],remaining,rules.chakra,!cinematicActive()&&canCastPlayerSpell(rules.spells[i],availabilityContext));el.setAttribute('aria-pressed',String(i===selected));el.classList.toggle('on-cooldown',remaining>0);el.classList.toggle('nature-locked',!natureArts.canCast('player',rules.spells[i]));el.title=!natureArts.canCast('player',rules.spells[i])?(rules.spells[i].oncePerMatch?'Đã dùng một lần trong trận':rules.spells[i].requiresGarden?'Cần gieo vườn bằng chiêu 6 ấn và chờ cây trồi lên':rules.spells[i].requiresSnow?'Cần gọi tuyết trước khi dùng Bão Tuyết':rules.spells[i].snowCost?'Cần gọi mưa tuyết và tích đủ '+rules.spells[i].snowCost+' tuyết':'Cần tích đủ 35 tuyết'):''; el.classList.toggle('domain-locked',!!rules.spells[i].requiresDomain&&!darkDomain.usable&&!nightDive()); el.classList.toggle('combo-locked',!!rules.spells[i].requiresAirborne&&!windArts.canCombo('player')); el.classList.toggle('crater-locked',!!rules.spells[i].requiresCrater&&!earthArts.crater('player')); el.title=rules.spells[i].name+(el.title?' · '+el.title:'')+(rules.chakra<rules.spells[i].cost?' · Không đủ mana':'');el.querySelectorAll('kbd').forEach((k, j) => k.classList.toggle('done', i === selected && seq[j] === k.dataset.seq)); });
+    document.querySelectorAll('[data-spell]').forEach((el, i) => { el.classList.toggle('selected', i === selected);const remaining=rules.remaining(rules.spells[i].id);updateSpellAvailability(el,rules.spells[i],remaining,rules.chakra,!cinematicActive()&&canCastPlayerSpell(rules.spells[i],availabilityContext));el.setAttribute('aria-pressed',String(i===selected));el.classList.toggle('on-cooldown',remaining>0);el.classList.toggle('nature-locked',!natureArts.canCast('player',rules.spells[i]));el.title=!natureArts.canCast('player',rules.spells[i])?(rules.spells[i].untilBattleEnd?'Lãnh địa đang hoạt động':rules.spells[i].oncePerMatch?'Đã dùng một lần trong trận':rules.spells[i].requiresGarden?'Cần gieo vườn bằng chiêu 6 ấn và chờ cây trồi lên':rules.spells[i].requiresSnow?'Cần gọi tuyết trước khi dùng Bão Tuyết':rules.spells[i].snowCost?'Cần gọi mưa tuyết và tích đủ '+rules.spells[i].snowCost+' tuyết':'Cần tích đủ 35 tuyết'):''; el.classList.toggle('domain-locked',!!rules.spells[i].requiresDomain&&!darkDomain.usable&&!nightDive()); el.classList.toggle('combo-locked',!!rules.spells[i].requiresAirborne&&!windArts.canCombo('player')); el.classList.toggle('crater-locked',!!rules.spells[i].requiresCrater&&!earthArts.crater('player')); el.title=rules.spells[i].name+(el.title?' · '+el.title:'')+(rules.chakra<rules.spells[i].cost?' · Không đủ mana':'');el.querySelectorAll('kbd').forEach((k, j) => k.classList.toggle('done', i === selected && seq[j] === k.dataset.seq)); });
   }
   function tone(freq=260,duration=.08,type='sine',volume=.06){gameAudio.tone(freq,duration,type,volume);}
   function clearSeals(){
@@ -1025,7 +1036,7 @@ async function main() {
         announce(result.ready.requiresBurn?'Cần gây bỏng lên đối thủ trước khi dùng Liệt Diễm Bùng Phát.':'Cần tích tĩnh điện lên đối thủ trước khi dùng Lôi Mạch Tê Liệt.',true);updateUI();return;
       }
       const extendable = rules.spells.some(s => s.sequence.length > rules.sequence.length && s.sequence.slice(0, rules.sequence.length).join('') === rules.sequence.join(''));
-      announce(result.ready.snowCost&&!natureArts.canCast('player',result.ready)?'Cần gọi mưa tuyết và tích đủ '+result.ready.snowCost+' tuyết để thi triển.':result.ready.requiresGarden&&!natureArts.wood.ready('player')?'Cần gieo vườn bằng chiêu 6 ấn và chờ cây trồi lên.':result.ready.oncePerMatch&&!natureArts.canCast('player',result.ready)?'Chiêu này đã dùng một lần trong trận.':result.ready.requiresSnowFull&&!natureArts.snowReady('player')?'Cần tích đủ 35 tuyết để dùng Tuyết táng.':result.ready.requiresCrater&&!earthArts.crater('player') ? 'Cần tạo hố bằng Địa Bộc Thiên Tinh trước.' : result.ready.requiresDomain&&!darkDomain.usable&&!nightDive() ? 'Cần mở U Minh Lĩnh Vực trước khi dùng '+result.ready.name+'.' : result.ready.name + ' đủ ' + result.ready.sequence.length + (androidInterface()?(" ấn: chạm Thi triển"):' ấn: SPACE thi triển') + (extendable ? ', hoặc kết tiếp để dùng chiêu mạnh hơn.' : '.'));
+      announce(result.ready.untilBattleEnd&&!natureArts.canCast('player',result.ready)?'Lãnh địa đang hoạt động':result.ready.snowCost&&!natureArts.canCast('player',result.ready)?'Cần gọi mưa tuyết và tích đủ '+result.ready.snowCost+' tuyết để thi triển.':result.ready.requiresGarden&&!natureArts.wood.ready('player')?'Cần gieo vườn bằng chiêu 6 ấn và chờ cây trồi lên.':result.ready.oncePerMatch&&!natureArts.canCast('player',result.ready)?'Chiêu này đã dùng một lần trong trận.':result.ready.requiresSnowFull&&!natureArts.snowReady('player')?'Cần tích đủ 35 tuyết để dùng Tuyết táng.':result.ready.requiresCrater&&!earthArts.crater('player') ? 'Cần tạo hố bằng Địa Bộc Thiên Tinh trước.' : result.ready.requiresDomain&&!darkDomain.usable&&!nightDive() ? 'Cần mở U Minh Lĩnh Vực trước khi dùng '+result.ready.name+'.' : result.ready.name + ' đủ ' + result.ready.sequence.length + (androidInterface()?(" ấn: chạm Thi triển"):' ấn: SPACE thi triển') + (extendable ? ', hoặc kết tiếp để dùng chiêu mạnh hơn.' : '.'));
 
     } else {
       const candidate = rules.spells.find(s => s.sequence.slice(0, rules.sequence.length).join('') === rules.sequence.join(''));
@@ -1037,7 +1048,10 @@ async function main() {
   function practiceAimHeight(point){const target=enemyPos();return activeBoss()&&guardianPhases.phase===2&&Math.hypot(point[0]-target[0],point[2]-target[2])<2.5?target[1]:playerPos()[1];}
   function fieldPointerPoint(){return fieldActions()&&!fieldKeyboardTarget?adventure.pointerAim(fieldBattle()?selectableEnemies():[]):null;}
   function practiceAimPoint(){const locked=lockTarget();if(locked)return [...locked.pos];const cursor=fieldPointerPoint();if(cursor)return cursor;if(!overheadPractice())return volleyTarget('player',playerPos(),aim());const p=practiceOverhead.point();return [p[0],practiceAimHeight(p),p[2]];}
-  function aim() { const locked=lockTarget();if(locked)return vnorm(vsub(locked.pos,playerPos()));const cursor=fieldPointerPoint();if(cursor)return vnorm(vsub(cursor,playerPos()));if(overheadPractice()){const p=practiceOverhead.point(),dx=p[0]-camera.p[0],dz=p[2]-camera.p[2],dy=practiceAimHeight(p)-playerPos()[1],length=Math.hypot(dx,dy,dz);return length>.001?[dx/length,dy/length,dz/length]:[0,0,-1];}if(fieldActions()){if(adventure.world.cameraView==='third-person'){const yaw=adventure.world.hero.root.rotation.y;return [Math.sin(yaw),0,Math.cos(yaw)];}return adventure.world.camera.getWorldDirection(fieldCameraDirection).toArray();}const cp = Math.cos(camera.pitch); return [-Math.sin(camera.yaw) * cp, Math.sin(camera.pitch), -Math.cos(camera.yaw) * cp]; }
+  function aim() { const locked=lockTarget();if(locked){
+      const delta=vsub(locked.pos,playerPos());
+      return vlen(delta)>.001?vnorm(delta):[-Math.sin(camera.yaw),0,-Math.cos(camera.yaw)];
+    }const cursor=fieldPointerPoint();if(cursor)return vnorm(vsub(cursor,playerPos()));if(overheadPractice()){const p=practiceOverhead.point(),dx=p[0]-camera.p[0],dz=p[2]-camera.p[2],dy=practiceAimHeight(p)-playerPos()[1],length=Math.hypot(dx,dy,dz);return length>.001?[dx/length,dy/length,dz/length]:[0,0,-1];}if(fieldActions()){if(adventure.world.cameraView==='third-person'){const yaw=adventure.world.hero.root.rotation.y;return [Math.sin(yaw),0,Math.cos(yaw)];}return adventure.world.camera.getWorldDirection(fieldCameraDirection).toArray();}const cp = Math.cos(camera.pitch); return [-Math.sin(camera.yaw) * cp, Math.sin(camera.pitch), -Math.cos(camera.yaw) * cp]; }
   function earthFloor(owner,x,z){
     if(owner==='player'&&player.carryControlTime>0&&guardianPhases.phase===2){
       const height=guardianPhases.offset.carryHeight;
@@ -1725,8 +1739,13 @@ async function main() {
     if(player.birdCasting||player.lightningBird||airSword||cinematicActive()||!playerActions()||paused||won)return;
     if(darkDomain.transition){announce('Đang chuyển vào hoặc ra khỏi lãnh địa.',true);return;}
     if (player.controlTime > 0) { announce('Đang bị khóa bởi '+player.controlSource+'!', true); return; }
-    if(!rules.ready())return;
-    if(roamingCast()&&targetOnlySpell(rules.ready())){announce('Chiêu này cần có đối thủ.',true);return;}
+    const ready=rules.ready();
+    if(!ready)return;
+    if(ready.untilBattleEnd&&!natureArts.canCast('player',ready)){
+      announce('Lãnh địa đang hoạt động',true);
+      return;
+    }
+    if(roamingCast()&&targetOnlySpell(ready)){announce('Chiêu này cần có đối thủ.',true);return;}
     if(roamingCast())battlePlayerStats=adventure.combatStats;
     const result = rules.cast(playerCastContext());
     if (!result.ok) { announce({ burn:'Cần gây bỏng lên đối thủ trước.',static:'Cần tích tĩnh điện lên đối thủ trước.', spellCooldown:'Chiêu này đang hồi · còn '+(result.remaining||0).toFixed(1)+' giây.',snowActive:'Cần gọi tuyết bằng Thiên Địa Tuyết Táng trước khi dùng Bão Tuyết.',snowCost:'Cần gọi mưa tuyết bằng chiêu 6 ấn và tích đủ ' + (rules.ready()?.snowCost||0) + ' tuyết để thi triển.',garden:'Cần gieo hạt bằng chiêu 6 ấn và chờ cây trồi lên trước.',once:'Chiêu 6 ấn này chỉ dùng một lần mỗi trận.',snow:'Cần gọi tuyết và tích đủ 35 tuyết trước khi dùng Tuyết táng.', crater: 'Cần hố Địa Bộc Thiên Tinh của bạn đã hình thành trước khi tạo chông.', sequence: 'Kết đủ chuỗi ấn của một chiêu đã mang theo.',airborne:'Cần địch đang bị lốc của bạn hất tung và chưa nối liên trảm.', domain:'Cần mở U Minh Lĩnh Vực trước khi dùng chiêu này.',clones:'Cần tạo phân thân trước khi ra lệnh tấn công.',cloneLimit:'Bên bạn đã có đủ 4 phân ảnh triệu hồi bằng chiêu này.', cooldown: 'Chờ một nhịp để thi triển tiếp.', chakra: 'Mana chưa đủ — chờ hồi phục.' }[result.reason], true); tone(130, .1); return; }
@@ -2578,7 +2597,7 @@ async function main() {
       opponent.setGuardianArtPose(guardianPhases.offset);
       enforceRing();
       playerAvatar.group.position.set(camera.p[0],revisedArts.deckHeight(player)+darkDomain.depth('player')+earthFloor('player',camera.p[0],camera.p[2])+(flightOffsets.get('player')?.height||0),camera.p[2]);
-      faceTarget();
+      faceTarget(dt);
       const motion=swordMotion();
       playerAvatar.group.rotation.set(0,motion?Math.atan2(motion.facing[0],motion.facing[2]):Math.PI+camera.yaw,0);
       playerAvatar.update(dt,animationTime,activePose,!!rules.ready()&&!$('castButton').disabled,player,flashTimer,recoil>.05,!!moveDirection&&!revisedArts.boatTime(player),reducedMotion,motion,windPower());
@@ -2603,6 +2622,7 @@ async function main() {
     const playerSpirit=windArts.spirits.find(s=>s.owner==='player'),enemySpirit=windArts.spirits.find(s=>s.owner==='enemy');
     const playerField=fields.find(f=>f.owner==='player'),enemyField=fields.find(f=>f.owner==='enemy');
     $('shieldStatus').textContent = [elementalStatus(player),natureArts.status('player'),earthArts.status('player'),lightArts.status('player'),player.controlTime > 0 ? player.controlSource+' ' + player.controlTime.toFixed(1) + 's' : '',player.invulnerableTime>0?(darkDomain.dives.some(d=>d.owner==='player')?'U Ảnh Thuấn Di':'Miễn nhiễm')+' · miễn nhiễm '+player.invulnerableTime.toFixed(1)+'s':'', shieldLabel,playerSpirit?'Tiên linh '+Math.max(0,playerSpirit.life-(playerSpirit.age<playerSpirit.formation?playerSpirit.formation-playerSpirit.age:0)).toFixed(1)+'s':'',playerField?'Lôi Đình Kết Giới '+playerField.life.toFixed(1)+'s':'', playerWall ? (playerWall.element === 'ice' ? 'Huyền Băng Thiên Bích ' : playerWall.element === 'water' ? 'Huyền Thủy Hộ Thuẫn ' : 'Tường ') + playerWall.hp + ' · ' + playerWall.life.toFixed(1) + 's' : ''].filter(Boolean).join(' · ') || 'Chưa có khiên';
+    updateParasiteMeter(guardianPhases.arena?.memory.parasite);
     $('enemyHP').style.width = enemy.hp / enemy.maxHp * 100 + '%'; $('enemyHealth').textContent = Math.ceil(enemy.hp) + ' / ' + enemy.maxHp;
     const enemyWall = walls.find(w => w.owner === 'enemy' && w.hp > 0 && !['earth','wood'].includes(w.element));
     $('enemyChakra').textContent = activeBoss()&&guardianPhases.phase===2?'THI TRIỂN TRỰC TIẾP':currentEnemySettings().infiniteMana?'MANA VÔ HẠN':Math.floor(aiRules.chakra)+' / '+aiRules.maxChakra+' MANA'; $('enemyShield').textContent = [elementalStatus(enemy,false),enemy.controlTime>0?enemy.controlSource+' '+enemy.controlTime.toFixed(1)+'s':'',natureArts.status('enemy'),earthArts.status('enemy'),lightArts.status('enemy'),enemy.invulnerableTime>0?(darkDomain.dives.some(d=>d.owner==='enemy')?'U Ảnh Thuấn Di':'Miễn nhiễm')+' '+enemy.invulnerableTime.toFixed(1)+'s':'',enemy.shieldTime > 0 && (enemy.shield || enemy.reflect) ? 'Khiên ' + enemy.shield + (enemy.reflect ? ' · phản đòn' : '') : '',enemySpirit?'Tiên linh '+Math.max(0,enemySpirit.life-(enemySpirit.age<enemySpirit.formation?enemySpirit.formation-enemySpirit.age:0)).toFixed(1)+'s':'',enemyField?'Lôi Đình Kết Giới '+enemyField.life.toFixed(1)+'s':'', enemyWall ? (enemyWall.element === 'ice'?'Huyền Băng Thiên Bích ':enemyWall.element === 'wind'?'Tường gió ':enemyWall.element === 'water' ? 'Huyền Thủy Hộ Thuẫn ' : 'Hỏa Bích Thiên Thành ') + enemyWall.hp : ''].filter(Boolean).join(' · ');
@@ -2630,14 +2650,7 @@ async function main() {
     if(started&&ringCombat()&&combatOptions.view==='first-person'&&!airSword&&!player.lightningBird){
       const scale=characterScale();
       camera3d.position.y+=revisedArts.deckHeight(player)+(playerAvatar.group.userData.eyeHeight??2.60)*scale-1.72;
-      const target=lockTarget();
-      if(target){
-        const [x,y,z]=target.pos;
-        const actor=target.id==='primary'?opponent.group:squad.root(target.id);
-        const human=actor&&!target.fighter.birdPosition&&!adventure?.encounter?.monsterType&&!(activeBoss()&&guardianPhases.phase===2);
-        const chest=human?actor.position.y+(actor.userData.height||3)*scale*.68:y;
-        camera3d.lookAt(x,chest,z);
-      }
+      if(lockTarget())camera3d.rotation.set(tracking.eyePitch,camera.yaw,0,'YXZ');
     }
     if(airSword&&!reducedMotion){
       const {focus,facing}=airSword;
@@ -2676,7 +2689,7 @@ async function main() {
     darkDomain.updateSubmergeView(diveDepth,camera3d.position.y);
     reactionEuler.set(...cameraReaction.rotation); reactionRotation.setFromEuler(reactionEuler);
     if(!windView)camera3d.quaternion.multiply(reactionRotation);
-    syncCombatView();
+    syncCombatView(true);
     showSpellEffects(dt,running);
     hands.lightFinger.visible=started&&!won&&!paused&&['lightray','rainbowray'].includes(rules.ready()?.style);
     const readyLightStyle=running?rules.ready()?.style:null;
@@ -2684,7 +2697,16 @@ async function main() {
     const opticalHint={lightsphere:'SPACE tạo cầu thủy tinh trước mặt · 8 giây · laser xuyên qua thành 7 sắc',lightdome:'SPACE dựng 24 gương quanh sân trong 1 giây · phản đòn hệ Quang trong 6 giây',lightmirror:'SPACE dựng gương trước mặt trong 3 giây · đòn phản lại chuyển thành hệ Quang'}[readyLightStyle];
     if(opticalHint)$('message').textContent=opticalHint;
   }
-  function syncCombatView(){
+  function blendBirdExit(){
+    if(!birdExit||!started||won||guardianPhases.transitioning||airSword||windView||dragonView||meteorView||waveView)return;
+    const t=T.MathUtils.smoothstep(birdExit,0,.24),back=3.8/Math.min(1,camera3d.aspect);
+    const p=playerPos();
+    birdExitPos.set(p[0]+Math.sin(camera.yaw)*back,p[1]+back,p[2]+Math.cos(camera.yaw)*back);
+    birdExitRotation.setFromEuler(birdExitEuler.set(-Math.atan2(back,back+2.3),camera.yaw,0));
+    camera3d.position.lerp(birdExitPos,t);
+    camera3d.quaternion.slerp(birdExitRotation,t);
+  }
+  function syncCombatView(fromTick=false){
     camera3d.layers.disable(COMBAT_PREDICTION_LAYER);
     world.setCombatBrightness(started);
     document.body.classList.toggle('practice-overhead',overheadPractice()&&started);
@@ -2705,7 +2727,9 @@ async function main() {
     const riding=revisedArts.boatTime(player)>0;
     if(started&&(riding||combatOptions.view==='third-person')&&!guardianPhases.transitioning&&!natureArts.buried('player')&&!dragonView&&!windView&&!meteorView&&!waveView){
       const position=playerPos(),target=lockTarget();
-      const focus=target?.pos||vadd(position,vmul(guardianPhases.active?[-Math.sin(camera.yaw),0,-Math.cos(camera.yaw)]:aim(),12));
+      // Orbit and look along the same filtered heading, including during a pass.
+      const reach=target?Math.max(1.5,tracking.distance):12;
+      const focus=[position[0]-Math.sin(camera.yaw)*reach,position[1]+(target?tracking.height:0),position[2]-Math.cos(camera.yaw)*reach];
       const scale=characterScale(),distance=Math.hypot(position[0]-focus[0],position[2]-focus[2]);
       // Keep both the player's feet and the airborne target inside the vertical
       // field of view. Only the chase camera changes, never the aim vector.
@@ -2720,10 +2744,14 @@ async function main() {
         const center=camera3d.position.y+Math.tan((bottom+top)*.5)*(distance+back);
         camera3d.lookAt(focus[0],T.MathUtils.lerp(focus[1],center,soaring),focus[2]);
       }else camera3d.lookAt(...focus);
+      blendBirdExit();
       handsPass.enabled=false;playerAvatar.group.visible=!natureArts.hidden('player')&&!revisedArts.bird(player);
       return;
     }
-    if(!overheadPractice()){handsPass.enabled=!player.lightningBird&&!natureArts.buried('player')&&!guardianPhases.transitioning;playerAvatar.group.visible=false;return;}
+    if(!overheadPractice()){
+      // The eye camera is rebuilt once per tick, even when rendered multiple times.
+      if(fromTick)blendBirdExit();
+      handsPass.enabled=!player.lightningBird&&!natureArts.buried('player')&&!guardianPhases.transitioning;playerAvatar.group.visible=false;return;}
     practiceOverhead.camera(camera3d,canvas);handsPass.enabled=false;playerAvatar.group.visible=started&&!natureArts.hidden('player')&&!revisedArts.bird(player);
   }
   function adventureHandsVisible(){
@@ -3150,6 +3178,7 @@ async function main() {
     camera3d.rotation.set(camera.pitch,camera.yaw,0,'YXZ');
     playerAvatar.group.position.set(camera.p[0],earthFloor('player',camera.p[0],camera.p[2]),camera.p[2]);playerAvatar.group.rotation.set(0,Math.PI,0);
     opponent.setNaturalCombat(true);opponent.group.scale.setScalar(characterScale());playerAvatar.group.scale.setScalar(characterScale());opponent.setAppearance(firstPhase===2?{...activeBoss(),guardianForm:'beast'}:adventure?.encounter?.squad?{kind:'intro-trio',...adventure.encounter.squad[0]}:adventure?.encounter||((practiceEncounter?.kind==='boss')?practiceEncounter:null),field?(adventure.world.opponentMonster(adventure.encounter.infiltrationId)||adventure.world.opponentGuardian(adventure.encounter)):null);enemyMovement.reset();enemyMoving=false;
+    tracking=createCombatTracking();birdExit=0;
     if(!field)faceTarget();
     if(adventure?.inBattle&&adventure.encounter.squad){squad.start(adventure.encounter.squad,opponent.group.position,field?adventure.encounter.spawn:undefined);for(const actor of squad.actors())squad.root(actor.id).scale.setScalar(characterScale());aiTimer=adventure.encounter.squad[0].initialDelay;}
     if(activeBoss()){guardianPhases.reset({...activeBoss(),thirdPerson:true},enemy);guardianAnchor=opponent.group.position.clone();$('enemyElement').textContent=activeBoss().beastOnly?activeBoss().name:activeBoss().name+' · PHASE 1/'+activeBoss().phases+' · DẠNG NGƯỜI';}
@@ -3197,8 +3226,8 @@ async function main() {
   function toggleSound(){gameAudio.configure({muted:!gameAudio.settings().muted});}
   function nextBattle(){if(adventure?.inBattle){const victory=adventureVictory;adventure.finishBattle(victory);}else prepare(true);}
   potionButton=document.createElement('button');potionButton.id='potionButton';potionButton.type='button';potionButton.className='potion-button';document.querySelector('#hud>.status').append(potionButton);
-  function refreshFlaskUI(){if(potionButton){const f=adventure?.flask;potionButton.hidden=!adventure?.inBattle||tournamentBattle()||!f?.owned;potionButton.textContent='T · Bình thuốc '+(f?.charges??0)+'/'+(f?.maxCharges??1)+' · '+((f?.fraction??.25)*100)+'%';potionButton.disabled=!f?.charges||player.hp>=player.maxHp||paused||won;}}
-  function healWithFlask(){if(tournamentBattle())return;if(!started||paused||won||cinematicActive()||!adventure?.inBattle)return;const r=adventure.useHealingFlask(player.hp,player.maxHp);if(!r.ok){announce(adventure.flask.charges?'Máu đang đầy.':'Bình thuốc đã hết · Nạp lại tại trạm y tế.');return;}player.hp=r.hp;refreshFlaskUI();gameAudio.tone(660,.13,'sine',.04);announce('Bình thuốc · +'+Math.round(r.heal)+' máu');updateUI();}
+  function refreshFlaskUI(){if(potionButton){const f=adventure?.flask;potionButton.hidden=!adventure?.inBattle||tournamentBattle()||!f?.owned;potionButton.textContent='T · Bình thuốc '+(f?.charges??0)+'/'+(f?.maxCharges??1)+' · '+((f?.fraction??.25)*100*(player.flowerHealScale??1))+'%';potionButton.disabled=!f?.charges||player.hp>=player.maxHp||paused||won;}}
+  function healWithFlask(){if(tournamentBattle())return;if(!started||paused||won||cinematicActive()||!adventure?.inBattle)return;const r=adventure.useHealingFlask(player.hp,player.maxHp,player.flowerHealScale);if(!r.ok){announce(adventure.flask.charges?'Máu đang đầy.':'Bình thuốc đã hết · Nạp lại tại trạm y tế.');return;}player.hp=r.hp;refreshFlaskUI();gameAudio.tone(660,.13,'sine',.04);announce('Bình thuốc · +'+Math.round(r.heal)+' máu');updateUI();}
   potionButton.onclick=healWithFlask;
   function mobileControlState(){
     const common={started,paused,won,phase:adventure.phase,equipment:adventure.inBattle?adventure.equipment:null,tactical:mobileTactical()};if(!common.tactical)return common;
@@ -3212,7 +3241,7 @@ async function main() {
       cooldown:ready?rules.remaining(ready.id):0,flask:adventure.inBattle?adventure.flask:null,
       canHeal:!!adventure.inBattle&&!tournamentBattle()&&!cinematicActive()&&adventure.flask.charges>0&&player.hp<player.maxHp,
       canAttack:!$('castButton').disabled,boatTime:revisedArts.boatTime(player),canDash:!$('dashBoostButton').disabled&&(revisedArts.boatTime(player)>0||!dashBlocked(playerPos())),dashCooldown:dashBoost.state().cooldown,
-      target:target?{id:target.id,hp:target.fighter.hp,maxHp:target.fighter.maxHp,name:member?.name||(adventure.inBattle?adventure.encounter.squad?.[0]?.name||adventure.encounter.name:practiceEncounter?.name||'Ninja tập luyện'),sequence,casting:member?.traceCast||(target.id==='primary'&&aiCastAge<.35)}:null};
+      target:target?{id:target.id,parasite:target.id==='primary'?guardianPhases.arena?.memory.parasite:null,hp:target.fighter.hp,maxHp:target.fighter.maxHp,name:member?.name||(adventure.inBattle?adventure.encounter.squad?.[0]?.name||adventure.encounter.name:practiceEncounter?.name||'Ninja tập luyện'),sequence,casting:member?.traceCast||(target.id==='primary'&&aiCastAge<.35)}:null};
   }
   $('cycleAmmo').onclick=()=>{if(started&&!paused&&!won&&adventure?.inBattle){adventure.cycleShuriken();updateUI();}};
   for(const parent of ['pauseScreen','winScreen','startScreen']){const b=document.createElement('button');b.id=parent+'AdminExit';b.className='outline';b.textContent='Thoát admin · Khôi phục tiến trình';b.hidden=true;b.onclick=()=>adventure?.setAdminEnabled(false);$(parent).querySelector(parent==='startScreen'?'.scroll-heading>div':'.pause-card').append(b);adminExitButtons.push(b);}
@@ -3322,7 +3351,10 @@ async function main() {
     const spell = spells.find(s => s.id === id); if (!spell) throw new Error('Unknown spell');
     launch(spell, 'enemy', pos, dir);
   };
-  if (testMode) window.__AN_HOA__.advance = seconds => { for (let t = 0; t < seconds; t += 1 / 60) tick(Math.min(1 / 60, seconds - t)); render(); };
+  if (testMode) window.__AN_HOA__.advance = (seconds,renderFrame=true) => {
+    for(let t=0;t<seconds;t+=1/60)tick(Math.min(1/60,seconds-t));
+    if(renderFrame)render();
+  };
   setupAudioSettings(gameAudio,{onOpen:()=>{const running=started&&!paused&&!won&&!adventure.activeView;if(running)pause();return running;},onClose:wasRunning=>{if(wasRunning)resume();}});
   if(testMode){window.__AN_HOA__.audio=gameAudio;window.__AN_HOA__.guardianArt=index=>guardianPhases.trigger(index,playerPos(),enemyPos(),enemy);}
   setupCheckpointSettings({info:()=>adventure.checkpointInfo(),restore:()=>adventure.restoreLastCheckpoint(),onOpen:()=>{const running=started&&!paused&&!won&&!adventure.activeView;if(running)pause();return running;},onClose:wasRunning=>{if(wasRunning)resume();}});

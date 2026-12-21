@@ -1,4 +1,5 @@
-import {mirrorStep} from './guardian-links.js';
+import {rushLanding} from './guardian-rush.js';
+import {drainGrove,mirrorStep} from './guardian-links.js';
 import {skillTools,arsenalResources} from './guardian-arsenal-patterns.js';
 export function updateLifeSkill(a,c,dt){
  const s=(a.skillTools??=skillTools(a,c)),{target,at,src,predict,direction,later,mark,hurt,fan,swipe,rush,patch,image,plant,ice,ring,aimPoints,channel}=s,t=target();if(!t)return false;
@@ -45,7 +46,7 @@ export function updateLifeSkill(a,c,dt){
   at('flowers',a.windup,()=>{for(const p of aimPoints(4))plant('flower',p,24,8);});break;
  case 'stag-transfer':
   at('channel',0,()=>{channel('grove');a.plants=resources().plants;a.draining=c.fighter.hp<c.maxHp*.55;for(const e of a.plants)c.telegraphLine(c.body,e.p,.06,a.duration);});
-  at('transfer',a.windup,()=>{if(c.memory.channel?.broken)return;if(a.draining){for(const e of a.plants||[])if(!e.dead&&!e.severed){c.fighter.hp=Math.min(c.maxHp,c.fighter.hp+c.maxHp*.025);c.destroy(e);}}else for(const e of a.plants||[])if(!e.dead){e.age+=2;e.growth=1;e.hp=e.maxHp;}});break;
+  at('transfer',a.windup,()=>{if(c.memory.channel?.broken)return;if(a.draining)drainGrove(c,a);else for(const e of a.plants||[])if(!e.dead){e.age+=2;e.growth=1;e.hp=e.maxHp;}});break;
  case 'stag-trunk':
   at('trunks',a.windup,()=>{for(const p of aimPoints(3))mark(p,1,.7,()=>{hurt(p,1,a.damage,{air:.5});plant('ironwood',p,45,9);},'vine');});break;
  case 'stag-leaves':
@@ -54,7 +55,7 @@ export function updateLifeSkill(a,c,dt){
   at('awaken',a.windup,()=>{const old=resources().plants.filter(e=>e.plant==='ironwood'||e.plant==='worldtree').slice(0,2);for(const e of old){const p=[...e.p];c.destroy(e);const tree=plant('treant',p,55,7);tree.update=step=>{const victim=c.target(t.id);if(!victim)return;tree.p=c.fit(c.add(tree.p,c.mul(direction(tree.p,victim.pos),step*2.2)));tree.root.position.fromArray(tree.p);tree.root.rotation.y=c.angle(tree.p,victim.pos);tree.tick=(tree.tick||0)+step;if(tree.tick>1.6){tree.tick=0;const from=[...tree.p],to=predict(victim,.2);c.telegraphLine(from,to,1.4,.6);later(.6,()=>c.attackLine(from,to,.7,a.damage,{},src));}};}});break;
  case 'stag-sacrifice':
   at('sacrifice-warning',0,()=>{channel('grove');a.plants=[...resources().plants];for(const e of a.plants)mark(e.p,2,a.windup,()=>{if(e.dead||c.memory.channel?.broken)return;hurt(e.p,2,a.damage);c.destroy(e);});});
-  at('heal',a.windup,()=>{if(!c.memory.channel?.broken)c.fighter.hp=Math.min(c.maxHp,c.fighter.hp+c.maxHp*.012*(a.plants||[]).filter(e=>!e.dead).length);});break;
+  at('heal',a.windup,()=>{if(!c.memory.channel?.broken)c.healFraction(.012*(a.plants||[]).filter(e=>!e.dead).length);});break;
  case 'stag-worldtree':
   at('worldtree',a.windup,()=>{const b=c.attackBounds(),p=[(b.minX+b.maxX)/2,0,(b.minZ+b.maxZ)/2];
    a.tree=plant('worldtree',p,110,9);a.tree.r=.8;a.roots=[];
@@ -98,9 +99,9 @@ export function updateLifeSkill(a,c,dt){
  case 'tiger-pounce':
   {const d=rush('pounce',a.windup,a.damage);
    if(d?.done&&!d.landed){
-    d.landed=true;ice(c.body,2.3,7);ring(c.body,12,8);
+    d.landed=true;ice(d.to,2.3,7);ring(d.to,12,8);
     if(!d.hit.size){
-     a.skid={p:d.to,dir:direction(d.from,d.to),at:a.age};
+     a.skid={p:d.landing,dir:direction(d.from,d.to),at:a.age};
      c.memory.exposedUntil=c.clock+1.5;
     }
    }
@@ -133,10 +134,10 @@ export function updateLifeSkill(a,c,dt){
    for(const mirror of c.all('ice-spike').filter(e=>e.mirror))mark(mirror.p,1.4,.9,()=>{
     if(!mirror.dead)c.explodeObject(mirror,10,4,{speed:8,style:'ice-shard',src});
    },'ice');for(const e of resources().ice)mark(e.p,e.r,.9,()=>{if(!e.dead)c.explodeObject(e,12,4,{speed:9,style:'ice-shard',src});},'ice');});
-  at('last-leap',a.duration-1.8,()=>{a.from=[...c.body];c.telegraphLine(a.from,a.final,.2,.9);});
+  at('last-leap',a.duration-1.8,()=>{a.from=[...c.body];a.landing=rushLanding(c.id,a.from,a.final);c.telegraphLine(a.from,a.final,.2,.9);});
   if(a.from){
    const u=c.clamp((a.age-a.duration+1.8)/.9,0,1);
-   c.setBody(c.add(a.from,c.mul(c.sub(a.final,a.from),u)));c.pose.y=5.8*Math.sin(Math.PI*u);
+   c.setBody(c.add(a.from,c.mul(c.sub(a.landing,a.from),u)));c.pose.y=5.8*Math.sin(Math.PI*u);
   }break;
  default:return false;
  }

@@ -120,7 +120,7 @@ export function createGuardianPhases(scene){
           }
           if(t>BASIC.charge+BASIC.breathRecoil+BASIC.breathDuration)removeAction();
         }else if(a.type==='armor'){a.shell.position.set(boss[0],boss[1]+.3,boss[2]);a.shell.rotation.y+=dt;removeAction();}
-        else if(a.type==='heal'){a.shell.rotation.y+=dt;if(totalDamage-a.damageAtStart>=fighter.maxHp*.08){removeAction();}else{fighter.hp=Math.min(fighter.maxHp,fighter.hp+fighter.maxHp*.05*dt/4);if(t>4)removeAction();}}
+        else if(a.type==='heal'){a.shell.rotation.y+=dt;if(totalDamage-a.damageAtStart>=fighter.maxHp*.08){removeAction();}else{fighter.hp=Math.min(fighter.maxHp,fighter.hp+fighter.maxHp*.05*dt/4*(fighter.flowerHealScale??1));if(t>4)removeAction();}}
         else if(a.type==='tracking'){if(a.marks<a.definition.count&&t>=a.marks*a.definition.delay){mark(player,1.05,1.2,a.damage);a.marks++;}if(t>a.definition.count*a.definition.delay+1.4)removeAction();}
         else if(a.type==='ring'||a.type==='frost'||a.type==='eye'){
           const safeX=a.type==='eye'?a.target[0]+Math.sin((t-1.7)*.8)*2:a.target[0];a.eye.position.x=clamp(safeX,-4.5,4.5);a.eye.material.color.set('#9df5cf');a.area.rotation.z+=dt*.7;

@@ -32,7 +32,7 @@ export function skillTools(a,c){
    c.flash(c.add(s.from,c.mul(s.d,range*.6)),1.2);
   });
  };
- const rush=(key,time,damage=a.damage,extra={})=>{const t=target();if(!t)return;const lead=Math.max(0,time-a.age)+.2,d=c.dash(a,key,predict(t,lead),time,.3/(c.id==='ice'?(c.memory.iceSpeed||1):1),a.radius,damage,extra);if(d?.done&&!d.weightCue){d.weightCue=true;weightCue();}return d;};
+ const rush=(key,time,damage=a.damage,extra={})=>{const t=target();if(!t)return;const lead=Math.max(0,time-a.age)+.2,d=c.dash(a,key,predict(t,lead),time,.3/(c.id==='ice'?(c.memory.iceSpeed||1):1),a.radius,damage,extra,a.type!=='eagle-grab');if(d?.done&&!d.weightCue){d.weightCue=true;weightCue();}return d;};
  const patch=(tag,p,r=2,life=6,props={})=>c.zone(tag,p,r,life,{src,...props});
  const image=(p,real=false,life=5)=>{const e=c.object('clone',c.fitBody(p,'land'),18,.65,life,{family:'shadow',anchor:c.id==='lightning',real,afterimage:true,sourceBoss:c.id,targetId:target()?.id,guided:real,origin:[...p],speed:real?5:2.5,attackAt:real?1.1:1.5,warning:.5,damage:real?a.damage*.6:0,explosionDamage:0,seed:c.random()*6,src});return e;};
  const plant=(kind,p,hp=30,life=9)=>{

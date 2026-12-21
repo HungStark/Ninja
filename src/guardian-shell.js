@@ -68,26 +68,38 @@ function shatter(c,rock){
  };
 }
 
+function warnPass(c,a,distance,lead){
+ const length=nextContact(c,a,distance)?.d??distance;
+ if(length>1e-4)c.telegraphLine(c.body,c.add(c.body,c.mul(a.dir,length)),a.radius*2,lead);
+}
+
 export function rollShell(a,c,dt,t){
- const {at,src,predict,direction}=a.skillTools;
+ const {at,src,direction}=a.skillTools;
  at('roll',0,()=>{
-  a.dir=direction(c.body,predict(t,a.windup));
+  // Lock the first lane at the tell. Only physical contacts steer later passes.
+  a.dir=direction(c.body,t.pos);
   if(!c.length(a.dir))a.dir=[0,0,1];
-  a.struck=new Set();a.bounces=0;
-  const length=a.speed*(a.duration-a.windup);
-  const end=c.add(c.body,c.mul(a.dir,nextContact(c,a,length)?.d??length));
-  c.telegraphLine(c.body,end,a.radius*2,a.windup);
+  a.struck=new Map();a.bounces=0;
+  a.spinYaw=Math.atan2(a.dir[0],a.dir[2]);
+  warnPass(c,a,a.speed*(a.duration-a.windup),a.windup);
  });
- c.pose.y=0;
+ c.pose.y=0;c.pose.yaw=a.spinYaw;
  let remaining=a.speed*Math.max(0,Math.min(a.duration,a.age)-Math.max(a.windup,a.age-dt));
  // Resolve the first contact and spend the remaining distance on the reflected path.
  for(let i=0;i<6&&remaining>1e-6;i++){
   const from=c.body,hit=nextContact(c,a,remaining),step=hit?.d??remaining;
   c.setBody(c.add(from,c.mul(a.dir,step)),'roll');
   for(const victim of c.targets){
-   if(a.struck.has(victim.id)||victim.untargetable||victim.pos[1]>3.5)continue;
-   if(c.along(victim.pos,from,c.body)>a.radius+.45*(victim.hitboxScale||1))continue;
-   a.struck.add(victim.id);c.emit(a.damage,victim,{ground:true},src);
+   const last=a.struck.get(victim.id);
+   if(last?.pass===a.bounces||victim.untargetable||victim.pos[1]>3.5)continue;
+   const reach=a.radius+.45*(victim.hitboxScale||1);
+   const contact=groundContact(from,a.dir,step,victim.pos,reach);
+   if(contact===null)continue;
+   // A bounce at somebody's feet must not double-hit the same contact.
+   const time=Math.min(a.age,a.duration)-(remaining-contact)/a.speed;
+   if(last&&(time-last.time<.5||contact===0))continue;
+   a.struck.set(victim.id,{pass:a.bounces,time});
+   c.emit(a.damage,victim,{ground:true},src);
   }
   if(!hit)break;
   const {n,obstacle}=hit;
@@ -103,5 +115,7 @@ export function rollShell(a,c,dt,t){
   a.bounces++;
   c.flash(obstacle?.p||c.body,1.4);
   remaining-=step;
+  const left=remaining+a.speed*Math.max(0,a.duration-a.age);
+  if(left>0)warnPass(c,a,left,Math.min(.45,left/a.speed));
  }
 }

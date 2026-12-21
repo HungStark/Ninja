@@ -107,6 +107,7 @@ export function createReworkedSpells(scene,{arena=()=>null,wind,models,actors,gr
     }
     if(id==='lightning-volley'){
       effect.dir=flatUnit(dir);
+      if(!effect.dir[0]&&!effect.dir[2])effect.dir=actor.owner==='player'?[0,0,-1]:[0,0,1];
       effect.facing=effect.dir;
       actor.fighter.birdCasting=true;
     }
@@ -151,7 +152,14 @@ export function createReworkedSpells(scene,{arena=()=>null,wind,models,actors,gr
       fighter.birdPosition=[...actor.pos];
     }
     const from=fighter.birdPosition,dt=Math.max(0,effect.age-Math.max(oldAge,BIRD_WINDUP));
-    const input=effect.owner==='player'?flightInput(effect.dir):flatUnit(heading(actor));
+    // Commit to the pass near contact, otherwise the AI reverses every frame
+    // as soon as it crosses the player. Human steering stays independent.
+    let input;
+    if(effect.owner==='player')input=flightInput(effect.dir);
+    else{
+      if(!effect.committed&&opponents(effect).some(t=>t.id==='player'&&rangeXZ(from,t.pos)<2.3))effect.committed=true;
+      input=effect.committed?effect.facing:flatUnit(heading(actor));
+    }
     const goal=[...from];
     if(input){
       effect.facing=flatUnit(input);
@@ -362,6 +370,7 @@ export function createReworkedSpells(scene,{arena=()=>null,wind,models,actors,gr
       const ride=effectFor('water-volley',fighter);
       return ride ? .98*T.MathUtils.smoothstep(ride.age,0,.28) : 0;
     },
+    flightDirection:fighter=>effectFor('lightning-volley',fighter)?.dir,
     bird:fighter=>!!fighter.lightningBird,
     speed:(fighter,base)=>fighter.birdCasting?0:fighter.lightningBird?BIRD_SPEED:effectFor('water-volley',fighter)?BOAT_SPEED:base,
     charges:fighter=>edges.get(fighter)?.remaining||0,

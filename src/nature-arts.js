@@ -291,7 +291,7 @@ export class NatureArts {
   }
   status(owner){
     const t=this.tree(owner),s=this.weather(owner),fog=this.fogs.find(f=>f.owner===owner),nut=this.wood.walnuts.find(w=>w.owner===owner),boost=this.blizzard(owner),slow=this.slowAt(owner);
-    return [t?`Vườn ${Math.round(this.growth(owner)*100)}% · Mộc ×${this.multiplier(owner).toFixed(2)}${this.wood.ready(owner)?'':' · hạt đang nảy mầm'}`:'',nut?nut.added?`Óc chó ${Math.ceil(nut.wall.hp)} · ${nut.wall.life.toFixed(1)}s`:'Óc chó đang rơi và hóa lớn':'',this.wood.poisoned(owner)?'Trúng độc':'',s?`Tuyết ${Math.min(s.spell.snowTime,s.amount).toFixed(1)}/${s.spell.snowTime} tuyết${this.snowReady(owner)?' · Z X: Tuyết táng':''}`:'',boost?`Bão Tuyết ×${boost.multiplier} · ${boost.life.toFixed(1)}s`:'',slow<1?`Chậm ${Math.round((1-slow)*1000)/10}%`:'',fog?`Huyễn Sương Vô Ảnh ${fog.life.toFixed(1)}s`:''].filter(Boolean).join(' · ');
+    return [t?`Vườn ${Math.round(this.growth(owner)*100)}% · Mộc ×${this.multiplier(owner).toFixed(2)}${this.wood.ready(owner)?'':' · hạt đang nảy mầm'}`:'',nut?nut.added?`Óc chó ${Math.ceil(nut.wall.hp)} · ${nut.wall.life.toFixed(1)}s`:'Óc chó đang rơi và hóa lớn':'',this.wood.poisoned(owner)?'Trúng độc · Hồi máu −50%':'',s?`Tuyết ${Math.min(s.spell.snowTime,s.amount).toFixed(1)}/${s.spell.snowTime} tuyết${this.snowReady(owner)?' · Z X: Tuyết táng':''}`:'',boost?`Bão Tuyết ×${boost.multiplier} · ${boost.life.toFixed(1)}s`:'',slow<1?`Chậm ${Math.round((1-slow)*1000)/10}%`:'',fog?`Huyễn Sương Vô Ảnh ${fog.life.toFixed(1)}s`:''].filter(Boolean).join(' · ');
   }
   state(){return {
     wood:this.wood.state(),trees:this.trees.map(t=>({owner:t.owner,age:t.age,growth:this.growth(t.owner),multiplier:this.multiplier(t.owner),position:[...t.p]})),

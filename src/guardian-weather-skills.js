@@ -1,3 +1,4 @@
+import {rushLanding} from './guardian-rush.js';
 import {ease} from './guardian-habits.js';
 
 const tau=2*Math.PI;
@@ -129,14 +130,14 @@ export function cyclone(a,c,t,dt,ultimate){
   travel(c,a,a.to,radius,ultimate?1.55:1,a.age/(ultimate?fall:a.duration));
  }else{
   at('dive',fall,()=>{
-   a.circling=false;a.from=c.body;
+   a.circling=false;a.from=c.body;a.landing=rushLanding(c.id,a.from,a.to);
    c.telegraphLine(a.from,a.to,2,.61);
    mark(a.to,3.35,.61,()=>{
     if(c.action!==a)return;
     hurt(a.to,3.35,a.damage,{air:.6});ring(a.to,a.damage*.45,10);
    },'none');
   });
-  c.setBody(c.add(a.from,c.mul(c.sub(a.to,a.from),ease((a.age-fall)/.61))));
+  c.setBody(c.add(a.from,c.mul(c.sub(a.landing,a.from),ease((a.age-fall)/.61))));
  }
 }
 
@@ -147,7 +148,7 @@ export function bankBetweenPasses(a,c,count){
   if(!flight?.done||elapsed<0||elapsed>.24)continue;
   const yaw=c.angle(flight.from,flight.to)+(i%2?-1:1)*1.12;
   const q=ease(elapsed/.24);
-  c.setBody(c.add(flight.to,[Math.sin(yaw)*q*4,0,Math.cos(yaw)*q*4]));
+  c.setBody(c.add(flight.landing,[Math.sin(yaw)*q*4,0,Math.cos(yaw)*q*4]));
  }
 }
 

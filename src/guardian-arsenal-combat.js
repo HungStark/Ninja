@@ -65,17 +65,19 @@ function defense(c,shot){
  if(c.id==='water'&&c.memory.altitude<-2.8&&!['waterbubbles','prison','tsunami','meteor','thunder','earthgravity','earthquake','jacob'].includes(shot.style))return {multiplier:0,reflect:0};
  const m=c.memory,part=shot?.guardianPart||'',counter=m.counter,dir=shot?.v||[0,0,0],yaw=c.pose.yaw||0,front=dir[0]*Math.sin(yaw)+dir[2]*Math.cos(yaw)<-.2;
  if(c.id==='water'&&c.action?.type==='dragon-absorb'&&c.action.age<c.action.windup&&/torso|serpent|spine|neck|belly|chest/.test(part))return {multiplier:1.5,reflect:0};
- if((m.exposedUntil||0)>c.clock)return {multiplier:c.id==='earth'?2:1.5,reflect:0};
+ if(c.id==='earth'){
+  // Ground strikes reach the underside even while the head is tucked.
+  if(part==='belly'||['earthspikes','earthcraterspikes','earthquake'].includes(shot.style))return {multiplier:1,reflect:0};
+  if(c.action?.type==='turtle-spin'||/shell|scute/.test(part))return {multiplier:.15,reflect:0};
+  // The rig uses the same torso mesh for the back and the upturned belly.
+  if(/torso/.test(part))return {multiplier:m.toppledUntil>c.clock?1:.15,reflect:0};
+  if(/head|beak/.test(part)||legPart(part)||m.exposedUntil>c.clock)return {multiplier:1,reflect:0};
+ }
+ if((m.exposedUntil||0)>c.clock)return {multiplier:1.5,reflect:0};
  if(counter&&counter.until>c.clock&&!counter.used){
   if(!front){counter.used=true;c.interrupt(.7);return {multiplier:1.25,reflect:0};}
   if(counter.kind==='gold')return {multiplier:.3,reflect:.45};
   counter.used=true;const type=counter.kind==='wolf'?'wolf-bite':'shadow-stalk';c.forceSkill(type,c.targets[0]?.id);return {multiplier:.15,reflect:0};
- }
- if(c.id==='earth'){
-  if(part==='belly'||['earthspikes','earthcraterspikes','earthquake'].includes(shot.style))return {multiplier:1.5,reflect:0};
-  if(c.action?.type==='turtle-spin'||/shell|scute|torso/.test(part))return {multiplier:.15,reflect:0};
-  if(/head|beak/.test(part))return {multiplier:1.5,reflect:0};
-  if(legPart(part))return {multiplier:1,reflect:0};
  }
  if(c.id==='light')return {multiplier:1.35-.7*remainingFeathers(c)/24,reflect:0};
  return null;

@@ -83,18 +83,18 @@
     { id:'dark-reflect', name:'U Ảnh Thuấn Di', kind:'defense', style:'shadowdive', rank:'A', sequence:[...'dfa'],cooldown:8, cost: 27, damage:0, count:0, duration:3, requiresDomain:true, subtitle:'Lặn dưới đất 3 giây, nhìn ra qua bóng đen mờ · miễn nhiễm tấn công, vẫn ngắm, né, kết ấn và thi triển' }
   ].map(s=>({...s,element:'dark',glyph:'闇',color:'#a48fd8',size:.36,speed:24,heal:0,shield:0,requiresDomain:!!s.requiresDomain}));
   const woodSpells=[
-    {id:'wood-orb',name:'Bách Hoa Độc Vũ',kind:'attack',style:'flowerpoison',rank:'D',sequence:[...'fz'],cooldown:6,cost: 17,damage:30,count:0,requiresGarden:true,subtitle:'Miệng hoa nhả khói tím lan quanh cây trong 6 giây · vùng rộng 2–5 m theo cây · địch chỉ mất 5–15 máu/giây khi ở trong vùng'},
+    {id:'wood-orb',name:'Bách Hoa Độc Vũ',kind:'attack',style:'flowerpoison',rank:'D',sequence:[...'fz'],cooldown:6,cost: 17,damage:30,count:0,requiresGarden:true,subtitle:'Hoa nhả khói độc trong 6 giây · bán kính 2–5 m theo độ lớn của cây · mục tiêu trong khói mất 5–15 HP/giây và giảm 50% lượng máu hồi'},
     {id:'wood-lance',name:'Vạn Đằng Phược Ấn',kind:'attack',style:'vinebind',rank:'B',sequence:[...'fzx'],cooldown:10,cost: 29,damage:18,count:1,controlDuration:2,requiresGarden:true,subtitle:'Dây leo từ vườn bò tới quấn đối thủ · 18–54 sát thương, trói 2–6 giây theo kích thước cây'},
     {id:'wood-volley',name:'Trúc Diệp Loạn Vũ',kind:'attack',style:'bamboostab',rank:'S',sequence:[...'fzvd'],cooldown:20,cost: 45,damage:75,count:12,requiresGarden:true,subtitle:'Các bụi tre rung lên, mọc cành lá phát sáng rồi phóng lá sắc thành 1–3 đợt về điểm ngắm · tổng 75–225 sát thương theo cây, có thể ngắm trượt và bị chắn'},
     {id:'wood-barrier',name:'Hồ Đào Cự Vệ',kind:'defense',style:'walnutarmor',rank:'A',sequence:[...'fza'],cooldown:13,cost: 19,damage:0,count:0,shield:90,duration:8,requiresGarden:true,subtitle:'Cần vườn cây để bọc giáp óc chó quanh bản thân, hấp thụ sát thương trong 8 giây.'},
-    {id:'wood-reflect',name:'Vạn Mộc Sinh Giới',kind:'attack',style:'woodseed',rank:'SS',sequence:[...'fzrerd'],cooldown:75,cost: 45,damage:0,count:0,duration:75,growthTime:60,subtitle:'Gieo hoa độc, dây leo, tre và cây óc chó · lãnh địa tồn tại 75 giây · cây trưởng thành sau 60 giây'}
+    {id:'wood-reflect',name:'Vạn Mộc Sinh Giới',kind:'attack',style:'woodseed',rank:'SS',sequence:[...'fzrerd'],cooldown:75,cost: 45,damage:0,count:0,untilBattleEnd:true,growthTime:60,subtitle:'Gieo hoa độc, dây leo, tre và cây óc chó · lãnh địa duy trì đến hết trận · cây trưởng thành sau 60 giây'}
   ].map(s=>({...s,element:'wood',glyph:'木',color:'#9ed26c',heal:0,shield:s.shield||0}));
   const iceSpells=[
     {id:'ice-orb',name:'Tuyết táng',kind:'attack',style:'snowball',rank:'SS',sequence:[...'zx'],cooldown:45,cost: 15,damage:250,count:1,snowCost:35,speed:6.2,radius:4.8,subtitle:'Tiêu hao 35 tuyết · cầu tuyết bám mục tiêu, phá chiêu thức và xuyên mọi lớp phòng thủ mà không giảm sát thương · không bị phản lại · chạm đối thủ gây 250 sát thương rồi vỡ · tuyết vẫn tiếp tục rơi'},
     {id:'ice-lance',name:'Hàn Băng Phong Tỏa',kind:'attack',style:'icebind',rank:'B',sequence:[...'zxs'],cooldown:8,cost: 23,damage:0,count:1,size:.38,speed:27,controlDuration:3,subtitle:'Bắn tinh thể băng ngay lập tức · khóa di chuyển và kết ấn 3 giây, không gây sát thương'},
     {id:'ice-volley',name:'Huyễn Sương Vô Ảnh',kind:'defense',style:'icefog',rank:'S',sequence:[...'zxce'],cooldown:11,cost: 29,damage:0,count:0,duration:5,subtitle:'Phân thân nhận đòn thay · dịch chuyển trong sương và miễn sát thương 0,25 giây'},
     {id:'ice-barrier',name:'Bão Tuyết',kind:'defense',style:'blizzard',rank:'A',sequence:[...'zxv'],cooldown:12,cost: 19,damage:0,count:0,duration:8,snowMultiplier:2,requiresSnow:true,subtitle:'Cần đang gọi tuyết · tăng gấp đôi tốc độ tích tuyết trong 8 giây · tuyết rơi dày hơn, nhanh hơn và hơi chéo · không tạo tường chắn'},
-    {id:'ice-reflect',name:'Thiên Địa Tuyết Táng',kind:'attack',style:'snowstorm',rank:'SS',sequence:[...'zxwqwq'],cooldown:75,cost: 45,damage:0,count:0,duration:75,snowTime:90,slowPerSnow:.005,subtitle:'Gọi tuyết trong 75 giây · tích 1 tuyết mỗi giây, tối đa 90 · mỗi tuyết làm chậm địch trong vùng 0,5%'}
+    {id:'ice-reflect',name:'Thiên Địa Tuyết Táng',kind:'attack',style:'snowstorm',rank:'SS',sequence:[...'zxwqwq'],cooldown:75,cost: 45,damage:0,count:0,untilBattleEnd:true,snowTime:90,slowPerSnow:.005,subtitle:'Gọi tuyết đến hết trận · tích 1 tuyết mỗi giây, tối đa 90 · mỗi tuyết làm chậm địch trong vùng 0,5%'}
   ].map(s=>({...s,element:'ice',glyph:'氷',color:'#a6edff',heal:0,shield:s.shield||0}));
   const spells = elements.flatMap(el => el.id === 'wood' ? woodSpells : el.id === 'ice' ? iceSpells : el.id === 'fire' ? fireSpells : el.id === 'water' ? waterSpells : el.id === 'lightning' ? lightningSpells : el.id === 'wind' ? windSpells : el.id === 'earth' ? earthSpells : el.id === 'light' ? lightSpells : el.id === 'dark' ? darkSpells : variants.map((v, i) => ({
     ...v, id: el.id + '-' + v.style, name: titles[el.id][i], element: el.id,
@@ -499,7 +499,8 @@
     if(control!==undefined)info.push('CC '+control+'s');
     if(spell.stunDurations)info.push('CC '+spell.stunDurations.join(' / ')+'s');
     if(spell.magneticDurations)info.push('MAG '+spell.magneticDurations.join(' / ')+'s');
-    if(spell.duration!==undefined)info.push('TIME '+spell.duration+'s');
+    if(spell.untilBattleEnd)info.push('Đến hết trận');
+    else if(spell.duration!==undefined)info.push('TIME '+spell.duration+'s');
     if(spell.growthTime)info.push('GROW '+spell.growthTime+'s');
     if(spell.snowTime)info.push('SNOW '+spell.snowTime+'s');
     if(spell.snowCost)info.push('SNOW -'+spell.snowCost);
@@ -608,7 +609,7 @@
       return {stacks,stun,magnetic};
     }
     elementalState(){return {burnStacks:this.burns.length,burnTimes:[...this.burns],staticStacks:this.staticStacks,staticTimes:[...this.staticCharges],lightningControlTime:this.lightningControlTime,boatControlTime:this.boatControlTime,magneticTime:this.magneticTime,magneticDelay:this.magneticDelay,magneticActive:this.magneticActive,ignitionTime:this.ignitionTime,ignitionLevel:this.ignitionLevel};}
-    defend(spell) { this.shield = spell.shield; this.shieldTime = spell.duration; this.reflect = spell.style === 'reflect' ? 1 : 0; this.color = spell.color; this.defenseElement = spell.element; this.hp = Math.min(this.maxHp, this.hp + spell.heal); }
+    defend(spell) { this.shield = spell.shield; this.shieldTime = spell.duration; this.reflect = spell.style === 'reflect' ? 1 : 0; this.color = spell.color; this.defenseElement = spell.element; this.hp = Math.min(this.maxHp, this.hp + spell.heal*(this.flowerHealScale??1)); }
     receive(damage, reflected = false, ignoreShield=false, element=null, armorReduction=0) {
       if(this.invulnerableTime>0||this.lightningBird)return {damage:0,absorbed:0,reflected:false,restored:false,immune:true};
       if (this.reflect && !reflected) { this.reflect--; return { damage: 0, reflected: true }; }

@@ -225,7 +225,7 @@ export function createRoad({write,battle,home,changePracticeStage,sign,roadVilla
     }
     if(kind==='fight'){
       const boss=routeBattle(stage,currentPath(s),s).bossId,counter=counters[boss];
-      if(boss==='earth')a.before(node('p','Mai giảm 85% sát thương. Đánh đầu hoặc đánh từ dưới bụng gây 150%. Dùng Địa Mạch Phá Kích để dựng cột bật ngược cú xoay.'));
+      if(boss==='earth')a.before(node('p','Đầu và bụng nhận 100% sát thương, mai chỉ nhận 15%. Khi Sơn Quy xoay, né sang bên hoặc dùng Địa Mạch Phá Kích dựng cột để đổi hướng mai.'));
       if(counter){
         const spell=globalThis.SealGameCore.spells.find(s=>s.id===counter.id);
         a.before(node('strong',counter.tip+' · '+spell.name+' · '+spell.sequence.join(' ').toUpperCase()+' · '+spell.cost+' MP'));

@@ -1,3 +1,4 @@
+import {createParasiteMeter} from './enemy-nameplates.js';
 import {shurikenIcon} from './shuriken-icon.js';
 import {spellImage} from './spell-art.js';
 import {renderEnemySeals} from './battle-scroll.js';
@@ -35,6 +36,7 @@ export function setupMobileTacticalControls({getState,move,cast,dash,seal,clear,
   menu.innerHTML='<nav><button data-tactical-tab="scroll" aria-pressed="true">Quyển trục</button><button data-tactical-tab="general" aria-pressed="false">Cài đặt chung</button></nav><div class="tactical-settings-body"><div data-tactical-pane="scroll"></div><div data-tactical-pane="general" hidden></div></div><button id="tacticalCloseSettings" aria-label="Đóng cài đặt">×</button>';
   document.body.append(menu);
   const get=id=>document.getElementById(id),attack=get('tacticalCast'),stick=get('combatStick');
+  const updateParasiteMeter=createParasiteMeter(get('tacticalEnemy').querySelector('.tactical-meter'));
   const guide=get('guide'),guideHome=guide.parentElement,pauseCard=document.querySelector('#pauseScreen .pause-card'),pauseHome=pauseCard.parentElement;
   const ammoMenu=get('tacticalAmmoMenu'),ammo=get('tacticalAmmo'),combo=get('tacticalCombo');
   const taps=new Map(),buttons=[...root.querySelectorAll('[data-seal]')];
@@ -145,6 +147,7 @@ export function setupMobileTacticalControls({getState,move,cast,dash,seal,clear,
     const bottle=get('tacticalPotion');bottle.disabled=!s.canHeal;bottle.querySelector('small').textContent=s.flask?.charges??0;
     get('tacticalStatus').textContent=s.status;
     const target=s.target,enemy=get('tacticalEnemy');enemy.hidden=!target;
+    updateParasiteMeter(target?.parasite);
     if(target){
       enemy.dataset.enemyId=target.id;enemy.querySelector('strong').textContent=target.name;
       enemy.querySelector('i').style.width=Math.max(0,Math.min(100,target.hp/target.maxHp*100))+'%';

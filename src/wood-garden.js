@@ -1,8 +1,9 @@
+import {flowerSites,splitFlowers} from './wood-flower-layout.js';
 import {disperseCloud} from './wind-current.js';
 import {actorHitPadding} from './combat-size.js';
 import * as T from 'three';
 import {addSpellModel} from './spell-models.js';
-import {insideSpellZone,insideDomain,domainDistance,projectIntoSpellZone} from './field-spell-zones.js';
+import {insideDomain,insideSpellZone,projectIntoSpellZone} from './field-spell-zones.js';
 import {PROJECTILE_SPEED_MULTIPLIER} from './game-pace.js';
 import { vfxToon } from './vfx-materials.js';
 
@@ -18,6 +19,7 @@ const hash=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)
 export class WoodGarden {
   constructor(scene,floor,intersect=()=>null,gateHeight=8,{gardenBounds=()=>null,domainModels,spellModels}={}){
     this.spellModels=spellModels;
+    this.poisonedFighters=new Map();
     this.scene=scene;this.floor=floor;this.intersect=intersect;this.gardens=[];this.attacks=[];this.clouds=[];this.walnuts=[];this.bindings=[];this.serial=0;this.gateHeight=gateHeight;this.maxPlantHeight=gateHeight*.75;
     this.gardenBounds=gardenBounds;
     this.domainModels=domainModels;
@@ -26,7 +28,31 @@ export class WoodGarden {
     this.mat.canopyDark=vfxToon('#4d863c');this.mat.canopyLight=vfxToon('#8ab954');
     this.mat.bloom=vfxToon('#d9ff95',{emissive:'#baff63',emissiveIntensity:2.2});
     this.mist=new T.MeshBasicMaterial({color:'#ac53d6',transparent:true,opacity:.2,depthWrite:false});
-    this.cloudGeometry=new T.PlaneGeometry(1,1);this.cloudMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{opacity:{value:.12}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*p;}',fragmentShader:'varying vec2 vUv;uniform float opacity;void main(){float r=length(vUv-.5)*2.;float a=pow(1.-smoothstep(.05,1.,r),1.35)*opacity;gl_FragColor=vec4(.65,.26,.83,a);}'});
+    this.cloudGeometry=new T.PlaneGeometry(1,1);
+    this.cloudMaterial=new T.ShaderMaterial({
+      transparent:true,depthWrite:false,
+      uniforms:{opacity:{value:.12},arena:{value:new T.Vector3()},seam:{value:new T.Vector3(0,0,1)}},
+      vertexShader:`varying vec2 vUv,worldXZ;
+        void main(){
+          vUv=uv;
+          vec4 p=vec4(position,1.);
+          #ifdef USE_INSTANCING
+          p=instanceMatrix*p;
+          #endif
+          worldXZ=(modelMatrix*p).xz;
+          gl_Position=projectionMatrix*modelViewMatrix*p;
+        }`,
+      fragmentShader:`varying vec2 vUv,worldXZ;
+        uniform vec3 arena,seam;
+        uniform float opacity;
+        void main(){
+          vec2 local=worldXZ-arena.xy;
+          if(arena.z>0. && (dot(local,local)>arena.z*arena.z || dot(local,seam.xy)+seam.z<0.)) discard;
+          float r=length(vUv-.5)*2.;
+          float a=pow(1.-smoothstep(.05,1.,r),1.35)*opacity;
+          gl_FragColor=vec4(.65,.26,.83,a);
+        }`
+    });
     this.dummy=new T.Object3D();
   }
   group(parent=this.scene){const g=new T.Group();parent.add(g);return g;}
@@ -100,16 +126,19 @@ export class WoodGarden {
   sow(owner,spell,pos,actors,aimPoint,region){
     const victim=actors.find(a=>a.owner!==owner&&a.fighter.hp>0)||actors.find(a=>a.owner!==owner)||{pos:aimPoint||add(pos,[0,0,-8])},zones=this.gardenBounds(owner),onMap=this.scene.userData.fieldCombat,axis=zones?[0,0,owner==='player'?-1:1]:unit([victim.pos[0]-pos[0],0,victim.pos[2]-pos[2]]),side=[-axis[2],0,axis[0]],root=this.group();
     const plants=[],walnutPosition=add(add(pos,mul(axis,5.5)),mul(side,3.1));
+    const sites=region?flowerSites(region,owner):null;
     // Scatter around the opponent. Keep the foreground plants below waist
     // height so the forest does not obscure the opponent from the caster.
     for(let i=0;i<36;i++){
       let p,spacing=-1;
-      if(region){
+      if(sites&&i%3===0)p=sites[i/3];
+      else if(region){
         let best=0;
         for(let attempt=0;attempt<28;attempt++){
           const index=i+attempt*36,angle=index*2.39996,radial=2.3+(region.radius-5.6)*Math.sqrt(hash(index+173));
           const candidate=[region.center[0]+Math.cos(angle)*radial,0,region.center[2]+Math.sin(angle)*radial];
-          const gap=plants.reduce((nearest,plant)=>Math.min(nearest,distance(candidate,plant.p)),distance(candidate,walnutPosition));
+          const gap=plants.reduce((nearest,plant)=>Math.min(nearest,distance(candidate,plant.p)),
+            sites.reduce((nearest,site)=>Math.min(nearest,distance(candidate,site)),distance(candidate,walnutPosition)));
           if(!p||gap>best){p=candidate;best=gap;}
           if(gap>=2.3)break;
         }
@@ -148,7 +177,7 @@ export class WoodGarden {
       const anchor=this.group(root);anchor.position.fromArray(plant.p);anchor.add(plant.model);plant.anchor=anchor;
       readyAt=Math.max(readyAt,plant.landAt+.3);
     });
-    if(zones){
+    if(zones&&!region){
       // Give the twelve poison flowers their own evenly spaced 6 × 2 grid.
       // Alternating species in the mixed grid left all flowers in three strips.
       const flowers=plants.filter(p=>p.kind==='flower'),b=zones.opponent;
@@ -173,7 +202,14 @@ export class WoodGarden {
     return body;
   }
   plantPoint(plant,point){plant.model.updateWorldMatrix(true,true);return new T.Vector3(...point).applyMatrix4(plant.model.matrixWorld).toArray();}
-  cloudRadius(c){return Math.min(Math.max(0,domainDistance(c.region,c.center)),c.radius*ease(c.age/1.4));}
+  cloudRadius(c){return c.radius*ease(c.age/1.4);}
+  clearPoison(owner){
+    for(const [fighter,source] of this.poisonedFighters){
+      if(owner!=null&&owner!==source)continue;
+      fighter.flowerHealScale=1;
+      this.poisonedFighters.delete(fighter);
+    }
+  }
   poisoned(owner){return this.clouds.some(c=>c.inside.has(owner));}
   emitCloud(owner,spell,flower){
     const root=this.group(),material=this.cloudMaterial.clone(),puffs=new T.InstancedMesh(this.cloudGeometry,material,24);
@@ -181,14 +217,17 @@ export class WoodGarden {
     const mouth=flower.parts?.head;mouth?.updateWorldMatrix(true,false);const origin=mouth?mouth.localToWorld(new T.Vector3(0,0,.38)).toArray():add(flower.p,[0,1,0]);
     flower.pulse=1;flower.exhaleTime=6;
     const region=this.garden(owner)?.region;
-    const radius=region?Math.min(spell.poisonRadius,region.radius-distance(flower.p,region.center)):spell.poisonRadius;
-    this.clouds.push({owner,root,puffs,material,origin,center:[...flower.p],region,age:0,life:flower.infected?3:6,radius,height:2.4+spell.growth*.8,damageRate:spell.damage/6,inside:new Set()});
+    // Clip the perimeter, not the whole radius of a bloom near the rim.
+    const radius=spell.poisonRadius;
+    if(region)material.uniforms.arena.value.set(region.center[0],region.center[2],region.radius);
+    this.clouds.push({owner,flower,root,puffs,material,origin,center:[...flower.p],region,age:0,life:flower.infected?3:6,radius,height:2.4+spell.growth*.8,damageRate:spell.damage/6,inside:new Set()});
   }
   cast(owner,spell,pos,dir,actors,walls=[],shots=[],aimPoint,region){
     if(!this.canCast(owner,spell,pos))return false;if(spell.style==='woodseed')return this.sow(owner,spell,pos,actors,aimPoint,region);
     const g=this.garden(owner),victim=actors.find(a=>a.owner!==owner&&a.fighter.hp>0)||actors.find(a=>a.owner!==owner);
     const target=projectIntoSpellZone(g.region,[...(aimPoint||victim?.pos||pos)],.8),growth=this.growth(owner),scale=this.scale(owner),id=++this.serial;
     if(spell.style==='flowerpoison'){
+      this.clearPoison(owner);
       for(const c of [...this.clouds])if(c.owner===owner){this.dispose(c.root);this.clouds.splice(this.clouds.indexOf(c),1);}
       const seed={spell,used:false};
       for(const flower of g.plants.filter(p=>p.kind==='flower')){
@@ -238,6 +277,7 @@ export class WoodGarden {
   pruneDomains(walls=[]){
     for(const garden of [...this.gardens]){
       if(garden.region?garden.region.life>0:garden.age<(garden.spell.duration??Infinity))continue;
+      this.clearPoison(garden.owner);
       this.dispose(garden.root);this.gardens.splice(this.gardens.indexOf(garden),1);
       for(const list of [this.attacks,this.clouds])for(const effect of [...list]){
         if(effect.owner!==garden.owner)continue;
@@ -256,10 +296,24 @@ export class WoodGarden {
     const s=g.region?.split;
     if(!s&&!g.layout)return;
     if(g.layout===s&&g.offset===s?.offset)return;
+    if(s&&s!==g.layout)splitFlowers(g);
     g.layout=s;g.offset=s?.offset;
     const [cx,,cz]=g.region.center;
     for(const p of g.plants){
       const [x,y,z]=p.fullPosition??=[...p.p];
+      if(p.kind==='flower'){
+        const u=s?clamp(1-s.offset/g.region.radius):0;
+        const next=u?add(mul(p.halfPosition,u),mul(p.fullPosition,1-u)):[...p.fullPosition];
+        if(u)next[1]=this.floor(next[0],next[2]);
+        // Carry already emitted smoke with its flower, retaining wind displacement.
+        for(const c of this.clouds)if(c.flower===p){
+          const delta=sub(next,p.p);
+          c.center=add(c.center,delta);c.origin=add(c.origin,delta);
+          c.root.position.fromArray(c.center);
+        }
+        p.p=next;p.anchor.position.fromArray(next);
+        continue;
+      }
       let shift=0;
       if(s){
         const normal=(x-cx)*s.x+(z-cz)*s.z;
@@ -288,6 +342,9 @@ export class WoodGarden {
       const life=e.connected ? .85+e.spell.controlDuration : 1.6;
       if(e.age>=life){this.dispose(e.root);this.attacks.splice(this.attacks.indexOf(e),1);}
     }
+    // Rebuild from the same overlap checks as damage. Each fighter has one
+    // healing modifier even if several flowers cover the same spot.
+    this.clearPoison();
     const exposure=new Map();
     for(const c of [...this.clouds]){
       const elapsed=Math.min(dt,c.life);c.age+=elapsed;c.life-=elapsed;c.inside.clear();
@@ -295,7 +352,11 @@ export class WoodGarden {
       disperseCloud(spirits,c,radius,elapsed);
       for(const actor of actors){
         if(c.wind&&distance(actor.pos,c.wind.position)<c.wind.range)continue;
-        if(actor.owner===c.owner||actor.fighter.hp<=0||c.age<.35||!insideSpellZone(c.region,actor.pos)||distance(actor.pos,c.center)>radius+actorHitPadding(actor)||actor.pos[1]-this.floor(actor.pos[0],actor.pos[2])>c.height)continue;
+        if(actor.owner===c.owner||actor.fighter.hp<=0||c.age<.35||!insideDomain(c.region,actor.pos)||distance(actor.pos,c.center)>radius+actorHitPadding(actor)||actor.pos[1]-this.floor(actor.pos[0],actor.pos[2])>c.height)continue;
+        if(c.life>1e-6){
+          actor.fighter.flowerHealScale=.5;
+          this.poisonedFighters.set(actor.fighter,c.owner);
+        }
         c.inside.add(actor.untargetable?actor.id:actor.owner);const key=c.owner+':'+(actor.id||actor.owner),amount=c.damageRate*elapsed,current=exposure.get(key);
         if(!current||current.amount<amount)exposure.set(key,{cloud:c,actor,amount});
       }
@@ -338,9 +399,12 @@ export class WoodGarden {
     }
     for(const c of this.clouds){
       const count=quality===2?12:24,radius=this.cloudRadius(c),origin=sub(c.origin,c.center);c.puffs.count=count;
-      c.material.uniforms.opacity.value=.13*ease(c.age/.25)*ease(c.life/.8);
+      const split=c.region?.split;
+      c.material.uniforms.seam.value.set(split?.x??0,split?.z??0,split?.offset??1);
+      const density=split?.recovering?clamp(split.offset/c.region.radius):split?0:1;
+      c.material.uniforms.opacity.value=(.085+.045*density)*ease(c.age/.25)*ease(c.life/.8);
       for(let i=0;i<count;i++){
-        const t=ease((c.age-i*.025)/1.4),a=i*2.399+(reducedMotion?0:c.age*.16),r=radius*Math.sqrt(hash(i+61)),dest=[Math.cos(a)*r,.35+hash(i+9)*(c.height-.4),Math.sin(a)*r];
+        const t=ease((c.age-i*.025)/1.4),a=i*2.399+(reducedMotion?0:c.age*.16),r=radius*Math.sqrt((i+.5)/count),dest=[Math.cos(a)*r,.35+hash(i+9)*(c.height-.4),Math.sin(a)*r];
         const p=add(origin,mul(sub(dest,origin),t)),size=.18+(1+radius*.43)*t;
         if(c.wind){
           const dx=c.center[0]+p[0]-c.wind.position[0],dz=c.center[2]+p[2]-c.wind.position[2],d=Math.hypot(dx,dz);
@@ -355,5 +419,5 @@ export class WoodGarden {
   removeWalnut(w,walls){const i=walls.indexOf(w.wall);if(i>=0)walls.splice(i,1);this.dispose(w.root);this.walnuts.splice(this.walnuts.indexOf(w),1);}
   dispose(root){root.traverse(o=>{if(o.userData.ownedGeometry)o.geometry.dispose();if(o.userData.ownedMaterial)o.material.dispose();});root.removeFromParent();}
   state(){return {gardens:this.gardens.map(g=>({owner:g.owner,age:g.age,ready:this.ready(g.owner),readyAt:g.readyAt,growth:this.growth(g.owner),multiplier:this.multiplier(g.owner),position:[...g.p],plants:g.plants.map(p=>({kind:p.kind,position:[...p.p],height:p.height*this.scale(g.owner),matureHeight:p.height,chargeAge:p.volleyAge??null,glowingSprigs:p.parts.sprigs?.filter(s=>s.visible).length||0,canopyClusters:p.parts.canopy?.length||0,visible:p.model.visible,seedVisible:p.seed.visible}))})),attacks:this.attacks.map(e=>({owner:e.owner,kind:e.kind,age:e.age,scale:e.scale,count:e.parts.length,target:[...e.target],damage:e.spell.damage,controlDuration:e.spell.controlDuration})),clouds:this.clouds.map(c=>({owner:c.owner,age:c.age,life:c.life,center:[...c.center],mouth:[...c.origin],radius:this.cloudRadius(c),maxRadius:c.radius,height:c.height,damageRate:c.damageRate,inside:[...c.inside]})),walnuts:this.walnuts.map(w=>({owner:w.owner,age:w.age,phase:w.phase,position:w.root.position.toArray(),size:w.size,hp:w.wall.hp,life:w.wall.life,active:w.added})),gateHeight:this.gateHeight,maxPlantHeight:this.maxPlantHeight};}
-  reset(walls=[]){for(const g of this.gardens)this.dispose(g.root);for(const a of this.attacks)this.dispose(a.root);for(const c of this.clouds)this.dispose(c.root);for(const w of [...this.walnuts])this.removeWalnut(w,walls);for(const b of this.bindings)b.fighter.woodControlTime=0;this.gardens.length=this.attacks.length=this.clouds.length=this.bindings.length=0;this.serial=0;}
+  reset(walls=[]){this.clearPoison();for(const g of this.gardens)this.dispose(g.root);for(const a of this.attacks)this.dispose(a.root);for(const c of this.clouds)this.dispose(c.root);for(const w of [...this.walnuts])this.removeWalnut(w,walls);for(const b of this.bindings)b.fighter.woodControlTime=0;this.gardens.length=this.attacks.length=this.clouds.length=this.bindings.length=0;this.serial=0;}
 }

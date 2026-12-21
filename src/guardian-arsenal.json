@@ -294,7 +294,7 @@
       {
         "type": "turtle-spin",
         "name": "Huyền Quy Toàn Chuyển",
-        "description": "Thu mình vào mai và xoay tròn. Phá cột đá, tường đất rồi bật trở lại. Chạm viền sân cũng đổi hướng.",
+        "description": "Thu mình vào mai rồi xoay thẳng về phía bạn trong 4 giây. Mai bật lại khi chạm viền sân hoặc phá cột đá, tường đất. Mỗi lượt đi qua có thể gây sát thương.",
         "role": "pursuit",
         "unlock": 1
       },
@@ -335,7 +335,7 @@
       }
     ],
     "passive": "Sơn Thể",
-    "counter": "Mai giảm 85% sát thương. Đánh vào đầu hoặc từ đất lên bụng gây 150%. Dựng cột để đổi hướng cú xoay. Phá hai chân cùng bên để lật Sơn Quy trong 4 giây."
+    "counter": "Đầu và bụng nhận 100% sát thương, mai chỉ nhận 15%. Dựng cột để đổi hướng cú xoay. Phá hai chân cùng bên để lật Sơn Quy trong 4 giây."
   },
   "light": {
     "title": "Kim Sí Thần Vương",

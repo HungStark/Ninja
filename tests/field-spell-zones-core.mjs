@@ -14,7 +14,9 @@ const zones=createFieldSpellZones(scene,floor),nature=new NatureArts(scene,floor
 const spell=id=>SealGameCore.spells.find(spell=>spell.id===id);
 const center=[63,8,-57],inside=[71,8,-57],outside=[84,8,-57],direction=[0,0,-1];
 for(const id of ['wood-reflect','ice-reflect']){
-  assert.equal(spell(id).duration,75);
+  assert.equal(spell(id).duration,undefined);
+  assert.equal(spell(id).untilBattleEnd,true);
+  assert.ok(!spell(id).balanceSummary.includes('TIME 75s'));
   assert.equal(spell(id).cooldown,75);
   assert.ok(!spell(id).oncePerMatch);
 }
@@ -59,7 +61,10 @@ assert.ok(insideSpellZone(fog,caster.pos));
 assert.equal(zones.state().find(z=>z.style==='icefog').layers,5);
 zones.advance(fogDuration);nature.advance(fogDuration,[]);
 assert.equal(nature.hidden('player',inside),false);
-zones.advance(75);nature.advance(75,[]);
+zones.advance(180);nature.advance(180,[]);
+assert.equal(zones.arena(),snow);
+assert.equal(nature.snowAmount('player',inside),90);
+zones.reset();nature.reset();
 assert.equal(zones.arena(),null);
 assert.equal(nature.weather('player'),undefined);
 assert.equal(nature.wood.garden('player'),undefined);

@@ -33,10 +33,10 @@ try{
  area(zone.position,5,'water');assert.ok(!state().entities.some(e=>e.kind==='steam'));assert.ok(state().entities.some(e=>e.id===zone.id));
  start('earth');
  assert.equal(g.defense({guardianPart:'torso'}).multiplier,.15);
- assert.equal(g.defense({guardianPart:'head'}).multiplier,1.5);
+ assert.equal(g.defense({guardianPart:'head'}).multiplier,1);
  hit('front-left-knee',60,'lightning');step(.05);assert.equal(mechanics().brokenLegs,0);hit('front-left-knee',31);step(.05);assert.equal(mechanics().weakPart,'back-left-knee');
  hit('back-left-foot',91);step(.05);assert.ok(mechanics().toppled);
- assert.equal(g.defense({guardianPart:'torso'}).multiplier,2);
+ assert.equal(g.defense({guardianPart:'torso'}).multiplier,1);
  step(3.86);assert.ok(mechanics().toppled);step(.2);assert.equal(mechanics().brokenLegs,0);
  start('earth');cast('turtle-labyrinth');step(4);
  assert.equal(state().entities.filter(e=>e.solid&&e.active).length,12);

@@ -37,6 +37,36 @@ for(const [a,b] of [['woodseed','domain'],['domain','snowstorm'],['snowstorm','w
     assert.equal(scene.children.length,0);
   }
 }
+// Use the real spell lifetimes here. The short timers above only exercise
+// the generic recovery animation when one side of a split disappears.
+for(const woodOwner of ['player','enemy']){
+  const nature=new NatureArts(scene,()=>0);
+  const iceOwner=woodOwner==='player'?'enemy':'player';
+  const open=(owner,id)=>{
+    const s=spell(id),pos=owner==='player'?p:e;
+    const zone=zones.open(s.style,owner,center,s.duration,axis);
+    assert.ok(nature.cast(owner,s,pos,[0,0,-1],[],[],[],undefined,undefined,zone));
+    return zone;
+  };
+  const garden=open(woodOwner,'wood-reflect');
+  const snow=open(iceOwner,'ice-reflect');
+  for(const dt of [74,1,15,210]){
+    zones.advance(dt);nature.advance(dt,[]);zones.render(false);
+    assert.equal(nature.tree(woodOwner)?.region,garden);
+    assert.equal(nature.weather(iceOwner)?.region,snow);
+    assert.equal(nature.growth(woodOwner),1);
+    assert.equal(nature.snowAmount(iceOwner),Math.min(90,snow.age));
+    assert.ok(garden.split&&snow.split);
+    assert.equal(nature.canCast(woodOwner,spell('wood-reflect')),false);
+    assert.equal(nature.canCast(iceOwner,spell('ice-reflect')),false);
+  }
+  zones.reset();nature.reset();
+  assert.equal(garden.life,0);assert.equal(snow.life,0);
+  assert.equal(nature.tree(woodOwner),undefined);
+  assert.equal(nature.weather(iceOwner),undefined);
+  assert.ok(nature.canCast(woodOwner,spell('wood-reflect')));
+  assert.ok(nature.canCast(iceOwner,spell('ice-reflect')));
+}
 const g=zones.open('woodseed','player',center,8,axis);
 const nature=new NatureArts(scene,()=>0);
 nature.cast('player',spell('wood-reflect'),p,[0,0,-1],[],[],[],e,undefined,g);

@@ -160,7 +160,7 @@ export function createReferenceGuardianAnimation(id,body){
     }
     rig.head.scale.setScalar(1-.86*shellFold);
     body.position.y-=.62*shellFold;
-    body.rotation.y=!reducedMotion&&type==='turtle-spin'?Math.PI*6*clamp((age-windup)/Math.max(.01,(p.duration||2.2)-windup)):0;
+    body.rotation.y=!reducedMotion&&type==='turtle-spin'?Math.PI*20*clamp((age-windup)/Math.max(.01,p.duration-windup)):0;
    }
    if(id==='fire'||id==='ice'||id==='lightning'){
     body.position.y-=.13*stride+.13*charge;

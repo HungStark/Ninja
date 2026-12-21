@@ -316,6 +316,11 @@ body:not(.android-ui) #dashBoostButton kbd{display:inline}
 #enemyNameplates #enemyShield{font-size:9px;line-height:1.35;min-height:0;margin-top:4px}
 #enemyNameplates .enemy-afflictions{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:5px;white-space:nowrap}
 .enemy-afflictions span{display:inline-block;padding:3px 7px;border-radius:4px;font-size:11px;font-weight:600;line-height:16px;box-shadow:0 2px 7px #09131c55}
+.parasite-meter[hidden]{display:none!important}
+.parasite-meter{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:3px;height:15px;margin-top:4px;overflow:hidden;border-radius:3px;background:#251022;color:#fff1f5;font-size:10px;line-height:1;font-weight:700;white-space:nowrap;text-shadow:0 1px 2px #350824;box-shadow:inset 0 0 0 1px #cb6b9d66}
+.parasite-meter>i{position:absolute;inset:0 auto 0 0;z-index:-1;background:linear-gradient(90deg,#95235c,#ce3163 55%,#a9388a);transition:width .1s linear}
+.parasite-meter>span{padding-left:5px}.parasite-meter>b{padding-right:5px;font-variant-numeric:tabular-nums}
+.enemy-afflictions .poison-heal{color:#e6ffc2;background:#35432af2;border:1px solid #b2d98ea6}
 .enemy-afflictions .burn-stacks{color:#ffe0a3;background:#6a352de8;border:1px solid #d58254aa}
 .enemy-afflictions .static-stacks{color:#e5dbff;background:#41335ce8;border:1px solid #a798d0aa}
 #targetInfo,#encounterSquad{display:none!important}

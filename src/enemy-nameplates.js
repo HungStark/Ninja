@@ -1,9 +1,28 @@
 import * as T from 'three';
 import {renderEnemySeals} from './battle-scroll.js';
 
+export function createParasiteMeter(healthBar){
+  const bar=document.createElement('div'),fill=document.createElement('i'),label=document.createElement('span'),value=document.createElement('b');
+  bar.className='parasite-meter';bar.hidden=true;
+  label.textContent='Lõi ký sinh';
+  bar.append(fill,label,value);healthBar.after(bar);
+  let previous;
+  return node=>{
+    const active=node&&!node.dead&&node.hp>0;
+    const text=active?Math.ceil(node.hp)+' / '+Math.ceil(node.maxHp):'';
+    if(previous===text)return;
+    previous=text;bar.hidden=!active;
+    if(active){
+      fill.style.width=Math.min(100,100*node.hp/node.maxHp)+'%';
+      value.textContent=text;
+    }
+  };
+}
+
 function stackMarkup(fighter){
   const burn=fighter.burns.length,staticStacks=fighter.staticStacks;
-  return (burn?`<span class="burn-stacks" title="Số tầng bỏng">♨ ${burn}/5</span>`:'')+(staticStacks?`<span class="static-stacks" title="Điểm tĩnh điện">ϟ ${staticStacks}/3</span>`:'');
+  const poison=fighter.flowerHealScale===.5?'<span class="poison-heal">'+ 'Hồi máu −50%' +'</span>':'';
+  return poison+(burn?`<span class="burn-stacks" title="Số tầng bỏng">♨ ${burn}/5</span>`:'')+(staticStacks?`<span class="static-stacks" title="Điểm tĩnh điện">ϟ ${staticStacks}/3</span>`:'');
 }
 
 // Reserve a separate row for fire/lightning stacks below the information panel.

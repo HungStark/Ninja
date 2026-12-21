@@ -37,7 +37,15 @@ export function updateSkySkill(a,c,dt){
  case 'turtle-spin':
   rollShell(a,c,dt,t);break;
  case 'turtle-rockfall':
-  at('tell',0,()=>{channel('head',.08);for(const p of aimPoints(6))mark(p,1.2,a.windup+.35,()=>{if(c.memory.channel?.broken)return;hurt(p,1.2,a.damage);c.object('rock',p,20,.7,4,{solid:true,src});});});break;
+  at('tell',0,()=>channel('head',.08));
+  for(let wave=0;wave<2;wave++)at('stones'+wave,wave*a.interval,()=>{
+   if(c.memory.channel?.broken)return;
+   const sharedHits=new Set();
+   for(const p of aimPoints(a.count/2))mark(p,1.2,a.windup+.35,()=>{
+    if(c.memory.channel?.broken)return;
+    hurt(p,1.2,a.damage,{sharedHits});c.object('rock',p,20,.7,4,{solid:true,src});
+   });
+  });break;
  case 'turtle-fissure':
   at('tell',0,()=>{a.from=[...c.body];a.to=predict(t,.35);c.telegraphLine(a.from,a.to,1.8,a.windup);});
   at('crack',a.windup,()=>fracture(c,a,src));break;

@@ -41,11 +41,11 @@ const descriptions={
   vinebind:'Cần vườn cây; dây leo bò tới quấn và gây sát thương, mạnh hơn khi cây trưởng thành.',
   bamboostab:'Cần vườn cây; các bụi tre phóng nhiều đợt lá sắc về điểm ngắm, có thể bị chặn hoặc né.',
   walnutwall:'Cần vườn cây; thả quả óc chó hóa lớn thành vật chắn phía trước.',
-  woodseed:'Gieo vườn cây để mở khóa thuật Mộc. Cây càng lớn, thuật càng mạnh. Khi tranh chấp với Băng hoặc Ám, hãy đứng trên phần sân có cây để dùng thuật cần vườn.',
+  woodseed:'Vườn cây duy trì đến hết trận và mở khóa thuật Mộc. Cây càng lớn, thuật càng mạnh. Khi tranh chấp với Băng hoặc Ám, hãy đứng trên phần sân có cây để dùng thuật cần vườn.',
   snowball:'Dùng tuyết tạo cầu đuổi theo mục tiêu, chặn chiêu và vỡ khi trúng địch. Cầu và sóng thần trừ sát thương của nhau. Gặp tinh linh Phong của địch, cả hai cùng tan.',
   icebind:'Bắn tinh thể băng khóa di chuyển và kết ấn của đối thủ khi trúng.',
   icefog:'Khi sương còn hiệu lực, mỗi khi sắp mất HP, bạn để lại phân thân nhận đòn thay, dịch chuyển đến một vị trí khác trong sương và miễn sát thương trong 0,25 giây.',
   blizzard:'Cần đang gọi tuyết; tăng tốc tích tuyết và khiến tuyết rơi dày hơn.',
-  snowstorm:'Tuyết tích dần làm chậm địch và cung cấp tuyết cho Tuyết Táng. Khi tranh chấp với Mộc hoặc Ám, hiệu ứng chỉ áp dụng trên phần sân phủ tuyết.'
+  snowstorm:'Tuyết rơi đến hết trận, tích dần làm chậm địch và cung cấp tuyết cho Tuyết Táng. Khi tranh chấp với Mộc hoặc Ám, hiệu ứng chỉ áp dụng trên phần sân phủ tuyết.'
 };
 export const spellDescription=spell=>descriptions[spell.style]||spell.subtitle;
