@@ -49,7 +49,6 @@ function showContact(c,spell){
  else if(id==='earth-orb')targets=c.all('crack');
  else if(id==='earth-reflect'||id==='earth-barrier')targets=c.all('rock').filter(e=>e.solid||e.formingArmor);
  else if(id==='lightning-lance'||id==='lightning-thunder')targets=c.all('electric');
- else if(id==='light-orb'&&m.counter?.until>c.clock)targets=c.all('feather').filter(e=>!(e.dull>c.clock));
  else if(id==='water-lance'||id==='water-barrier'||id==='dark-domain')targets=[{p:c.body}];
  else if(id==='wind-volley'&&/^eagle-(wing|grab|eight|triple)$/.test(a?.type))targets=[{p:c.body}];
  for(const e of targets.slice(0,3))if(!e.dead){

@@ -50,9 +50,12 @@ const tangent=zones.limit('enemy',[78.95,8,-57],[78.98,8,-56]);
 assert.ok(tangent[2]>-56.9&&insideSpellZone(snow,tangent));
 
 const fogDuration=spell('ice-volley').duration,fog=zones.open('icefog','player',center,fogDuration);
-assert.equal(nature.cast('player',spell('ice-volley'),center,direction,[],[],[],outside,undefined,fog),true);
-assert.equal(nature.hidden('player',inside),true);
-assert.equal(nature.hidden('player',outside),false);
+const caster={owner:'player',fighter:new SealGameCore.Fighter(100),pos:[...inside]};
+assert.equal(nature.cast('player',spell('ice-volley'),center,direction,[caster],[],[],outside,undefined,fog),true);
+assert.equal(nature.hidden('player'),false,'Mist only hides the caster after taking damage');
+caster.fighter.receive(10,true);
+assert.equal(nature.hidden('player'),true);
+assert.ok(insideSpellZone(fog,caster.pos));
 assert.equal(zones.state().find(z=>z.style==='icefog').layers,5);
 zones.advance(fogDuration);nature.advance(fogDuration,[]);
 assert.equal(nature.hidden('player',inside),false);

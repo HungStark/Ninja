@@ -88,14 +88,13 @@ import { setupScrollOpening } from './scroll-ui.js';
 import { readLearnedSpells } from './spell-learning.js';
 import {createEnemyNameplates} from './enemy-nameplates.js';
 import {setupAndroidControls,androidInterface} from './android-controls.js';
-import {bounce} from './guardian-links.js';
 import {transfer as guardianTransfer} from './guardian-elements-vfx.js';
 import {raisePillar} from './guardian-terrain.js';
 import {meteorFire} from './guardian-reactions.js';
 import {counters,counterCast} from './guardian-challenge.js';
 import {spellImage} from './spell-art.js';
 import {carriedSpellMarkup,updateSpellAvailability,renderEnemySeals} from './battle-scroll.js';
-import {createFieldSpellZones,insideSpellZone,projectIntoSpellZone,isDomainSpell,FIELD_ZONE_RADIUS} from './field-spell-zones.js';
+import {insideDomain,duelAxis,createFieldSpellZones,insideSpellZone,projectIntoSpellZone,isDomainSpell,FIELD_ZONE_RADIUS} from './field-spell-zones.js';
 import {createAdventureCombatHud} from './adventure-combat-hud.js';
 import {battleOpportunities,introductoryCooldowns,BALANCE_VERSION} from './battle-coaching.js';
 import {createBattleMetrics} from './battle-metrics.js';
@@ -285,7 +284,7 @@ async function main() {
     resetSwordCombat();
     ninjaWarnings.clear();shots.length=salvos.length=0;heldStepSources.clear();dashBoost.cancelDash();moveTargetX=camera.p[0];moveDirection=0;aiSpell=null;aiRules.clear();enemyPose=-1;stopSpellVoice();clearDragonView();clearMeteorView();clearWindView();clearWaveView();
     // The new phase starts with a clean arena; player HP, mana, seals and cooldowns survive.
-    sealEffects.reset();earthArts.reset(walls);windArts.reset();lightArts.reset();natureArts.resetForPhase(walls);waterBubbles.reset();if(!fieldZones.arena()||fieldZones.arena().style!=='domain')darkDomain.reset();clearFieldZones(zone=>isDomainSpell(zone.style));effects.reset();walls.length=fields.length=particles.length=0;
+    sealEffects.reset();earthArts.reset(walls);windArts.reset();lightArts.reset();natureArts.resetForPhase(walls);waterBubbles.reset();clearFieldZones(zone=>isDomainSpell(zone.style)&&zone.owner==='player');if(fieldZones.arena()?.style!=='domain')darkDomain.reset();effects.reset();walls.length=fields.length=particles.length=0;
     for(const fighter of [player,enemy]){fighter.snowBuried=false;for(const key of ['waterControlTime','darkControlTime','windControlTime','carryControlTime','earthControlTime','iceControlTime','woodControlTime','lightningControlTime','boatControlTime'])fighter[key]=0;}
     skipTransformation=reducedMotion||$('ultimateMode').value==='off';
     document.body.classList.add('guardian-transform');phaseTitle.hidden=skipTransformation;phaseTitle.textContent=guardianPhases.phase===1?'HỘ VỆ THỨC TỈNH':'NHÂN THÚ HỢP NHẤT';gameAudio.cast({element:activeBoss().element,rank:'SS',style:'transform'});return true;
@@ -715,7 +714,7 @@ async function main() {
   function clearFieldZones(keep){fieldZones.reset(keep);syncFieldArena();}
   function openFieldZone(style,owner,pos,duration){
     if(ringCombat()&&isDomainSpell(style)){
-      const zone=fieldZones.open(style,owner,COMBAT_RING.center,duration);
+      const zone=fieldZones.open(style,owner,COMBAT_RING.center,duration,duelAxis(playerPos(),enemyPos()));
       natureArts.pruneDomains(walls);
       return zone;
     }
@@ -726,7 +725,7 @@ async function main() {
   const windArts=new WindArts(scene,{onFlight:stepWindFlight,onLand:landWindFlight,spellModels});
   const waterBubbles = new WaterBubbles(scene);
   const earthArts = new EarthArts(scene,spellModels);
-  const lightArts = new LightArts(scene,intersectFireWall,traceCombatTerrain,spellModels,windArts);
+  const lightArts = new LightArts(scene,intersectFireWall,traceCombatTerrain,spellModels,windArts,rand);
   const natureArts=new NatureArts(scene,(x,z)=>earthArts.heightAt(x,z),{player:playerAvatar.group,enemy:opponent.group},intersectFireWall,world.plantReferenceHeight,{snowSurfaces:()=>world.environment,domainModels,spellModels,
     mistActors:windActors,
     mistPoint(owner,from,p){
@@ -1241,7 +1240,6 @@ async function main() {
         const offset=vadd(vadd(pos,vmul(dir,.6)),vmul(vnorm([-dir[2],0,dir[0]]),.24));offset[1]-=.16;
         const origin=fieldLaunchOrigin(pos,offset,.07,fieldEnd);
         const target=fieldEnd||volleyTarget(owner,pos,dir),delta=vsub(target,origin);
-        if(owner==='player'&&bounce(guardianPhases.arena,spell,origin))return true;
         lightArts.fire(owner,fieldEnd?{...spell,range:vlen(delta)}:spell,origin,vnorm(delta));
       }
       return true;
@@ -2402,7 +2400,7 @@ async function main() {
       [{owner:'player',fighter:player,pos:playerPos()},...(roamingCast()?[]:[{owner:'enemy',fighter:enemy,pos:enemyPos()}])],fields,reducedMotion,overheadPractice(),handsPass.enabled&&hands.holdingShuriken());
     darkDomain.visuals(running?dt:0,animationTime,shots);
     windArts.visuals(running?dt:0,animationTime,shots,walls);
-    if(running)gameAudio.updateSpells({shots,walls,reworked:revisedArts.active,clones:darkDomain.clones,spirits:windArts.spirits,bindings:darkDomain.bindings,snow:natureArts.snow.filter(s=>insideSpellZone(s.region,playerPos())),snowballs:natureArts.balls,earth:earthArts.effects,lightPulses:lightArts.pulses,optics:lightArts.optics});
+    if(running)gameAudio.updateSpells({shots,walls,reworked:revisedArts.active,clones:darkDomain.clones,spirits:windArts.spirits,bindings:darkDomain.bindings,snow:natureArts.snow.filter(s=>insideDomain(s.region,playerPos())),snowballs:natureArts.balls,earth:earthArts.effects,lightPulses:lightArts.pulses,optics:lightArts.optics});
     lightArts.visuals(animationTime,shots,windActors(),walls);
     sealEffects.update(running?dt:0,animationTime,quality===2,reducedMotion,{
       shots,walls,fields,revisedArts,waterBubbles,earthArts,lightArts,natureArts,windArts,darkDomain
@@ -2682,8 +2680,8 @@ async function main() {
     showSpellEffects(dt,running);
     hands.lightFinger.visible=started&&!won&&!paused&&['lightray','rainbowray'].includes(rules.ready()?.style);
     const readyLightStyle=running?rules.ready()?.style:null;
-    if(readyLightStyle==='lightray'&&lightArts.optics.some(o=>o.owner==='player'&&o.kind==='dome'&&!o.rays.length))$('message').textContent='Bắn laser vào mái vòm để tia nảy và gây sát thương mỗi giây';
-    const opticalHint={lightsphere:'SPACE tạo cầu thủy tinh trước mặt · 8 giây · laser xuyên qua thành 7 sắc',lightdome:'SPACE gọi gương rơi ghép vòm · đủ đi ra tự do · khóa G · tốc độ còn 25%, chạm mép lần đầu choáng 1 giây · 10 giây',lightmirror:'SPACE tạo gương trước mặt · phản đòn phía trước trong 2,5 giây'}[readyLightStyle];
+    if(readyLightStyle==='lightray'&&lightArts.optics.some(o=>o.owner==='player'&&o.kind==='dome'&&!o.rays.length))$('message').textContent='Tia sáng nảy trong Kính Giới và gây sát thương khi trúng địch';
+    const opticalHint={lightsphere:'SPACE tạo cầu thủy tinh trước mặt · 8 giây · laser xuyên qua thành 7 sắc',lightdome:'SPACE dựng 24 gương quanh sân trong 1 giây · phản đòn hệ Quang trong 6 giây',lightmirror:'SPACE dựng gương trước mặt trong 3 giây · đòn phản lại chuyển thành hệ Quang'}[readyLightStyle];
     if(opticalHint)$('message').textContent=opticalHint;
   }
   function syncCombatView(){

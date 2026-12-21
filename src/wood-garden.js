@@ -2,7 +2,7 @@ import {disperseCloud} from './wind-current.js';
 import {actorHitPadding} from './combat-size.js';
 import * as T from 'three';
 import {addSpellModel} from './spell-models.js';
-import {insideSpellZone,projectIntoSpellZone} from './field-spell-zones.js';
+import {insideSpellZone,insideDomain,domainDistance,projectIntoSpellZone} from './field-spell-zones.js';
 import {PROJECTILE_SPEED_MULTIPLIER} from './game-pace.js';
 import { vfxToon } from './vfx-materials.js';
 
@@ -33,7 +33,7 @@ export class WoodGarden {
   mesh(root,kind,mat,p=[0,0,0],s=[1,1,1]){const m=new T.Mesh(this.geo[kind],this.mat[mat]||mat);m.position.fromArray(p);m.scale.fromArray(s);m.castShadow=m.receiveShadow=true;root.add(m);return m;}
   segment(mesh,a,b,r){const d=sub(b,a);mesh.position.fromArray(mul(add(a,b),.5));mesh.scale.set(r,Math.hypot(...d),r);mesh.quaternion.setFromUnitVectors(up,new T.Vector3(...unit(d)));}
   garden(owner){return this.gardens.find(g=>g.owner===owner);}
-  ready(owner,pos){const g=this.garden(owner);return !!g&&g.age+1e-6>=g.readyAt&&(!pos||insideSpellZone(g.region,pos));}
+  ready(owner,pos){const g=this.garden(owner);return !!g&&g.age+1e-6>=g.readyAt&&(!pos||insideDomain(g.region,pos));}
   growth(owner){const g=this.garden(owner);return g?clamp((g.age-g.readyAt)/Math.max(.001,g.spell.growthTime-g.readyAt)):0;}
   multiplier(owner){return 1+2*this.growth(owner);}
   scale(owner){return .28+.72*Math.sqrt(this.growth(owner));}
@@ -163,7 +163,7 @@ export class WoodGarden {
         flower.p[1]=this.floor(flower.p[0],flower.p[2]);flower.anchor.position.fromArray(flower.p);
       });
     }
-    const garden={owner,spell,root,plants,region,p:[...(region?.center||victim.pos)],origin:[...pos],axis,side,age:0,readyAt};this.gardens.push(garden);return true;
+    const garden={owner,spell,root,plants,region,p:[...(region?.center||victim.pos)],origin:[...pos],axis,side,age:0,readyAt};this.fitGarden(garden);this.gardens.push(garden);return true;
   }
   nutModel(root){
     const body=this.group(root);
@@ -173,7 +173,7 @@ export class WoodGarden {
     return body;
   }
   plantPoint(plant,point){plant.model.updateWorldMatrix(true,true);return new T.Vector3(...point).applyMatrix4(plant.model.matrixWorld).toArray();}
-  cloudRadius(c){return c.radius*ease(c.age/1.4);}
+  cloudRadius(c){return Math.min(Math.max(0,domainDistance(c.region,c.center)),c.radius*ease(c.age/1.4));}
   poisoned(owner){return this.clouds.some(c=>c.inside.has(owner));}
   emitCloud(owner,spell,flower){
     const root=this.group(),material=this.cloudMaterial.clone(),puffs=new T.InstancedMesh(this.cloudGeometry,material,24);
@@ -250,9 +250,30 @@ export class WoodGarden {
       });
     }
   }
+  // Keep the same plants, growth and launch positions when the forest's
+  // footprint changes. Compress each chord parallel to the duel axis.
+  fitGarden(g){
+    const s=g.region?.split;
+    if(!s&&!g.layout)return;
+    if(g.layout===s&&g.offset===s?.offset)return;
+    g.layout=s;g.offset=s?.offset;
+    const [cx,,cz]=g.region.center;
+    for(const p of g.plants){
+      const [x,y,z]=p.fullPosition??=[...p.p];
+      let shift=0;
+      if(s){
+        const normal=(x-cx)*s.x+(z-cz)*s.z;
+        const width=Math.max(.1,Math.sqrt(Math.max(0,(g.region.radius-1)**2-((x-cx)*s.z-(z-cz)*s.x)**2)));
+        const low=Math.min(width,Math.max(-width,.75-s.offset));
+        shift=low+(width-low)*clamp(.5+.5*normal/width)-normal;
+      }
+      p.p=[x+shift*(s?.x||0),y,z+shift*(s?.z||0)];
+      p.anchor.position.fromArray(p.p);
+    }
+  }
   advance(dt,actors,walls=[],impact,spirits=[]){
     if(dt<=0)return;
-    for(const g of this.gardens){g.age+=dt;for(const p of g.plants){p.pulse=Math.max(0,p.pulse-dt);p.exhaleTime=Math.max(0,p.exhaleTime-dt);if(p.volleyAge!==undefined)p.volleyAge+=dt;}}
+    for(const g of this.gardens){this.fitGarden(g);g.age+=dt;for(const p of g.plants){p.pulse=Math.max(0,p.pulse-dt);p.exhaleTime=Math.max(0,p.exhaleTime-dt);if(p.volleyAge!==undefined)p.volleyAge+=dt;}}
     this.pruneDomains(walls);
     for(const w of [...this.walnuts]){
       w.age+=dt;if(!w.added&&w.age>=.75)w.phase='growing';if(!w.added&&w.age+1e-6>=w.formation){w.added=true;w.phase='guarding';walls.push(w.wall);}

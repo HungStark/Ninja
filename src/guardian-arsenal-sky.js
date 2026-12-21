@@ -103,6 +103,14 @@ export function updateSkySkill(a,c,dt){
     c.telegraphLine(from,to,.65,delay);
     later(delay,()=>{
      if(anchors[i].dead||anchors[(i+3)%anchors.length].dead||c.wallContact(from,to,.32))return;
+     const optics=c.bridge?.lightArts;
+     if(optics?.activeRing?.()||optics?.optics.some(o=>o.kind==='mirror'&&o.life>0)){
+      // A beam can pass its second anchor and reach the surrounding mirrors.
+      const dir=direction(from,to);
+      if(c.length(dir)>.01)optics.fire('enemy',{style:'guardian-gold-array',damage:a.damage*.7*(src.power??1),
+        range:optics.activeRing()?40:c.distance(from,to),chargeTime:0},[from[0],1.5,from[2]],dir);
+      return;
+     }
      c.beam(c.add(from,[0,.65,0]),c.add(to,[0,.65,0]),.09,.3);
      c.attackLine(from,to,.32,a.damage*.7,{},src);
     });

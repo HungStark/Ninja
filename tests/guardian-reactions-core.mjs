@@ -5,7 +5,8 @@ import {createGuardianArsenalCombat} from '../src/guardian-arsenal-combat.js';
 import {counterCast,counters} from '../src/guardian-challenge.js';
 import {contactReaction,meteorFire} from '../src/guardian-reactions.js';
 import {tide,passTide} from '../src/guardian-tides.js';
-import {arc,bounce,collectIce,blockShot,garden} from '../src/guardian-links.js';
+import {LightArts} from '../src/light-arts.js';
+import {arc,collectIce,blockShot,garden} from '../src/guardian-links.js';
 import {terrain,fracture} from '../src/guardian-terrain.js';
 
 
@@ -86,8 +87,14 @@ try{
  step(40);collectIce(c);assert.equal(ball.spell.radius,1.8);assert.equal(c.all('ice').length,1);
  assert.ok(blockShot(c,{}, {p,old:p,size:.5,damage:15}));assert.equal(ball.spell.radius,1.4);
  start('light');
- const mirror=c.entity('submirror',p,{life:4});
- assert.equal(bounce(c,{style:'lightray',damage:25},hero),false);assert.ok(mirror.dead);assert.equal(hits[0].amount,7.5);
+ const optics=b.lightArts=new LightArts(new T.Scene());
+ const ring=optics.place('player',b.spell('light-lance'),hero,[0,0,-1]);
+ optics.advance(1,[],[],()=>{});
+ for(let i=0;i<11;i++)assert.ok(blockShot(c,{speed:14,style:'feather',armorPiercing:true},
+   {owner:'enemy',element:'light',old:[0,1.5,9.4],p:[0,1.5,9.6],v:[0,0,1],damage:19}));
+ assert.equal(ring.rays.length,11);assert.equal(b.shots.length,0);
+ assert.ok(ring.rays.every(r=>r.speed===14&&r.owner==='player'&&r.shot.armorPiercing));
+ optics.reset();
  const field={owner:'player',life:5,p:[0,0,0],radius:9,height:4,haste:1.25,slowFactor:.05};
  const duration=fs=>projectileTimeStep([0,1,0],[2,0,0],1,'player',fs).travelTime;
  assert.equal(duration([field]),1.25);assert.equal(duration([field,{...field,owner:'enemy'}]),.05);

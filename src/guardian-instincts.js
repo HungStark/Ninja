@@ -107,5 +107,6 @@ export function updateInstincts(c){
 export function remainingFeathers(c){
  if(c.id!=='light')return 0;
  if(c.action?.type==='gold-greatsword')return 0;
- return Math.max(0,24-c.all('feather').length-c.all('projectile').filter(e=>e.style==='feather').length);
+ const captured=c.bridge?.lightArts?.activeRing?.()?.rays.filter(ray=>ray.shot.feather).length||0;
+ return Math.max(0,24-captured-c.all('feather').length-c.all('projectile').filter(e=>e.style==='feather').length);
 }

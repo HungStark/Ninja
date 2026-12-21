@@ -145,39 +145,14 @@ export function blockShot(c,e,s){
    const used=Math.min(s.damage,b.armor);shell(c,b,b.armor-used);s.damage-=used;return s.damage<=0;
   }
  }
- if(c.id!=='light'||e.src.type!=='gold-recall'||e.style!=='feather')return false;
  const optics=c.bridge.lightArts;
- for(const o of optics.optics){
-  if(o.kind!=='mirror'||o.owner!=='player'||o.life<=0)continue;
-  const h=optics.mirrorHit(s.old,c.unit(s.v),o,c.length(c.sub(s.p,s.old)),s.size);
-  if(!h)continue;
-  o.held??=0;
-  if(o.held>=2){
-   if(optics.redirect(s,[],c.bridge.walls)&&s.owner==='player'){
-    c.bridge.shots.push({...s,life:3,v:c.mul(s.v,e.speed),age:0,trail:0,color:'#fff0a2',style:'lightray'});return true;
-   }
-   return !!s.consumedByDefense;
-  }
-  o.held++;
-  const sub=c.entity('submirror',h.point,{life:4});
-  transfer(c,e.p,h.point,'prism',.3);c.mesh('box',[0,0,0],[.76,1,.14],'#ffe98d',.8,sub.root);c.flash(h.point,.8);return true;
- }
- return false;
-}
-export function bounce(c,spell,p){
- if(c?.id!=='light'||!['lightray','rainbowray'].includes(spell.style))return false;
- const target=c.bridge.enemyPos(),range=spell.range||55;
- const clear=(a,b)=>!c.wallContact(a,b,.06);
- const mirrors=c.all('submirror').filter(o=>clear(o.p,target)&&c.distance(o.p,target)<=range);
- for(const o of mirrors){
-  c.beam(o.p,target,.12,.35);c.bridge.hit('light',spell.damage*.3);c.destroy(o);
- }
- const guard=c.memory.counter;
- if(mirrors.length||spell.style!=='lightray'||guard?.kind!=='gold'||guard.used||guard.until<=c.clock)return false;
- const cost=e=>c.distance(p,e.p)+c.distance(e.p,target);
- const f=c.all('feather').filter(e=>!(e.dull>c.clock)&&cost(e)<=range&&clear(p,e.p)&&clear(e.p,target)&&
-  Math.cos(c.angle(target,e.p)-(c.pose.yaw||0))<-.25).sort((a,b)=>cost(a)-cost(b))[0];
- if(!f)return false;
- transfer(c,f.p,target,'prism',.32);f.dull=c.clock+2;guard.used=true;c.flash(f.p,.9);c.beam(p,f.p,.14,.25);c.beam(f.p,target,.14,.25);
- c.bridge.hit('light',25);c.interrupt(.7);return true;
+ if(!optics?.redirect||!optics.optics.length)return false;
+ // Guardian projectiles store direction and speed separately.
+ const shot={...s,v:c.mul(s.v,e.speed),feather:e.style==='feather',armorPiercing:!!e.armorPiercing,slow:e.slow,slowTime:e.slowTime,
+   blastRadius:e.blastRadius,life:4,age:0,trail:0};
+ const redirected=optics.redirect(shot,[],c.bridge.walls);
+ s.damage=shot.damage;
+ if(!redirected)return false;
+ if(!shot.consumedByDefense)c.bridge.shots.push(shot);
+ return true;
 }

@@ -14,7 +14,7 @@ export function battleOpportunities(spells,context){
     if(spell.style==='ignite'&&context.burnStacks>0)add(spell,80,`Địch có ${context.burnStacks} tầng bỏng`);
     if(spell.style==='discharge'&&context.staticStacks>0)add(spell,80,`Địch có ${context.staticStacks} tĩnh điện`);
     if(spell.style==='lightray'&&context.sphere)add(spell,70,'Ngắm xuyên cầu thủy tinh để tăng sát thương');
-    if(spell.style==='lightray'&&context.dome)add(spell,65,'Bắn vào mái vòm để giữ laser');
+    if(spell.style==='lightray'&&context.dome)add(spell,65,'Bắn laser để tia nảy giữa các gương');
   }
   if(context.wall){
     const long=available.filter(s=>s.kind==='attack'&&!s.oncePerMatch&&s.sequence.length>=4).sort((a,b)=>b.sequence.length-a.sequence.length)[0];

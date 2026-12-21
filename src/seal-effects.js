@@ -113,8 +113,7 @@ export function createSealEffects(scene){
     for(const ray of lightArts.pulses)for(const leg of ray.path)
       line(ray.spell.id,leg.start,leg.end,ray.spell.style==='rainbowray'?.319:.212,.94);
     for(const o of lightArts.optics){
-      const dome=o.kind==='dome';
-      draw(o.spell.id,o.center,o.radius*clamp(o.age/(o.buildTime||.2)),dome?.53:.828,dome?null:o.normal);
+      if(o.kind!=='dome')draw(o.spell.id,o.center,o.radius*clamp(o.age/.2),.828,o.normal);
     }
     for(const e of earthArts.effects)earth(e,earthArts);
     for(const b of waterBubbles.bubbles)draw('water-barrier',b.p,.659,.798);
@@ -135,6 +134,7 @@ export function createSealEffects(scene){
     for(const b of darkDomain.bindings)draw('dark-volley',b.p,1.3,.744);
     for(const d of darkDomain.dives)draw('dark-reflect',d.root.position,1.24,.757);
     for(const s of darkDomain.summoning){
+      if(s.region?.split)continue;
       const m=draw('dark-domain',groundPoint(s.center,s.region?.center[1]??.035),[s.radius,1.08,s.radius],.36);
       if(m)m.rotation.y=clock*.23*pool.motion;
     }
@@ -144,7 +144,7 @@ export function createSealEffects(scene){
     for(const g of wood.gardens){
       const r=Math.min(6.5,g.region?.radius||5.95);
       const floor=g.region?.center[1]??.035;
-      draw('wood-reflect',groundPoint(g.p,floor),[r,1.24,r],.56*clamp(g.age*2));
+      if(!g.region?.split)draw('wood-reflect',groundPoint(g.p,floor),[r,1.24,r],.56*clamp(g.age*2));
       for(const plant of g.plants)if(plant.kind==='bamboo'&&plant.volleyAge<.85){
         const t=clamp((plant.volleyAge-plant.volleyDelay)/.84);
         draw('wood-volley',plant.p,[.64,.98,.64],Math.sin(t*Math.PI)*.75);
@@ -153,6 +153,7 @@ export function createSealEffects(scene){
     for(const b of natureArts.balls)draw('ice-orb',b.p,b.spell.radius*1.221*clamp(b.age+.18),.746,b.axis);
     for(const f of natureArts.fogs)if(f.decoy)draw('ice-volley',f.decoy.position.toArray(),[3.66,1.45,3.66],.473);
     for(const w of natureArts.snow){
+      if(w.region?.split)continue;
       // Keep arena weather above the sightline and the boosted gust at ankle height.
       const center=w.region?.center||[0,0,0],r=Math.min(15,w.region?.radius||12);
       const boost=natureArts.blizzard(w.owner);

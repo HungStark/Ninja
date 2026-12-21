@@ -29,23 +29,23 @@ const descriptions={
   earthgravity:'Ném lõi đen, hút đá và giam đối thủ trên không, rồi thả rơi gây sát thương và tạo hố.',
   lightray:"Bắn tia laser thẳng theo hướng ngắm.",
   lightsphere:'Đặt cầu thủy tinh trước mặt để khuếch đại và tách sắc các tia laser xuyên qua.',
-  lightdome:'Tạo vòm gương giữ laser nảy bên trong; đối thủ bị chậm và không thể lướt khi còn trong vòm.',
-  lightmirror:'Dựng gương trước mặt để phản đòn bay tới, kể cả laser.',
+  lightdome:'24 gương dựng trong 1 giây, tồn tại 6 giây. Đòn Quang nảy ngẫu nhiên và thuộc về chủ gương vừa chạm. Nếu cả hai cùng mở, bạn giữ 12 gương xanh ngọc, địch giữ 12 gương đỏ.',
+  lightmirror:'Dựng gương trước mặt trong 3 giây. Đòn phản lại chuyển thành hệ Quang, giữ sát thương và tốc độ bay.',
   jacob:'Gọi cột sáng từ trời giáng xuống điểm ngắm, gây sát thương trong vùng.',
   shadowclone:"Triệu hồi ngẫu nhiên chó hoặc bò bóng với tỷ lệ bằng nhau. Tối đa 4 phân ảnh gọi bằng chiêu này.",
   shadowcommand:"Ra lệnh cho chó và bò bóng lao tới mục tiêu. Phân ảnh tan sau đòn đánh và có thể bị tường chặn.",
   shadowbind:'Gọi voi bóng rơi xuống đối thủ; trong lãnh địa, đòn trúng còn nhấn chìm và khóa thao tác.',
-  domain:"Lãnh địa triệu hồi ngẫu nhiên một chó hoặc bò bóng mỗi 3 giây. Phân ảnh của lãnh địa có giới hạn riêng.",
+  domain:"Mỗi 3 giây, vùng tối gọi ngẫu nhiên một chó hoặc bò bóng với giới hạn riêng. Khi tranh chấp với Mộc hoặc Băng, chỉ nửa sân tối có hiệu lực.",
   shadowdive:'Cần lãnh địa; lặn vào bóng để miễn nhiễm tấn công trong khi vẫn di chuyển và thi triển.',
   flowerpoison:'Cần vườn cây; hoa phun khói độc quanh cây, gây sát thương khi đối thủ đứng trong vùng.',
   vinebind:'Cần vườn cây; dây leo bò tới quấn và gây sát thương, mạnh hơn khi cây trưởng thành.',
   bamboostab:'Cần vườn cây; các bụi tre phóng nhiều đợt lá sắc về điểm ngắm, có thể bị chặn hoặc né.',
   walnutwall:'Cần vườn cây; thả quả óc chó hóa lớn thành vật chắn phía trước.',
-  woodseed:'Gieo vườn cây một lần mỗi trận, mở khóa các thuật Mộc và tăng sức mạnh khi cây lớn.',
+  woodseed:'Gieo vườn cây để mở khóa thuật Mộc. Cây càng lớn, thuật càng mạnh. Khi tranh chấp với Băng hoặc Ám, hãy đứng trên phần sân có cây để dùng thuật cần vườn.',
   snowball:'Dùng tuyết tạo cầu đuổi theo mục tiêu, chặn chiêu và vỡ khi trúng địch. Cầu và sóng thần trừ sát thương của nhau. Gặp tinh linh Phong của địch, cả hai cùng tan.',
   icebind:'Bắn tinh thể băng khóa di chuyển và kết ấn của đối thủ khi trúng.',
   icefog:'Khi sương còn hiệu lực, mỗi khi sắp mất HP, bạn để lại phân thân nhận đòn thay, dịch chuyển đến một vị trí khác trong sương và miễn sát thương trong 0,25 giây.',
   blizzard:'Cần đang gọi tuyết; tăng tốc tích tuyết và khiến tuyết rơi dày hơn.',
-  snowstorm:'Gọi tuyết một lần mỗi trận; tuyết tích dần làm chậm đối thủ và cung cấp tuyết cho Tuyết táng.'
+  snowstorm:'Tuyết tích dần làm chậm địch và cung cấp tuyết cho Tuyết Táng. Khi tranh chấp với Mộc hoặc Ám, hiệu ứng chỉ áp dụng trên phần sân phủ tuyết.'
 };
 export const spellDescription=spell=>descriptions[spell.style]||spell.subtitle;

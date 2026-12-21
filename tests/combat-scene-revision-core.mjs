@@ -11,22 +11,12 @@ for(const owner of ['player','enemy']){
   const actors=[{id:owner,owner,pos:[0,1.72,0],fighter:new Fighter()},{id:victim,owner:victim,pos:[0,1.72,-15],fighter:new Fighter()}];
   const actor=actors[1],dome=arts.place(owner,spell('light-lance'),actors[0].pos,[0,0,-1],actors,actor.pos);
   arts.advance(dome.buildTime,actors,[],()=>{});
-  assert.equal(arts.slowAt(victim,actor.pos),.25);
-  assert.equal(actor.fighter.controlTime,0,'Being inside does not stun until edge contact');
-  assert.equal(arts.slowAt(owner,actor.pos),1,'Caster is unaffected');
-  actor.pos=[dome.radius,1.72,-15];arts.advance(.01,actors,[],()=>{});
-  assert.equal(arts.slowAt(victim,actor.pos),.25);
-  assert.equal(actor.fighter.controlTime,1);
-  assert.equal(actor.fighter.controlSource,spell('light-lance').name);
-  actor.fighter.tick(.4);arts.advance(.4,actors,[],()=>{});
-  assert.equal(actor.fighter.controlTime,.6,'Staying on the edge does not renew stun');
-  actor.fighter.tick(.6);actor.pos=[20,1.72,-15];arts.advance(.01,actors,[],()=>{});
   assert.equal(arts.slowAt(victim,actor.pos),1);
-  actor.pos=[dome.radius,1.72,-15];arts.advance(.01,actors,[],()=>{});
-  assert.equal(actor.fighter.controlTime,0,'Re-entering the same dome never repeats its stun');
-  const next=arts.place(owner,spell('light-lance'),actors[0].pos,[0,0,-1],actors,[0,0,-15]);
-  arts.advance(next.buildTime,actors,[],()=>{});assert.equal(actor.fighter.controlTime,1,'A new dome has its own first-contact stun');
-  actor.fighter.tick(1);arts.advance(next.life,actors,[],()=>{});assert.equal(arts.slowAt(victim,actor.pos),1);
+  assert.equal(arts.blocksDash(victim,actor.pos),false);
+  actor.pos=[dome.radius,1.72,dome.center[2]];arts.advance(.01,actors,[],()=>{});
+  assert.equal(actor.fighter.controlTime,0);
+  assert.equal(arts.slowAt(victim,actor.pos),1);
+  assert.equal(arts.blocksDash(victim,actor.pos),false);
   arts.reset();
 }
 
@@ -40,4 +30,4 @@ for(const id of ['fire-lance','light-lance','fire-reflect']){
   assert.equal(aim.state().visible,true);
 }
 assert.equal(spell('fire-lance').size,.72);assert.equal(spell('lightning-volley').size,.9);
-console.log('PASS: uniform dome slow, first-edge stun/expiry/re-entry/new dome/both owners, aim guides above snow and restored hitboxes.');
+console.log('PASS: free movement and dash during mirror ring for both owners, aim guides above snow and restored hitboxes.');

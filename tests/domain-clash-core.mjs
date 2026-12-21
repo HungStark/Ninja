@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import '../game-core.js';
+import {COMBAT_RING} from '../src/road-layout.js';
+import {createFieldSpellZones,duelAxis,insideDomain} from '../src/field-spell-zones.js';
+import {LightArts} from '../src/light-arts.js';
+import {splitMirrors} from '../src/mirror-ring.js';
+import {NatureArts} from '../src/nature-arts.js';
+
+const scene=new T.Scene(),zones=createFieldSpellZones(scene,()=>0);
+const center=COMBAT_RING.center;
+const spell=id=>SealGameCore.spells.find(s=>s.id===id);
+const p=[6,1.72,-.5],e=[-6,1.72,-12.5],axis=duelAxis(p,e);
+for(const [a,b] of [['woodseed','domain'],['domain','snowstorm'],['snowstorm','woodseed']]){
+  for(const first of ['player','enemy']){
+    const second=first==='player'?'enemy':'player';
+    const left=zones.open(a,first,center,4,axis);
+    zones.advance(1);
+    const right=zones.open(b,second,center,4,axis);
+    zones.render(false);
+    assert.equal(zones.state().length,2);
+    for(const z of [left,right]){
+      assert.equal(insideDomain(z,p),z.owner==='player');
+      assert.equal(insideDomain(z,e),z.owner==='enemy');
+      assert.deepEqual(z.root.getObjectByName('ArenaFloor').material.uniforms.split.value.toArray(),
+        [z.split.x,z.split.z,0]);
+    }
+    assert.deepEqual(zones.limit('player',p,e),e);
+    zones.advance(3);zones.render(false);
+    assert.equal(zones.arena(),right);
+    assert.equal(right.life,1);
+    assert.ok(right.split.recovering);
+    zones.advance(.33);assert.ok(right.split.offset>7&&right.split.offset<9);
+    zones.advance(.33);assert.equal(right.split,null);
+    assert.ok(insideDomain(right,p)&&insideDomain(right,e));
+    zones.reset();
+    assert.equal(scene.children.length,0);
+  }
+}
+const g=zones.open('woodseed','player',center,8,axis);
+const nature=new NatureArts(scene,()=>0);
+nature.cast('player',spell('wood-reflect'),p,[0,0,-1],[],[],[],e,undefined,g);
+const garden=nature.wood.garden('player'),original=garden.plants.map(a=>[...a.p]);
+const frost=zones.open('snowstorm','enemy',center,3,axis);
+nature.cast('enemy',spell('ice-reflect'),e,[0,0,1],[],[],[],p,undefined,frost);
+nature.advance(2,[]);
+assert.ok(garden.plants.every(a=>insideDomain(g,a.p)));
+assert.equal(nature.inSnow('enemy',p),false);
+assert.ok(nature.inSnow('enemy',e));
+assert.equal(nature.slowAt('player',p),1);assert.ok(nature.slowAt('player',e)<1);
+assert.ok(nature.wood.ready('player',p));assert.ok(!nature.wood.ready('player',e));
+zones.advance(3);zones.advance(.7);nature.advance(.1,[]);
+assert.deepEqual(garden.plants.map(a=>a.p),original);
+const replacement=zones.open('woodseed','enemy',center,6,axis);
+assert.equal(g.life,0);assert.equal(replacement.split,undefined);
+nature.reset();zones.reset();
+
+for(let i=0;i<360;i++){
+  const a=i*Math.PI/180;
+  const owners=splitMirrors([Math.sin(a),Math.cos(a)]);
+  assert.equal(owners.filter(o=>o==='player').length,12);
+  for(let j=0;j<12;j++)assert.notEqual(owners[j],owners[j+12]);
+}
+for(const first of ['player','enemy']){
+  const light=new LightArts(scene,()=>null,null,null,null,()=>.5);
+  const actors=[{owner:'player',pos:[0,1.72,1],fighter:{hp:100}},{owner:'enemy',pos:[0,1.72,-14],fighter:{hp:100}}];
+  const place=owner=>light.place(owner,spell('light-lance'),actors[0].pos,[0,0,-1],actors);
+  const hits=[],tick=t=>{for(let i=0;i<Math.round(60*t);i++)light.advance(1/60,actors,[],s=>hits.push(s.owner));};
+  const a=place(first);tick(1.5);
+  const second=first==='enemy'?'player':'enemy',b=place(second);
+  tick(.5);assert.equal(a.owners,null);
+  tick(.5);assert.equal(a.owners[0],'player');assert.equal(a.owners[12],'enemy');
+  assert.equal(light.optics.filter(o=>o.root.visible).length,1);
+  actors[0].pos[2]=-1;actors[1].pos[2]=-12;
+  assert.ok(light.catchShot({owner:'enemy',element:'light',damage:15,v:[0,0,32],old:[0,1.72,9],p:[0,1.72,10]}));
+  const ray=a.rays[0];assert.equal(ray.owner,'player');
+  tick(1.1);assert.equal(ray.owner,'enemy');tick(1.1);assert.equal(ray.owner,'player');
+  assert.deepEqual(hits.slice(0,2),['player','enemy']);
+  tick(2.3);assert.equal(light.activeRing(),b);
+  assert.equal(b.owners,null);assert.equal(b.rays[0],ray);
+  tick(1.1);assert.equal(ray.owner,second);
+  tick(.4);assert.equal(light.activeRing(),undefined);
+  light.reset();
+}
+console.log('PASS: fixed domain halves, recovery, forest and snow, 12/12 mirror ownership, ray handoff, staggered timers.');

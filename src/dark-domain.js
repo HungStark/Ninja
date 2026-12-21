@@ -3,7 +3,7 @@ import * as T from 'three';
 import {addSpellModel} from './spell-models.js';
 import { vfxToon } from './vfx-materials.js';
 import { DarkDomainIntro } from './dark-domain-intro.js';
-import {insideSpellZone,projectIntoSpellZone} from './field-spell-zones.js';
+import {insideDomain,domainDistance,projectIntoSpellZone} from './field-spell-zones.js';
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const ease=t=>{t=clamp(t);return t*t*(3-2*t);};
@@ -50,7 +50,7 @@ export class DarkDomain {
   }
   get usable(){return this.active&&!this.transition;}
   ground(x,z){return this.scene.userData.fieldCombat?this.fieldFloor?.(x,z)??0:0;}
-  regionAt(pos){return this.regions?.find(r=>r.life>0&&insideSpellZone(r,pos));}
+  regionAt(pos){return this.regions?.find(r=>r.life>0&&insideDomain(r,pos));}
   usableAt(pos){return this.usable&&(!this.regions||!!this.regionAt(pos));}
   beginRegional(region){
     if(!this.regions){
@@ -179,6 +179,11 @@ export class DarkDomain {
         domain.next+=3;
         const angle=Math.random()*Math.PI*2,radius=Math.sqrt(Math.random())*(domain.radius-1);
         const position=[domain.center[0]+Math.cos(angle)*radius,domain.center[1],domain.center[2]+Math.sin(angle)*radius];
+        const d=domainDistance(domain.region,position);
+        if(d<0){
+          position[0]-=2*d*domain.region.split.x;
+          position[2]-=2*d*domain.region.split.z;
+        }
         const target=fighters.find(a=>a.owner!==domain.owner&&a.fighter.hp>0)?.pos||domain.center;
         this.summonClone(domain.owner,position,target,domain.spell,null,domain.fighter,domain);
       }
@@ -362,13 +367,13 @@ export class DarkDomain {
   }
   updateDomainArts(dt,fighters,crush,intercept=()=>false){
     for(const b of [...this.bindings]){
-      if(b.region&&(b.region.life<=0||b.victim&&!insideSpellZone(b.region,fighters.find(f=>f.fighter===b.victim.fighter)?.pos))){this.releaseBinding(b);continue;}
+      if(b.region&&(b.region.life<=0||b.victim&&!insideDomain(b.region,fighters.find(f=>f.fighter===b.victim.fighter)?.pos))){this.releaseBinding(b);continue;}
       const old=[b.p[0],b.p[1]+b.elephant.position.y+1.75,b.p[2]];
       if(!b.impactDone&&intercept({owner:b.owner,old,p:[b.p[0],b.p[1]+13-11.3*clamp((b.age+dt)/b.fallTime)**2+1.75,b.p[2]],size:1.5})){this.releaseBinding(b);continue;}
       b.age+=dt;b.life=Math.max(0,b.fallTime+b.duration-b.age);
       const fall=clamp(b.age/b.fallTime);
       if(!b.impactDone&&b.age+1e-6>=b.fallTime){
-        b.impactDone=true;const victims=fighters.filter(f=>f.owner===b.targetOwner&&f.fighter.hp>0&&insideSpellZone(b.region,f.pos)&&distance(b.p,f.pos)<1.5+actorHitPadding(f)&&f.fighter.invulnerableTime<=0),live=victims.find(f=>(f.id??f.owner)===b.targetId)||victims[0];
+        b.impactDone=true;const victims=fighters.filter(f=>f.owner===b.targetOwner&&f.fighter.hp>0&&insideDomain(b.region,f.pos)&&distance(b.p,f.pos)<1.5+actorHitPadding(f)&&f.fighter.invulnerableTime<=0),live=victims.find(f=>(f.id??f.owner)===b.targetId)||victims[0];
         if(live&&this.usableAt(live.pos)){b.victim=live;live.fighter.darkControlTime=b.duration;}
         for(const actor of victims){const result=actor.fighter.receive(b.damage,true,true,'dark');crush?.(actor===b.victim?b:{...b,victim:null},actor,result);}
         b.phase=b.victim?'pressing':'missed';this.splash(b.p);
@@ -385,7 +390,7 @@ export class DarkDomain {
     for(const d of [...this.dives]){
       d.age+=dt;d.life-=dt;d.sink=-3*ease(d.age/.45);
       const f=fighters.find(f=>f.owner===d.owner);
-      if(d.region&&(d.region.life<=0||!insideSpellZone(d.region,f?.pos))){this.removeDive(d);continue;}
+      if(d.region&&(d.region.life<=0||!insideDomain(d.region,f?.pos))){this.removeDive(d);continue;}
       if(f)d.root.position.set(f.pos[0],d.region?.floor(f.pos[0],f.pos[2])??0,f.pos[2]);
       d.root.children[1].rotation.z=d.age*.7;d.root.children[2].scale.setScalar(1.45+Math.sin(d.age*3)*.07);
       if(d.life<=1e-6)this.removeDive(d);

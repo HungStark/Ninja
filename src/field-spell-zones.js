@@ -6,6 +6,20 @@ export const FIELD_ZONE_RADIUS=ARENA_RADIUS;
 const colors={woodseed:'#72bd58',snowstorm:'#c7eaff',domain:'#543370',icefog:'#d3edee'};
 export const isDomainSpell=style=>style==='woodseed'||style==='snowstorm'||style==='domain';
 
+// Orient the diameter once at cast time. Movement and ordinary attacks can
+// still cross the seam, only terrain-dependent effects use insideDomain.
+export function duelAxis(player,enemy){
+  const x=player[0]-enemy[0],z=player[2]-enemy[2],length=Math.hypot(x,z);
+  return length>.001?[x/length,z/length]:[0,1];
+}
+export function domainDistance(zone,p){
+  const s=zone?.split;
+  return s?(p[0]-zone.center[0])*s.x+(p[2]-zone.center[2])*s.z+s.offset:Infinity;
+}
+export function insideDomain(zone,p){
+  return insideSpellZone(zone,p)&&domainDistance(zone,p)>=0;
+}
+
 export function insideSpellZone(zone,point){
   return !zone||!!point&&Math.hypot(point[0]-zone.center[0],point[2]-zone.center[2])<=zone.radius+1e-5;
 }
@@ -41,11 +55,16 @@ export function createFieldSpellZones(scene,floor,models){
     zone.stage?.dispose();
     for(const mesh of zone.root.children){mesh.material?.dispose();if(mesh.isPoints)mesh.geometry.dispose();}
     regions.splice(regions.indexOf(zone),1);
+    if(zone.split){
+      const survivor=arena();
+      if(survivor?.split)survivor.split.recovering=true;
+    }
   }
-  function open(style,owner,center,life=Infinity){
+  function open(style,owner,center,life=Infinity,axis=null){
     const traps=isDomainSpell(style),ground=floor(center[0],center[2]);
-    const previous=traps?arena():regions.find(zone=>zone.style===style&&zone.owner===owner);
-    if(previous)remove(previous);
+    if(traps){
+      for(const prior of [...regions])if(prior.traps&&(!axis||prior.owner===owner||prior.style===style))remove(prior);
+    }else remove(regions.find(zone=>zone.style===style&&zone.owner===owner));
     const radius=FIELD_ZONE_RADIUS,root=new T.Group(),geometry=traps?null:new T.PlaneGeometry(radius*2,radius*2,36,36);
     root.name='field-zone-'+style;root.position.set(center[0],0,center[2]);scene.add(root);
     if(geometry){
@@ -55,7 +74,16 @@ export function createFieldSpellZones(scene,floor,models){
       geometry.computeBoundingSphere();
     }
     const zone={root,geometry,style,owner,center:[...center],floor:traps?()=>ground:floor,ground,radius,life,age:0,density:0,traps};
-    if(traps)zone.stage=buildSpellArena(zone,models);
+    if(traps){
+      const rival=arena();
+      if(rival){
+        for(const field of [rival,zone]){
+          const sign=field.owner==='player'?1:-1;
+          field.split={x:axis[0]*sign,z:axis[1]*sign,offset:0,recovering:false};
+        }
+      }
+      zone.stage=buildSpellArena(zone,models);
+    }
     const layers=traps?0:5;
     for(let i=0;i<layers;i++){
       const material=new T.ShaderMaterial({
@@ -85,12 +113,13 @@ export function createFieldSpellZones(scene,floor,models){
       }
       flakes.setAttribute('position',new T.BufferAttribute(positions,3));flakes.setAttribute('seed',new T.BufferAttribute(seeds,2));
       const material=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{elapsed:{value:0},fade:{value:1},density:{value:0}},
-        vertexShader:`uniform float elapsed,density;attribute vec2 seed;varying float alpha;
+        vertexShader:`uniform float elapsed,density;uniform vec3 split;attribute vec2 seed;varying float alpha;
           void main(){float h=fract(seed.x-elapsed*.22*seed.y);
           vec4 p=modelViewMatrix*vec4(position+vec3(0.,h*9.,0.),1.);gl_Position=projectionMatrix*p;
-          gl_PointSize=clamp(65./max(1.,-p.z),1.,4.);alpha=smoothstep(0.,.06,h)*(1.-smoothstep(.86,1.,h))*(.43+.57*density);}`,
+          gl_PointSize=clamp(65./max(1.,-p.z),1.,4.);alpha=smoothstep(0.,.06,h)*(1.-smoothstep(.86,1.,h))*(.43+.57*density)*smoothstep(.0,.6,dot(position.xz,split.xy)+split.z);}`,
         fragmentShader:`uniform float fade;varying float alpha;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(.87,.94,1.,(1.-smoothstep(.20,.50,d))*alpha*fade);}`
       });
+      material.uniforms.split={value:new T.Vector3(0,0,1)};
       const points=new T.Points(flakes,material);points.frustumCulled=false;points.renderOrder=9;root.add(points);
     }
     regions.push(zone);return zone;
@@ -98,7 +127,13 @@ export function createFieldSpellZones(scene,floor,models){
   return {
     open,remove,arena,limit:(owner,from,to)=>limitSpellZoneStep(regions,owner,from,to),
     advance(dt){for(const zone of [...regions]){
+      if(zone.split?.recovering){
+        zone.split.offset+=zone.radius*dt/.65;
+        if(zone.split.offset>=zone.radius)zone.split=null;
+      }
       zone.age+=dt;zone.life-=dt;
+    }
+    for(const zone of [...regions]){
       if(zone.life<=1e-6)remove(zone);
     }},
     render(reducedMotion){
@@ -109,11 +144,12 @@ export function createFieldSpellZones(scene,floor,models){
           const u=mesh.material?.uniforms;if(!u)continue;
           u.elapsed.value=reducedMotion?0:zone.age;u.density.value=zone.density;
           u.fade.value=Math.min(1,zone.age/.35,zone.life/.45);
+          if(u.split)u.split.value.set(zone.split?.x??0,zone.split?.z??0,zone.split?.offset??1);
           if(u.arenaCircle)u.arenaCircle.value.set(boundary?.center[0]||0,boundary?.center[2]||0,boundary?.radius||0);
         }
       }
     },
     reset(keep=()=>false){for(const zone of [...regions])if(!keep(zone))remove(zone);},
-    state:()=>regions.map(({style,owner,center,radius,age,life,traps,root,expansion,stage})=>({style,owner,center:[...center],radius,age,life,traps,layers:root.children.length,expansion,rocks:stage?.count||0}))
+    state:()=>regions.map(({style,owner,center,radius,age,life,traps,root,expansion,stage,split})=>({style,owner,split:split?{...split}:null,center:[...center],radius,age,life,traps,layers:root.children.length,expansion,rocks:stage?.count||0}))
   };
 }

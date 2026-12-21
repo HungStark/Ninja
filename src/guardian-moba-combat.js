@@ -336,6 +336,9 @@ export function createGuardianBossCombat(scene,extension={}){
   if(e.style==='goldarc')for(const f of [...all('feather')])if(along(f.p,old,e.p)<f.r+e.r){destroy(f);projectile([f.p[0],1.1,f.p[2]],e.v,{style:'feather',damage:e.damage*.5,speed:e.speed,life:3,armorPiercing:true,src:e.src,featherLife:passive.featherLife});}
   const shot={owner:'enemy',element:id,style:'guardian-'+e.src.type,damage:e.damage*e.src.power*(phase===3?.6:1),old,p:[...e.p],size:e.r,v:e.v};
   if(blockShot(skillContext,e,shot)){destroy(e);return;}
+  // A recall feather would normally expire as it reaches the bird.
+  const inRing=id==='light'&&ctx.interaction?.lightArts?.activeRing?.();
+  if(inRing&&e.src.type==='gold-recall')e.life=Math.max(e.life,3.5+(e.delay||0));
   if(id==='wind'&&ctx.interaction?.windArts.redirect(shot,[{owner:'enemy',pos:body,fighter:ctx.fighter}])){
    ctx.interaction.shots.push({...shot,life:3,age:0,trail:0,color:design.color,style:'windslash',v:mul(shot.v,e.speed)});
    destroy(e);return;
@@ -347,7 +350,7 @@ export function createGuardianBossCombat(scene,extension={}){
    e.hit.add(victim.id);
    if(e.blastRadius)area(e.p,e.blastRadius,e.damage,{},e.src);else{const result=emit(e.damage,victim,{armorPiercing:!!e.armorPiercing,slow:e.slow,slowTime:e.slowTime},e.src);e.onHit?.(victim,result);}
    if(e.arcGroup){const s=status(victim.id);s.arcHits??=new Map();const hits=(s.arcHits.get(e.arcGroup)||0)+1;s.arcHits.set(e.arcGroup,hits);if(s.arcHits.size>8)s.arcHits.delete(s.arcHits.keys().next().value);if(hits>=2)applySlow(victim,e.arcSlow,e.slowTime);}
-   if(!e.piercing){if(design.arsenal&&e.style==='feather')feather(e.p,e.featherLife);destroy(e);return;}
+   if(!e.piercing&&!inRing){if(design.arsenal&&e.style==='feather')feather(e.p,e.featherLife);destroy(e);return;}
   }
   e.root.position.fromArray(e.p);e.root.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(...e.v));
   const b=bounds();if(e.age>=e.life||e.travel>e.range||e.p[0]<b.minX-3||e.p[0]>b.maxX+3||e.p[2]<b.minZ-4||e.p[2]>b.maxZ+4){if(e.style==='feather'&&!e.hit.size)feather(e.p,e.featherLife);destroy(e);}

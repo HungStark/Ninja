@@ -9,7 +9,7 @@ import { WoodGarden } from './wood-garden.js';
 import { IceSupportVfx } from './ice-support-vfx.js';
 import { SnowfallVfx } from './snowfall-vfx.js';
 import {cancelSpellDamage,waveContactTime} from './spell-clashes.js';
-import {insideSpellZone} from './field-spell-zones.js';
+import {insideSpellZone,insideDomain} from './field-spell-zones.js';
 const clamp=v=>Math.max(0,Math.min(1,v)),add=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),mul=(a,s)=>a.map(v=>v*s),length=v=>Math.hypot(...v),unit=v=>mul(v,1/(length(v)||1));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
 const hash=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v);};
@@ -34,12 +34,12 @@ export class NatureArts {
   weather(owner){return this.snow.find(s=>s.owner===owner);}
   growth(owner){return this.wood.growth(owner);}
   multiplier(owner){return 1+this.growth(owner)*2;}
-  inSnow(owner,pos){const snow=this.weather(owner);return !!snow&&(!pos||insideSpellZone(snow.region,pos));}
+  inSnow(owner,pos){const snow=this.weather(owner);return !!snow&&(!pos||insideDomain(snow.region,pos));}
   snowAmount(owner,pos){return this.inSnow(owner,pos)?this.weather(owner).amount:0;}
   snowReady(owner,pos){return !!this.weather(owner)&&this.snowAmount(owner,pos)+1e-6>=(globalThis.SealGameCore?.spells.find(s=>s.style==='snowball')?.snowCost??35);}
   blizzard(owner){return this.blizzards.find(b=>b.owner===owner&&b.life>1e-7);}
   snowRate(owner){return this.blizzard(owner)?.multiplier??1;}
-  slowAt(owner,pos){return 1-Math.min(.45,Math.max(0,...this.snow.filter(s=>s.owner!==owner&&insideSpellZone(s.region,pos)).map(s=>s.amount*(s.spell.slowPerSnow??.005))));}
+  slowAt(owner,pos){return 1-Math.min(.45,Math.max(0,...this.snow.filter(s=>s.owner!==owner&&insideDomain(s.region,pos)).map(s=>s.amount*(s.spell.slowPerSnow??.005))));}
   canCast(owner,spell,pos){
     if(spell.element==='wood')return this.wood.canCast(owner,spell,pos);
     const snow=this.weather(owner),inside=this.inSnow(owner,pos);

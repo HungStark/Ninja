@@ -16,9 +16,9 @@ Mỗi tương tác cần một điều kiện nhìn thấy được trên sân. 
 | Sơn Quy | Rãnh nứt, cột, đá ghép mai và địa chấn | 4 | 1 |
 | Thanh Lộc | Nụ hoa và dòng nhựa đang truyền | 2 | 3 |
 | Băng Hổ | Mặt băng và cặp gương đang hoạt động | 2 | 3 |
-| Kim Ưng | Lông kim loại đã cắm và lông đang thu hồi | 2 | 3 |
+| Kim Ưng | Hai chiêu gương áp dụng ở mọi trận, kể cả với lông vũ và tia sáng của Kim Ưng | 0 | 3 |
 
-Trong 45 chiêu, **25 chiêu có tương tác theo trận, 19 chiêu giữ nguyên và 1 chiêu sửa chung**. Các mục “Giữ nguyên” dùng đúng bản đang chơi. Các con số mới là mức thử nghiệm, trừ thông số đã được chốt.
+Trong 45 chiêu, **23 chiêu có tương tác theo trận, 19 chiêu giữ nguyên và 3 chiêu sửa chung**. Các mục “Giữ nguyên” dùng đúng bản đang chơi. Các con số mới là mức thử nghiệm, trừ thông số đã được chốt.
 
 ### Quy tắc chung
 
@@ -288,18 +288,21 @@ Khi chạm Sơn Quy, đường gai dừng tại điểm chạm đầu tiên dư�
 
 ## Kim Ưng · Quang
 
-**Giữ nguyên** Cực Quang Thất Sắc, Kính Giới Phản Quang và Thiên Giai Thánh Phạt. Chỉ dùng những lông thực sự có trên sân. Lông phản sáng đã dùng không tự sinh thêm lông.
+Cực Quang Xuyên Kích bắn thẳng như ở các trận khác. Không tự tìm lông sau lưng Kim Ưng, không có sát thương phụ hay ngắt chiêu đặc biệt. Cực Quang Thất Sắc và Thiên Giai Thánh Phạt giữ nguyên cách thi triển.
 
-### Cực Quang Xuyên Kích
+### Kính Giới Phản Quang
 
-`S D` · 15 MP · Hồi 4 giây
+`S D A F X C` · 50 MP · Hồi 35 giây
 
-1. Khi Kim Ưng khép cánh phòng thủ, tìm một lông đã cắm có mặt phản sáng hướng thích hợp để tia nảy vào nửa thân sau. Cả hai đoạn phải thông thoáng và tổng chiều dài trong tầm tia. Chọn đường ngắn nhất và báo bằng một chớp sáng trên lông.
-2. Tia nảy đúng một lần. Nếu trúng lưng, phá thế khép cánh và gây 25 sát thương gốc một lần. Lông xỉn trong 2 giây. Không có góc phù hợp thì bắn thẳng, vẫn có thể bị phản. Nếu đã dùng gương phụ, không nối thêm lông.
+1. Dựng 24 tấm gương sát viền đấu trường trong 1 giây. Vòng gương hoạt động 6 giây sau khi dựng xong. Hai bên vẫn được di chuyển và lướt bình thường.
+2. Tia và đạn hệ Quang chạm gương thuộc về người dựng vòng, nảy ngẫu nhiên trong khoảng ±60° so với hướng về tâm sân. Mỗi lần nảy giữ sát thương và tốc độ, bỏ truy đuổi và không nhân bản.
+3. Mỗi tia chỉ gây sát thương khi trúng mục tiêu, tối đa một lần mỗi lượt bay với cùng mục tiêu và cách nhau ít nhất 0,5 giây. Các tia trong vòng tan khi hết thời gian.
+4. Có thể phản kiếm khí, lông vũ và tia Thiên Kiếm Trận của Kim Ưng. Đòn cận chiến, cột sáng thẳng đứng và mưa kiếm không chạm gương nên không nảy.
+
+Khi hai bên cùng dựng Kính Giới, mỗi bên giữ 12 gương liền nhau. Viền xanh ngọc thuộc người chơi, đỏ thuộc đối thủ. Mỗi lần nảy, tia đổi chủ theo đúng tấm gương vừa chạm. Khi một bên hết hạn, bên còn lại giữ cả vòng. Tia đang bay tiếp tục cho đến khi vòng cuối cùng tan.
 
 ### Thiên Kính Phản Quang
 
 `S D A` · 20 MP · Hồi 10 giây
 
-1. Trong 3 giây gương đứng, hai lông đầu tiên của Vũ Kiếm Hồi Quy thực sự chạm mặt trước bị giữ lại. Mỗi lông bị giữ tạo một gương phụ tại điểm chạm, tồn tại 4 giây. Các lông còn lại phản theo quy tắc gốc.
-2. Lần bắn Cực Quang Xuyên Kích hoặc Cực Quang Thất Sắc kế tiếp sẽ được mỗi gương phụ còn đường bắn phản chiếu thành một tia phụ gây 30% sát thương cơ bản. Hiệu ứng thuộc về gương. Tia phụ không nảy tiếp. Gương đã phát tia tan ngay, gương không dùng tự hết hạn. Không áp dụng với cột sáng.
+Gương trước mặt tồn tại 3 giây, có 80 độ bền. Đòn bay được phản lại thuộc về người dựng gương, chuyển thành hệ Quang, giữ sát thương, tốc độ và hiệu ứng khống chế. Đòn này có thể tiếp tục nảy trong Kính Giới. Lông vũ thu hồi cũng tuân theo quy tắc đó, không tạo gương phụ.
