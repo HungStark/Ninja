@@ -35,17 +35,17 @@ const descriptions={
   shadowclone:"Triệu hồi ngẫu nhiên chó hoặc bò bóng với tỷ lệ bằng nhau. Tối đa 4 phân ảnh gọi bằng chiêu này.",
   shadowcommand:"Ra lệnh cho chó và bò bóng lao tới mục tiêu. Phân ảnh tan sau đòn đánh và có thể bị tường chặn.",
   shadowbind:'Gọi voi bóng rơi xuống đối thủ; trong lãnh địa, đòn trúng còn nhấn chìm và khóa thao tác.',
-  domain:"Mỗi 3 giây, vùng tối gọi ngẫu nhiên một chó hoặc bò bóng với giới hạn riêng. Khi tranh chấp với Mộc hoặc Băng, chỉ nửa sân tối có hiệu lực.",
+  domain:"Mỗi 3 giây, vùng tối gọi ngẫu nhiên một chó hoặc bò bóng với giới hạn riêng. Khi sân chia đôi, phân ảnh có thể xuất hiện ở cả hai bên. Trói và lặn bóng vẫn hoạt động trên toàn sân.",
   shadowdive:'Cần lãnh địa; lặn vào bóng để miễn nhiễm tấn công trong khi vẫn di chuyển và thi triển.',
   flowerpoison:'Cần vườn cây; hoa phun khói độc quanh cây, gây sát thương khi đối thủ đứng trong vùng.',
   vinebind:'Cần vườn cây; dây leo bò tới quấn và gây sát thương, mạnh hơn khi cây trưởng thành.',
   bamboostab:'Cần vườn cây; các bụi tre phóng nhiều đợt lá sắc về điểm ngắm, có thể bị chặn hoặc né.',
   walnutwall:'Cần vườn cây; thả quả óc chó hóa lớn thành vật chắn phía trước.',
-  woodseed:'Vườn cây duy trì đến hết trận và mở khóa thuật Mộc. Cây càng lớn, thuật càng mạnh. Khi tranh chấp với Băng hoặc Ám, hãy đứng trên phần sân có cây để dùng thuật cần vườn.',
+  woodseed:'Vườn cây duy trì đến hết trận và mở khóa thuật Mộc. Cây càng lớn, thuật càng mạnh. Khi sân chia đôi, cây vẫn mọc khắp sân và bạn có thể dùng thuật Mộc ở cả hai bên.',
   snowball:'Dùng tuyết tạo cầu đuổi theo mục tiêu, chặn chiêu và vỡ khi trúng địch. Cầu và sóng thần trừ sát thương của nhau. Gặp tinh linh Phong của địch, cả hai cùng tan.',
   icebind:'Bắn tinh thể băng khóa di chuyển và kết ấn của đối thủ khi trúng.',
   icefog:'Khi sương còn hiệu lực, mỗi khi sắp mất HP, bạn để lại phân thân nhận đòn thay, dịch chuyển đến một vị trí khác trong sương và miễn sát thương trong 0,25 giây.',
   blizzard:'Cần đang gọi tuyết; tăng tốc tích tuyết và khiến tuyết rơi dày hơn.',
-  snowstorm:'Tuyết rơi đến hết trận, tích dần làm chậm địch và cung cấp tuyết cho Tuyết Táng. Khi tranh chấp với Mộc hoặc Ám, hiệu ứng chỉ áp dụng trên phần sân phủ tuyết.'
+  snowstorm:'Tuyết rơi đến hết trận, tích dần làm chậm địch và cung cấp tuyết cho Tuyết Táng. Khi sân chia đôi, tuyết vẫn làm chậm địch và cung cấp tuyết cho các chiêu ở cả hai bên.'
 };
 export const spellDescription=spell=>descriptions[spell.style]||spell.subtitle;

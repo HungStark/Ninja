@@ -3,7 +3,7 @@ import * as T from 'three';
 import {addSpellModel} from './spell-models.js';
 import { vfxToon } from './vfx-materials.js';
 import { DarkDomainIntro } from './dark-domain-intro.js';
-import {insideDomain,domainDistance,projectIntoSpellZone} from './field-spell-zones.js';
+import {insideDomain,projectIntoSpellZone} from './field-spell-zones.js';
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const ease=t=>{t=clamp(t);return t*t*(3-2*t);};
@@ -179,11 +179,6 @@ export class DarkDomain {
         domain.next+=3;
         const angle=Math.random()*Math.PI*2,radius=Math.sqrt(Math.random())*(domain.radius-1);
         const position=[domain.center[0]+Math.cos(angle)*radius,domain.center[1],domain.center[2]+Math.sin(angle)*radius];
-        const d=domainDistance(domain.region,position);
-        if(d<0){
-          position[0]-=2*d*domain.region.split.x;
-          position[2]-=2*d*domain.region.split.z;
-        }
         const target=fighters.find(a=>a.owner!==domain.owner&&a.fighter.hp>0)?.pos||domain.center;
         this.summonClone(domain.owner,position,target,domain.spell,null,domain.fighter,domain);
       }

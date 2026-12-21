@@ -6,19 +6,13 @@ export const FIELD_ZONE_RADIUS=ARENA_RADIUS;
 const colors={woodseed:'#72bd58',snowstorm:'#c7eaff',domain:'#543370',icefog:'#d3edee'};
 export const isDomainSpell=style=>style==='woodseed'||style==='snowstorm'||style==='domain';
 
-// Orient the diameter once at cast time. Movement and ordinary attacks can
-// still cross the seam, only terrain-dependent effects use insideDomain.
+// The fixed split is only for rendering the arena floor, dome and weather.
 export function duelAxis(player,enemy){
   const x=player[0]-enemy[0],z=player[2]-enemy[2],length=Math.hypot(x,z);
   return length>.001?[x/length,z/length]:[0,1];
 }
-export function domainDistance(zone,p){
-  const s=zone?.split;
-  return s?(p[0]-zone.center[0])*s.x+(p[2]-zone.center[2])*s.z+s.offset:Infinity;
-}
-export function insideDomain(zone,p){
-  return insideSpellZone(zone,p)&&domainDistance(zone,p)>=0;
-}
+// All domain mechanics use the entire disk, even during a visual split.
+export const insideDomain=insideSpellZone;
 
 export function insideSpellZone(zone,point){
   return !zone||!!point&&Math.hypot(point[0]-zone.center[0],point[2]-zone.center[2])<=zone.radius+1e-5;

@@ -5,6 +5,7 @@ import {COMBAT_RING} from '../src/road-layout.js';
 import {createFieldSpellZones,duelAxis,insideDomain} from '../src/field-spell-zones.js';
 import {LightArts} from '../src/light-arts.js';
 import {splitMirrors} from '../src/mirror-ring.js';
+import {DarkDomain} from '../src/dark-domain.js';
 import {NatureArts} from '../src/nature-arts.js';
 
 const scene=new T.Scene(),zones=createFieldSpellZones(scene,()=>0);
@@ -20,8 +21,10 @@ for(const [a,b] of [['woodseed','domain'],['domain','snowstorm'],['snowstorm','w
     zones.render(false);
     assert.equal(zones.state().length,2);
     for(const z of [left,right]){
-      assert.equal(insideDomain(z,p),z.owner==='player');
-      assert.equal(insideDomain(z,e),z.owner==='enemy');
+      assert.ok(insideDomain(z,p)&&insideDomain(z,e));
+      assert.ok(!insideDomain(z,[center[0]+17,0,center[2]]));
+      const playerSide=(p[0]-center[0])*z.split.x+(p[2]-center[2])*z.split.z;
+      assert.equal(playerSide>0,z.owner==='player');
       assert.deepEqual(z.root.getObjectByName('ArenaFloor').material.uniforms.split.value.toArray(),
         [z.split.x,z.split.z,0]);
     }
@@ -57,6 +60,12 @@ for(const woodOwner of ['player','enemy']){
     assert.equal(nature.growth(woodOwner),1);
     assert.equal(nature.snowAmount(iceOwner),Math.min(90,snow.age));
     assert.ok(garden.split&&snow.split);
+    for(const pos of [p,e]){
+      assert.ok(nature.canCast(woodOwner,spell('wood-orb'),pos));
+      assert.ok(nature.canCast(iceOwner,spell('ice-orb'),pos));
+      assert.equal(nature.slowAt(woodOwner,pos),1-nature.snowAmount(iceOwner)*.005);
+      assert.equal(nature.slowAt(iceOwner,pos),1);
+    }
     assert.equal(nature.canCast(woodOwner,spell('wood-reflect')),false);
     assert.equal(nature.canCast(iceOwner,spell('ice-reflect')),false);
   }
@@ -74,16 +83,47 @@ const garden=nature.wood.garden('player'),original=garden.plants.map(a=>[...a.p]
 const frost=zones.open('snowstorm','enemy',center,3,axis);
 nature.cast('enemy',spell('ice-reflect'),e,[0,0,1],[],[],[],p,undefined,frost);
 nature.advance(2,[]);
-assert.ok(garden.plants.every(a=>insideDomain(g,a.p)));
-assert.equal(nature.inSnow('enemy',p),false);
+assert.deepEqual(garden.plants.map(a=>a.p),original);
+assert.equal(nature.inSnow('enemy',p),true);
 assert.ok(nature.inSnow('enemy',e));
-assert.equal(nature.slowAt('player',p),1);assert.ok(nature.slowAt('player',e)<1);
-assert.ok(nature.wood.ready('player',p));assert.ok(!nature.wood.ready('player',e));
+assert.equal(nature.slowAt('player',p),nature.slowAt('player',e));assert.ok(nature.slowAt('player',e)<1);
+assert.ok(nature.wood.ready('player',p));assert.ok(nature.wood.ready('player',e));
 zones.advance(3);zones.advance(.7);nature.advance(.1,[]);
 assert.deepEqual(garden.plants.map(a=>a.p),original);
 const replacement=zones.open('woodseed','enemy',center,6,axis);
 assert.equal(g.life,0);assert.equal(replacement.split,undefined);
 nature.reset();zones.reset();
+
+// A dive, an elephant binding, and passive summons can all cross the visual seam.
+{
+  const overlay={style:{setProperty(){}},classList:{toggle(){},remove(){}}};
+  globalThis.document={getElementById:()=>overlay,querySelector:()=>overlay,body:overlay};
+  const dark=new DarkDomain({scene,environment:[]});
+  const ink=zones.open('domain','player',center,30,axis);
+  zones.open('woodseed','enemy',center,Infinity,axis);
+  dark.beginRegional(ink);
+  const hero={owner:'player',pos:p,fighter:new SealGameCore.Fighter(500)};
+  const rival={owner:'enemy',pos:e,fighter:new SealGameCore.Fighter(500)};
+  const actors=[hero,rival],dir=[0,0,-1];
+  assert.ok(dark.usableAt(p)&&dark.usableAt(e));
+  assert.ok(!dark.usableAt([center[0]+18,0,center[2]]));
+  assert.ok(dark.cast(spell('dark-reflect'),'player',p,dir,e,hero.fighter,rival));
+  hero.pos=e;
+  dark.updateDomainArts(.1,actors);
+  assert.equal(dark.dives.length,1);
+  assert.ok(dark.cast(spell('dark-volley'),'player',e,dir,e,hero.fighter,rival));
+  dark.updateDomainArts(spell('dark-volley').fallTime,actors);
+  assert.ok(rival.fighter.darkControlTime>0);
+  rival.pos=p;dark.updateDomainArts(.1,actors);
+  assert.equal(dark.bindings[0].victim,rival);
+  dark.startSummoning('player',hero.fighter,spell('dark-orb'),e,ink);
+  const random=Math.random;
+  try{
+    Math.random=()=>.5;
+    dark.advanceSummoning(3,actors);
+    assert.ok(dark.clones[0].p[0]<center[0],'shadow on the opposite side');
+  }finally{Math.random=random;dark.reset();zones.reset();delete globalThis.document;}
+}
 
 for(let i=0;i<360;i++){
   const a=i*Math.PI/180;
@@ -112,4 +152,4 @@ for(const first of ['player','enemy']){
   tick(.4);assert.equal(light.activeRing(),undefined);
   light.reset();
 }
-console.log('PASS: fixed domain halves, recovery, forest and snow, 12/12 mirror ownership, ray handoff, staggered timers.');
+console.log('PASS: visual domain halves with full-disk effects, recovery, forest and snow, 12/12 mirror ownership, ray handoff, staggered timers.');

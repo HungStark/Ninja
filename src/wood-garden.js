@@ -1,4 +1,4 @@
-import {flowerSites,splitFlowers} from './wood-flower-layout.js';
+import {flowerSites} from './wood-flower-layout.js';
 import {disperseCloud} from './wind-current.js';
 import {actorHitPadding} from './combat-size.js';
 import * as T from 'three';
@@ -31,7 +31,7 @@ export class WoodGarden {
     this.cloudGeometry=new T.PlaneGeometry(1,1);
     this.cloudMaterial=new T.ShaderMaterial({
       transparent:true,depthWrite:false,
-      uniforms:{opacity:{value:.12},arena:{value:new T.Vector3()},seam:{value:new T.Vector3(0,0,1)}},
+      uniforms:{opacity:{value:.12},arena:{value:new T.Vector3()}},
       vertexShader:`varying vec2 vUv,worldXZ;
         void main(){
           vUv=uv;
@@ -43,11 +43,11 @@ export class WoodGarden {
           gl_Position=projectionMatrix*modelViewMatrix*p;
         }`,
       fragmentShader:`varying vec2 vUv,worldXZ;
-        uniform vec3 arena,seam;
+        uniform vec3 arena;
         uniform float opacity;
         void main(){
           vec2 local=worldXZ-arena.xy;
-          if(arena.z>0. && (dot(local,local)>arena.z*arena.z || dot(local,seam.xy)+seam.z<0.)) discard;
+          if(arena.z>0. && dot(local,local)>arena.z*arena.z) discard;
           float r=length(vUv-.5)*2.;
           float a=pow(1.-smoothstep(.05,1.,r),1.35)*opacity;
           gl_FragColor=vec4(.65,.26,.83,a);
@@ -192,7 +192,7 @@ export class WoodGarden {
         flower.p[1]=this.floor(flower.p[0],flower.p[2]);flower.anchor.position.fromArray(flower.p);
       });
     }
-    const garden={owner,spell,root,plants,region,p:[...(region?.center||victim.pos)],origin:[...pos],axis,side,age:0,readyAt};this.fitGarden(garden);this.gardens.push(garden);return true;
+    const garden={owner,spell,root,plants,region,p:[...(region?.center||victim.pos)],origin:[...pos],axis,side,age:0,readyAt};this.gardens.push(garden);return true;
   }
   nutModel(root){
     const body=this.group(root);
@@ -220,7 +220,7 @@ export class WoodGarden {
     // Clip the perimeter, not the whole radius of a bloom near the rim.
     const radius=spell.poisonRadius;
     if(region)material.uniforms.arena.value.set(region.center[0],region.center[2],region.radius);
-    this.clouds.push({owner,flower,root,puffs,material,origin,center:[...flower.p],region,age:0,life:flower.infected?3:6,radius,height:2.4+spell.growth*.8,damageRate:spell.damage/6,inside:new Set()});
+    this.clouds.push({owner,root,puffs,material,origin,center:[...flower.p],region,age:0,life:flower.infected?3:6,radius,height:2.4+spell.growth*.8,damageRate:spell.damage/6,inside:new Set()});
   }
   cast(owner,spell,pos,dir,actors,walls=[],shots=[],aimPoint,region){
     if(!this.canCast(owner,spell,pos))return false;if(spell.style==='woodseed')return this.sow(owner,spell,pos,actors,aimPoint,region);
@@ -292,42 +292,9 @@ export class WoodGarden {
   }
   // Keep the same plants, growth and launch positions when the forest's
   // footprint changes. Compress each chord parallel to the duel axis.
-  fitGarden(g){
-    const s=g.region?.split;
-    if(!s&&!g.layout)return;
-    if(g.layout===s&&g.offset===s?.offset)return;
-    if(s&&s!==g.layout)splitFlowers(g);
-    g.layout=s;g.offset=s?.offset;
-    const [cx,,cz]=g.region.center;
-    for(const p of g.plants){
-      const [x,y,z]=p.fullPosition??=[...p.p];
-      if(p.kind==='flower'){
-        const u=s?clamp(1-s.offset/g.region.radius):0;
-        const next=u?add(mul(p.halfPosition,u),mul(p.fullPosition,1-u)):[...p.fullPosition];
-        if(u)next[1]=this.floor(next[0],next[2]);
-        // Carry already emitted smoke with its flower, retaining wind displacement.
-        for(const c of this.clouds)if(c.flower===p){
-          const delta=sub(next,p.p);
-          c.center=add(c.center,delta);c.origin=add(c.origin,delta);
-          c.root.position.fromArray(c.center);
-        }
-        p.p=next;p.anchor.position.fromArray(next);
-        continue;
-      }
-      let shift=0;
-      if(s){
-        const normal=(x-cx)*s.x+(z-cz)*s.z;
-        const width=Math.max(.1,Math.sqrt(Math.max(0,(g.region.radius-1)**2-((x-cx)*s.z-(z-cz)*s.x)**2)));
-        const low=Math.min(width,Math.max(-width,.75-s.offset));
-        shift=low+(width-low)*clamp(.5+.5*normal/width)-normal;
-      }
-      p.p=[x+shift*(s?.x||0),y,z+shift*(s?.z||0)];
-      p.anchor.position.fromArray(p.p);
-    }
-  }
   advance(dt,actors,walls=[],impact,spirits=[]){
     if(dt<=0)return;
-    for(const g of this.gardens){this.fitGarden(g);g.age+=dt;for(const p of g.plants){p.pulse=Math.max(0,p.pulse-dt);p.exhaleTime=Math.max(0,p.exhaleTime-dt);if(p.volleyAge!==undefined)p.volleyAge+=dt;}}
+    for(const g of this.gardens){g.age+=dt;for(const p of g.plants){p.pulse=Math.max(0,p.pulse-dt);p.exhaleTime=Math.max(0,p.exhaleTime-dt);if(p.volleyAge!==undefined)p.volleyAge+=dt;}}
     this.pruneDomains(walls);
     for(const w of [...this.walnuts]){
       w.age+=dt;if(!w.added&&w.age>=.75)w.phase='growing';if(!w.added&&w.age+1e-6>=w.formation){w.added=true;w.phase='guarding';walls.push(w.wall);}
@@ -399,10 +366,7 @@ export class WoodGarden {
     }
     for(const c of this.clouds){
       const count=quality===2?12:24,radius=this.cloudRadius(c),origin=sub(c.origin,c.center);c.puffs.count=count;
-      const split=c.region?.split;
-      c.material.uniforms.seam.value.set(split?.x??0,split?.z??0,split?.offset??1);
-      const density=split?.recovering?clamp(split.offset/c.region.radius):split?0:1;
-      c.material.uniforms.opacity.value=(.085+.045*density)*ease(c.age/.25)*ease(c.life/.8);
+      c.material.uniforms.opacity.value=.13*ease(c.age/.25)*ease(c.life/.8);
       for(let i=0;i<count;i++){
         const t=ease((c.age-i*.025)/1.4),a=i*2.399+(reducedMotion?0:c.age*.16),r=radius*Math.sqrt((i+.5)/count),dest=[Math.cos(a)*r,.35+hash(i+9)*(c.height-.4),Math.sin(a)*r];
         const p=add(origin,mul(sub(dest,origin),t)),size=.18+(1+radius*.43)*t;
